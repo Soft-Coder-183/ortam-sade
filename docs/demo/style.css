@@ -908,6 +908,8 @@ a.seb { display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1p
   animation: exam-spin 8s linear infinite; }
 .pill.src-piazza { background: color-mix(in srgb, var(--pz) 13%, var(--card)); color: var(--pz); border: 1.5px solid color-mix(in srgb, var(--pz) 35%, transparent); }
 @media (prefers-reduced-motion: reduce) { .pill.src-uzak.yumusak { animation: none; } }
+/* Derslerim: Uzak ve Piazza etiketleri aynı boyda ("Uzak" kısa olduğu için küçük kalıyordu) */
+.badges .pill.src-uzak, .badges .pill.src-piazza { min-width: 5.4em; justify-content: center; font-weight: 700; }
 
 /* ---------- Sınav takvimi: her sınav tek satır, bir bakışta okunur ---------- */
 .exam.xrow { display: grid; align-items: center; column-gap: 18px; row-gap: 4px; padding: 14px 18px;

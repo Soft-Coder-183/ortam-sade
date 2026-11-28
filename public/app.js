@@ -2,10 +2,10 @@
 // bottom: masaüstünde menünün en altında. rare: Ana Sayfa kısayollarında da var.
 // side: telefonda alt çubukta değil, "Menü" düğmesinin açtığı yan çekmecede.
 const NAV = [
+  { id: 'anasayfa', label: 'Ana Sayfa', short: 'Anasayfa', icon: 'home' },
   { id: 'profil', label: 'Profilim', short: 'Profilim', icon: 'user', side: true, items: [
     ['bilgilerim', 'Bilgilerim'], ['notlar', 'Not Görüntüleme'], ['ortalama', 'Ortalama ve Ders Planı'], ['mufredat', 'Müfredat Görüntüleme'],
     ['ortak', 'Ortak Eğitim Bilgilerim'], ['yabanci-dil', 'İkinci Yabancı Dil Bilgilerim'], ['odeme', 'Ödeme Bilgilerim'], ['adres', 'Adres ve İletişim Bilgilerim']] },
-  { id: 'anasayfa', label: 'Ana Sayfa', short: 'Anasayfa', icon: 'home' },
   { id: 'donem', label: 'Dersler', short: 'Dersler', icon: 'calendar', items: [['derslerim', 'Derslerim'], ['program', 'Ders Programım']] },
   { id: 'sinav', label: 'Sınav Takvimi', short: 'Sınavlar', icon: 'clipboard' },
   { id: 'webmail', label: 'Webmail', short: 'Webmail', icon: 'mail' },
@@ -3277,7 +3277,8 @@ levelReady.then(() => fetch('/api/etu-takvim')).then(r => (r.ok ? r.json() : nul
   acilanGlow = (classPeriods(cal) ?? []).some(([a]) => a - now > -864e5 && a - now <= 7 * 864e5);
   if (acilanGlow) renderNav(route());
 }).catch(() => {});
-const glowSub = (n, id) => n.id === 'ekstra' && id === 'acilan' && acilanGlow;
+// Parlayan alt sayfalar: Ortalama ve Ders Planı her zaman, Açılan Dersler okul açılmadan önceki hafta
+const glowSub = (n, id) => (n.id === 'profil' && id === 'ortalama') || (n.id === 'ekstra' && id === 'acilan' && acilanGlow);
 // Renkli simge için menüde bir kez tanımlanan, yavaşça dönen mavi–kırmızı–sarı geçiş
 const GLOW_DEFS = '<svg class="glow-defs" aria-hidden="true" width="0" height="0"><defs><linearGradient id="etu-grad" x1="0" y1="0" x2="1" y2="1">' +
   '<stop offset="0" style="stop-color:var(--accent)"/><stop offset=".5" style="stop-color:var(--red)"/><stop offset="1" style="stop-color:var(--yellow)"/>' +
