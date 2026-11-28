@@ -3493,10 +3493,10 @@ window.addEventListener('app-resume', () => { loadNotif(); render(true); });
 // Yeni sürüm varsa sağ altta bir kart sorar; "Güncelle"ye basılmadan hiçbir şey indirilmez (görünmez güncelleme yok).
 // "Sonra": bu oturumda bir daha sorulmaz (uygulama yeniden açılınca tekrar sorar).
 let updateInfo = null;
-// Sürüm notu (Markdown) sade HTML'e: başlık, alıntı, özet tablosu (iki sütun: başlık + açıklama satırı), maddeler.
+// Sürüm notu (Markdown) sade HTML'e: başlık, alıntı, kalın yazı, maddeler; eski notlardaki özet tablosu da satır satır.
 // Notun sonuna GitHub'ın eklediği doğrulama bölümü ("Doğrulama"/"Verify" başlığından sonrası) gösterilmez.
 function notesHtml(md) {
-  const inline = t => esc(t.replace(/\*\*|`/g, '')).replace(/\s·\s/g, ' · ');
+  const inline = t => esc(t.replace(/`/g, '')).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '').replace(/\s·\s/g, ' · ');
   const out = [];
   let list = null;
   const close = () => { if (list) { out.push(`<${list}>${out.splice(out.lastIndexOf('§'), Infinity).slice(1).join('')}</${list}>`); list = null; } };

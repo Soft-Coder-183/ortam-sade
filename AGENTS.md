@@ -67,7 +67,8 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
   mesajları Türkçe (global G8 istisnası). Yalnızca README'deki "Code signing policy" ve "Privacy policy" İngilizce.
 - Her istek commit'le biter; yalnızca değişen dosyalar adıyla eklenir; push serbest; `main`'de çalışılır.
 - Sürüm numarasının tek kaynağı `package.json` (Android `versionCode` ondan türer). Yayımlanmamış değişiklikler sıradaki
-  `notlar/vX.Y.Z.md`'de birikir; notlar kullanıcıya dönük, başta özet tablo, bölümlü ve sayılı.
+  `notlar/vX.Y.Z.md`'de birikir; notlar kullanıcıya dönük, başta kalın tek cümle ve kısa özet maddeleri
+  ("- **Başlık:** açıklama"), bölümlü ve sayılı. Tablo ve `>` alıntı yok: 1.11.0 ve öncesi notu düz metin gösterir, `|` yığını olur.
   Notlarda (GitHub ve uygulama içi) emoji kullanılmaz; başlık ve tablo düz metin.
 - **Yayın** (sürüm artırma, etiket ve yayın kullanıcı tarafından önceden onaylı): `package.json` sürümü → not tamam → commit →
   `git tag -a vX.Y.Z -m "ETÜ Ortam X.Y.Z"` → `git push origin vX.Y.Z`. `surum.yml` GitHub'ın Windows makinesinde kurulum exe'si,

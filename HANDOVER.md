@@ -226,6 +226,10 @@ Uygulama açıkken (penceresi kapalı olsa da tepside) çalışır; tepsideki "K
 ## Sürüm, paketleme ve güncelleme
 
 Sürüm paketi GitHub Actions'ta üretilir; yerelde üretilen dosyalar yüklenmez. Yayın adımları `AGENTS.md`'de, yerel derleme `BUILD.md`'de (`build.ps1`). `surum.yml` kurulum dosyası, zip ve APK'ya imzalı kaynak kanıtı ekler; sürüm notuna doğrulama komutları kendiliğinden eklenir.
+Güncelleme kartı ("Neler yeni?") notu, kullanıcının **kurulu** sürümünün koduyla gösterir: 1.12.0'dan beri `notesHtml` başlık, kalın,
+madde ve eski özet tablosunu biçimler; 1.11.0 ve öncesi yalnızca `#`/`**` silip düz metin basar, tablo `|` yığını olur. Bu yüzden
+notlarda tablo kullanılmaz, özet maddedir (AGENTS.md). Yayımlanmış bir notu düzeltmek: `gh release edit vX.Y.Z --notes-file …`
+(doğrulama bölümünü koru); kurulu uygulamalar notu bir sonraki denetimde yeniden çeker.
 
 **Yayın dosya adları (1.8.2'den beri):** `surum.yml` yerel adlı dosyaları (`OrtamSade-X.Y.Z-…`, `EtuCep-X.Y.Z.apk`) `dist/yayin/` altına sürüm numarasız adlarla kopyalar ve onları kanıtlar/yayımlar: `OrtamSade-kurulum.exe`, `OrtamSade-win-x64.zip`, `EtuCep.apk`. README'deki `releases/latest/download/<ad>` bağlantıları buna dayanır; adları değiştirme. Güncelleyiciler dosyayı ad sonuyla bulur (`-win-x64.zip`, `.apk`). README ekran görüntüleri `node tanitim/ekran.mjs` ile sahte veriyle yeniden üretilir (`docs/ekran/`).
 
