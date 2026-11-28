@@ -3,7 +3,7 @@
 // Daha önce açılmış bir ekranın son verisi anında döner, yenisi arka planda çekilir (X-Refreshing başlığı).
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { SITES, LoginRequired, login, keepAlive, getPage, isAlive, logout, sessionInfo, openPage, want } from './session.mjs';
+import { SITES, LoginRequired, login, keepAlive, getPage, isAlive, knownAlive, logout, sessionInfo, openPage, want } from './session.mjs';
 import * as vault from './vault.mjs';
 import * as settings from './settings.mjs';
 import crypto from 'node:crypto';
@@ -132,6 +132,7 @@ function refresh(key, site, fn) {
   if (!inflight.has(key)) {
     inflight.set(key, fn().catch(e => { if (e instanceof LoginRequired) needLogin.add(site); throw e; }).then(async data => {
       needLogin.delete(site);
+      if (site === 'ortam') etu.noteLevel(data);          // akademik takvimin sekmesi için öğrencinin düzeyi
       const e = { t: Date.now(), data };
       memo.set(key, e);
       await vault.write(fileOf(key), e).catch(() => {});
@@ -160,7 +161,10 @@ const WEBMAIL_ACTIONS = {
   move: b => webmail.move(b.uids, b.mbox, b.target),
   delete: b => webmail.remove(b.uids, b.mbox),
   compose: b => webmail.compose(b),
-  send: b => webmail.send(b),
+  send: b => webmail.queueSend(b),                 // kuyruğa girer (ayardaki süre kadar geri alınabilir)
+  queue: () => webmail.queueList(),
+  unsend: b => webmail.unsend(String(b.qid || '')),
+  'send-now': b => webmail.sendNow(String(b.qid || '')),
   'remove-attachment': b => webmail.removeAttachment(b.id, b.file),
   // Okunanları 12 saat sonra Çöp'e taşıma: durum, aç/kapa, e-posta bazında muafiyet, deneme (hiçbir şey taşımaz)
   'auto-status': () => webmail.autoStatus(),
@@ -168,10 +172,11 @@ const WEBMAIL_ACTIONS = {
   'auto-exempt': b => webmail.setExempt(b.uid, !!b.exempt),
   'auto-dryrun': () => webmail.runAuto({ dryRun: true }),
 };
-const CHANGES_MAIL = new Set(['mark', 'move', 'delete', 'send', 'auto-settings', 'auto-exempt']);
+const CHANGES_MAIL = new Set(['mark', 'move', 'delete', 'send', 'send-now', 'auto-settings', 'auto-exempt']);
 
-async function accountStatus() {
-  const sessions = Object.fromEntries(await Promise.all(Object.keys(SITES).map(async s => [s, await isAlive(s).catch(() => false)])));
+// fast: siteye hiç istek atılmaz, durumu bilinmeyen oturum null döner (arayüz sonra tam durumu ister).
+async function accountStatus(fast = false) {
+  const sessions = Object.fromEntries(await Promise.all(Object.keys(SITES).map(async s => [s, knownAlive(s) ?? (fast ? null : await isAlive(s).catch(() => false))])));
   return { email: credentials.get()?.email ?? null, remembered: await credentials.remembered(), sessions, custom: Object.keys(credentials.get()?.sites ?? {}), ...autologin.status() };
 }
 
@@ -218,6 +223,13 @@ export async function handleApi(req) {
   if (name === 'lock/set' && req.method === 'POST') {
     const b = await readJson(req).catch(() => ({}));
     if (!settings.pinValid(b.pin)) return send(400, { error: 'PIN 4–8 rakam olmalı' });
+    // PIN değiştirilirken şimdiki PIN de istenir (yanlış denemeler kilit ekranıyla aynı frene sayılır)
+    if (settings.get().lock) {
+      const wait = lockWait();
+      if (wait) return send(429, { error: `Çok fazla yanlış deneme. ${Math.ceil(wait / 1000)} saniye sonra tekrar dene.` });
+      if (!settings.checkPin(b.old)) { lockFails++; lockFailedAt = Date.now(); return send(403, { error: 'Şimdiki PIN yanlış' }); }
+      lockFails = 0;
+    }
     settings.setPin(b.pin);
     lockTokens.clear();
     const t = crypto.randomBytes(24).toString('hex');
@@ -233,6 +245,11 @@ export async function handleApi(req) {
 
   // ---------- Uygulama durumu ve güvenlik ayarları ----------
   if (name === 'status' && req.method === 'GET') return send(200, status());
+  // Öğrencinin düzeyi (akademik takvim sekmesi); bilinmiyorsa önbellekteki Ortam sayfalarına bakılır, okula istek atılmaz
+  if (name === 'duzey' && req.method === 'GET') {
+    if (!etu.studentLevel()) for (const k of ['bilgilerim', 'notlar', 'mufredat', 'odeme']) { const e = await cached(k).catch(() => null); if (e?.data) etu.noteLevel(e.data); if (etu.studentLevel()) break; }
+    return send(200, { level: etu.studentLevel() ?? 'lisans' });
+  }
   if (name === 'shutdown' && req.method === 'POST') {
     setTimeout(hooks.shutdown, 300);
     return send(200, { ok: true });
@@ -240,7 +257,7 @@ export async function handleApi(req) {
   if (name === 'security' && req.method === 'POST') {
     const b = await readJson(req).catch(() => ({}));
     const patch = {};
-    for (const k of ['keepAlive', 'autoRelogin']) if (typeof b[k] === 'boolean') patch[k] = b[k];
+    for (const k of ['keepAlive']) if (typeof b[k] === 'boolean') patch[k] = b[k];
     if ([0, 5, 15, 30, 60].includes(b.lockIdle)) patch.lockIdle = b.lockIdle;
     settings.set(patch);
     return send(200, status());
@@ -321,7 +338,7 @@ export async function handleApi(req) {
     try {
       const b = await readJson(req, 40_000);
       const info = b.info ? `${notify.brand()} ${update.current} · ${globalThis.Native ? 'Android' : process.platform === 'win32' ? 'Windows' : process.platform}` : '';
-      const r = await webmail.feedback({ kind: b.kind, text: b.text, info, brand: notify.brand() });
+      const r = await webmail.feedback({ text: b.text, info, brand: notify.brand() });
       await invalidate('webmail');
       return send(200, r);
     } catch (e) {
@@ -332,7 +349,7 @@ export async function handleApi(req) {
   }
 
   // Tek giriş: e-posta + şifre bir kez girilir, doğrudan girilebilen sitelere paralel giriş yapılır.
-  if (name === 'account' && req.method === 'GET') return send(200, await accountStatus());
+  if (name === 'account' && req.method === 'GET') return send(200, await accountStatus(url.searchParams.get('fast') === '1'));
 
   // Bildirimler (Piazza/Uzak'taki yenilikler): liste, okundu işaretleme, ayarlar, deneme
   // Güncelleme: denetim (GET) ve yalnızca kullanıcının onayıyla kurulum (POST). Kurulumdan sonra başlatıcı yeni sürümü açar.

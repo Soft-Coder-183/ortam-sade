@@ -1,7 +1,7 @@
-# ETÜ Ortam / ETÜ Cep
+# ETÜ Ortam / ETÜ Cep'te
 
 TOBB ETÜ'nün okul sitelerini (Ortam, UBS, Uzak, UZAKYDB, Webmail, Piazza) tek sade arayüzde toplayan açık kaynak uygulama.
-Windows'ta **ETÜ Ortam** (yerel Node sunucusu + `OrtamSade.exe` WebView2 penceresi), Android'de **ETÜ Cep** (aynı `server/` kodu
+Windows'ta **ETÜ Ortam** (yerel Node sunucusu + `OrtamSade.exe` WebView2 penceresi), Android'de **ETÜ Cep'te** (1.12.0'dan önce "ETÜ Cep"; aynı `server/` kodu
 WebView içinde). Sahibi Eren Akyurt; Türkçe konuşulur. Depo herkese açık (MIT): https://github.com/Soft-Coder-183/ortam-sade
 Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü oku (en altta liste).
 **Ad:** görünen ad 1.11.0'dan beri "ETÜ Ortam" (önce "Ortam Sade"). Teknik adlar bilerek eski kaldı, değiştirme: `OrtamSade.exe`,
@@ -39,6 +39,8 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 ## Kod kuralları
 - Arayüz metni Türkçe. Türkçe karşılaştırmada `trFold` (arayüz) / `norm` (mevzuat); JS `/i` `İ`/`i`'yi eşlemez.
 - `app.js`'teki bir metni değiştirirsen `mobile/metinler.mjs`'te aynı metni arayan satırı da değiştir (yoksa `npm run mobil` durur).
+- Arayüzde "ETÜ Ortam"a ek getirme ("ETÜ Ortam'ın", "…'da"): telefonda ad "ETÜ Cep'te" olur ve ek alamaz, `npm run mobil` durur. Cümleyi eksiz yaz.
+- Açıklamalar kısa ve sade: bir iki kısa cümle, teknik ayrıntı (şifreleme adı, aralık, iç işleyiş) ayarlarda yazılmaz (kullanıcı istedi, 1.12.0).
 - Tembel yüklenen bölüm `details[data-lazy]`; yalnızca açık kalması için `data-keep`. Yeni ekran yalnızca kendi `/api/*` ucunu çağırır.
 - Bir ayrıştırıcının çıktısı değişince `server/api.mjs` içindeki `CACHE_VER`'i artır.
 - Büyük düzenlemelerde satır sonunu koruyan küçük yama betikleri; ters eğik çizgili kodu Bash heredoc'una değil Write aracına yaz.
@@ -81,7 +83,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - **Mimari, Dosya haritası:** yeni modül ya da uç eklerken
 - **Özellikler:** bir ekranı değiştirmeden önce o ekranın paragrafı (planlayıcı, rezervasyon, webmail, masaüstü, ilk açılış…)
 - **Arka plan işleri ve bildirimler:** zamanlayıcı, bildirim, otomatik silme işlerinde
-- **Android (ETÜ Cep):** telefon tarafında, imza ve derlemede
+- **Android (ETÜ Cep'te):** telefon tarafında, imza ve derlemede
 - **Güvenlik modeli:** şifre, çerez, şifreleme, PIN işlerinde
 - **Sürüm, paketleme ve güncelleme:** kurulum dosyası, paket ve uygulama içi güncellemede
 - **Tarayıcı demosu:** `docs/demo/` üretimi ve sahte sunucu

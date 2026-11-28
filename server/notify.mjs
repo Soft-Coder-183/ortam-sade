@@ -190,7 +190,7 @@ async function checkUzak() {
 }
 
 // ---------- Akademik takvim hatırlatmaları ----------
-// Lisans takviminden öğrencinin kaçırmaması gereken satırlar (tatiller, hazırlık ve yabancı uyruklu öğrenci işleri hariç).
+// Öğrencinin düzeyine göre takvimden (lisans, lisansüstü, tıp) öğrencinin kaçırmaması gereken satırlar (tatiller, hazırlık ve yabancı uyruklu öğrenci işleri hariç).
 const IMPORTANT = /ders kayıt|ekleme\/silme|ekle-sil|geç kayıt|dersten vazgeçme|çift ana ?dal|yan ?dal|yatay geçiş başvuru|öğrenim ücret|azami süre|ek sınav|dönem sonu sınavları|bütünleme sınavları|derslerin son günü|başarı notlarının bildirimi/i;
 const SKIP = /hazırlık|yabancı uyruklu|tatil|üniversite dışı/i;
 const DAY = 86_400_000;
@@ -198,7 +198,7 @@ let calMemo = null;
 async function importantDates() {
   if (!calMemo || Date.now() - calMemo.t > 6 * 3600_000) calMemo = { t: Date.now(), p: etu.calendar().catch(e => { calMemo = null; throw e; }) };
   const cal = await calMemo.p;
-  const tab = cal.tabs.find(t => /lisans/i.test(t.title) && !/lisansüstü/i.test(t.title)) ?? cal.tabs[0];
+  const tab = etu.levelTab(cal);                                   // öğrencinin düzeyi: lisans, lisansüstü ya da tıp
   return (tab?.terms ?? []).flatMap(term => term.items.map(i => ({ ...i, term: term.title })))
     .filter(i => i.start && i.end && IMPORTANT.test(i.what) && !SKIP.test(i.what));
 }
@@ -308,8 +308,8 @@ async function mail(items, box) {
   const rule = '-'.repeat(40);
   return () => webmail.send({ id: c.id, from: c.from.find(f => f.selected)?.id ?? c.from[0]?.id, to,
     subject: `[${platform.brand} · Bildirim] ${tail}`.slice(0, 180),
-    text: `${items[0].title.toLocaleUpperCase('tr')}\n${rule}\n${lines}\n${rule}\n\n` +
-      `Bu bildirim ${platform.brand} tarafından gönderildi; ${platform.brand} ayarlarından kapatılabilir.` });
+    text: `${items[0].title.toLocaleUpperCase('tr')}\n${rule}\n${lines}\n\n` +
+      `Bu bildirim ${platform.brand} uygulamasından gönderildi; uygulamanın ayarlarından kapatılabilir.` });
 }
 
 // Gönderilemeyen bildirim e-postaları (yazma sayfası açılamadı, hesap yok) giden kutusunda (outbox) bekler, her kontrol turunda
@@ -399,6 +399,7 @@ async function run(source) {
 // Android'in arka plan kontrolü: süresi gelen kaynaklar sırayla denetlenir, uygulama kapalıyken zamanlayıcı kullanılmaz.
 export async function runDue() {
   await load();
+  await webmail.flushQueue().catch(e => console.error('giden kutusu:', e.message));   // geri alma süresi geçmiş e-postalar
   for (const source of Object.keys(EVERY))
     if (Date.now() - (db.last[source] ?? 0) >= (EVERY[source] - 2) * 60_000) await run(source);
 }

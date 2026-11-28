@@ -93,6 +93,7 @@ export function commitJar(site, jar) {
   for (const [k, v] of jar) st.jar.set(k, v);
   st.pages.clear();
   st.failedAt = 0;
+  st.alive = null;
   loggedIn(site);
   saveJars();
 }
@@ -142,6 +143,7 @@ export function login(site, fill = null) {
   st.loggingIn ??= browser.visibleLogin(SITES[site], fill).then(({ cookies, typed }) => {
     takeCookies(site, cookies);
     st.failedAt = 0;
+    st.alive = null;
     return { ok: true, typed };
   }).finally(() => { st.loggingIn = null; });
   return st.loggingIn;
@@ -265,8 +267,20 @@ export async function isAlive(site, jar = state[site].jar) {
   const s = SITES[site];
   const { method = 'GET', path = s.home } = s.ping;
   const res = await rawFetch(site, path, { method }, jar);
-  if (res.status >= 300 && res.status < 400) return !s.loginRedirect.test(res.location || '');
-  return res.status === 200 && !s.loginPage.test(res.text);
+  const ok = res.status >= 300 && res.status < 400 ? !s.loginRedirect.test(res.location || '') : res.status === 200 && !s.loginPage.test(res.text);
+  if (jar === state[site].jar) state[site].alive = { ok, t: Date.now() };
+  return ok;
+}
+
+// Oturumun bilinen durumu, siteye istek atmadan: çerez yoksa ya da çıkış yapıldıysa kapalı; son 10 dakikada gerçek bir istek
+// başarılıysa açık; son 5 dakikadaki denetimin ya da başarısız isteğin sonucu; bilinmiyorsa null (Hesap ekranı hızlı açılsın diye).
+export function knownAlive(site) {
+  const st = state[site], now = Date.now();
+  if (st.loggedOut || !st.jar.size) return false;
+  if (st.failedAt && now - st.failedAt < 5 * 60_000 && st.failedAt > (st.usedAt ?? 0)) return false;
+  if (st.usedAt && now - st.usedAt < 10 * 60_000) return true;
+  if (st.alive && now - st.alive.t < 5 * 60_000) return st.alive.ok;
+  return null;
 }
 
 // Oturum açık değilse null, açıksa true, kapanmışsa false döner. Sonuç .cache/session.log'a yazılır.

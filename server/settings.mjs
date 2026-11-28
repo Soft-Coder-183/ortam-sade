@@ -1,6 +1,6 @@
 // Güvenlik ve oturum ayarları (.cache/settings.json). Kullanıcı Hesap > Güvenlik ve Oturumlar'dan değiştirir.
 //  keepAlive:   oturumlar arka planda düzenli kontrolle açık tutulsun mu
-//  autoRelogin: oturum kapanınca kayıtlı bilgilerle (ya da kayıtlı tarayıcı profilinden) kendiliğinden yeniden girilsin mi
+//  autoRelogin: oturum kapanınca kendiliğinden yeniden girilsin mi (1.12.0'dan beri hep açık, ayarı yok)
 //  loggedOut:   kullanıcının "Oturumu kapat" dediği siteler: kullanıcı yeniden giriş yapana kadar uygulama bu sitelere girmez
 //  lock:        isteğe bağlı giriş PIN'i (yalnızca tuzlu scrypt özeti saklanır); lockIdle: hareketsizlikte kilitlenme (dakika, 0 = kapalı)
 import fs from 'node:fs';
@@ -10,6 +10,8 @@ const FILE = '.cache/settings.json';
 const DEFAULTS = { keepAlive: true, autoRelogin: true, loggedOut: [], lock: null, lockIdle: 15 };
 let s = { ...DEFAULTS };
 try { s = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; } catch {}
+// 1.12.0: ayar arayüzden kaldırıldı; oturum düşünce her zaman yeniden girilir (kullanıcı çıkış yaptığı siteler hariç)
+s.autoRelogin = true;
 
 export const get = () => s;
 export function set(patch) {

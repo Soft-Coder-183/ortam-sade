@@ -4,6 +4,7 @@ import * as cheerio from 'cheerio';
 import fs from 'node:fs';
 import { getPage, getFile, fileName } from './session.mjs';
 import { courseKey } from './courses.mjs';
+import * as vault from './vault.mjs';
 
 const SITE = 'webmail';
 let token = null;                         // Roundcube istek anahtarı (request_token)
@@ -310,6 +311,88 @@ export async function send({ id, from, to, cc = '', bcc = '', subject = '', text
   return { ok: true };
 }
 
+// ---------- Gönderim kuyruğu (gönderimi geri alma) ----------
+// Kullanıcının yazdığı e-posta hemen gitmez: Webmail ayarındaki süre (varsayılan 15 sn, en çok 15 dk; 0 = hemen) kadar
+// "Giden kutusu"nda bekler, bu sürede geri alınabilir ya da hemen gönderilebilir. Kuyruk şifreli dosyada durur
+// (uygulama yeniden açılsa da gider; telefonda arka plan kontrolü de süresi geçenleri gönderir). Göndermeden önce öğe
+// dosyadan çıkarılır (iki süreç aynı e-postayı göndermesin). Uygulamanın kendi e-postaları (bildirim, geri bildirim) kuyruğa girmez.
+export const DELAY_CHOICES = [0, 15, 30, 60, 120, 300, 600, 900];   // saniye
+const QUEUE_FILE = '.cache/webmail-kuyruk.json';
+let queue = [];
+let qTimer = null;
+const loadQueue = async () => { queue = (await vault.read(QUEUE_FILE).catch(() => null)) ?? []; return queue; };
+const saveQueue = () => vault.write(QUEUE_FILE, queue).catch(e => console.error('kuyruk yazılamadı:', e.message));
+const qView = x => ({ qid: x.qid, at: x.at, to: x.mail.to, subject: x.mail.subject, error: x.error ?? null });
+
+export async function queueSend(b) {
+  const c = composes.get(b.id);
+  if (!c) throw new Error('Yazma oturumu bulunamadı; postayı yeniden açın');
+  if (!String(b.to ?? '').trim()) throw new Error('Alıcı (Kime) gerekli');
+  const delay = DELAY_CHOICES.includes(auto.sendDelay) ? auto.sendDelay : 15;
+  const mail = { id: b.id, from: b.from ?? '', to: String(b.to), cc: b.cc ?? '', bcc: b.bcc ?? '', subject: b.subject ?? '', text: b.text ?? '', includeQuote: b.includeQuote !== false };
+  if (!delay) { await send(mail); return { ok: true, sent: true }; }
+  await loadQueue();
+  const item = { qid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), at: Date.now() + delay * 1000, created: Date.now(),
+    mail, compose: c, view: b.view ?? null, files: Array.isArray(b.files) ? b.files : [] };
+  queue.push(item);
+  await saveQueue();
+  scheduleQueue();
+  return { ok: true, queued: true, qid: item.qid, at: item.at, delay, now: Date.now() };
+}
+// now: sunucunun saati (arayüz kalan süreyi buna göre hesaplar)
+export async function queueList() { await loadQueue(); return { items: queue.map(qView), delay: auto.sendDelay ?? 15, now: Date.now() }; }
+
+// Öğeyi kuyruktan alır (dosyadan da çıkarır); yoksa null (başka süreç göndermiş ya da geri alınmış).
+async function claim(qid) {
+  await loadQueue();
+  const item = queue.find(x => x.qid === qid);
+  if (!item) return null;
+  queue = queue.filter(x => x !== item);
+  await saveQueue();
+  return item;
+}
+async function deliverQueued(item) {
+  composes.set(item.mail.id, item.compose);
+  try {
+    await send(item.mail);
+    console.log('kuyruktaki e-posta gönderildi');
+  } catch (e) {
+    // Gönderilemedi: Giden kutusunda hatayla kalır, kullanıcı yeniden dener ya da geri alır (kendiliğinden yinelenmez)
+    await loadQueue();
+    queue.push({ ...item, error: e.message, at: Date.now() });
+    await saveQueue();
+    throw e;
+  }
+}
+export async function unsend(qid) {
+  const item = await claim(qid);
+  if (!item) throw new Error('E-posta zaten gönderildi');
+  composes.set(item.mail.id, item.compose);
+  scheduleQueue();
+  return { ok: true, view: item.view, values: { to: item.mail.to, cc: item.mail.cc, bcc: item.mail.bcc, subject: item.mail.subject, text: item.mail.text }, files: item.files };
+}
+export async function sendNow(qid) {
+  const item = await claim(qid);
+  if (!item) throw new Error('E-posta zaten gönderildi');
+  await deliverQueued({ ...item, error: undefined });
+  scheduleQueue();
+  return { ok: true };
+}
+// Süresi gelen (hatasız) öğeleri gönderir. Telefonun arka plan kontrolü de çağırır.
+export async function flushQueue() {
+  await loadQueue();
+  for (const x of queue.filter(x => !x.error && x.at <= Date.now())) {
+    const item = await claim(x.qid);
+    if (item) await deliverQueued(item).catch(e => console.error('kuyruktaki e-posta gönderilemedi:', e.message));
+  }
+}
+function scheduleQueue() {
+  clearTimeout(qTimer);
+  const next = queue.filter(x => !x.error).reduce((m, x) => Math.min(m, x.at), Infinity);
+  if (next === Infinity) return;
+  qTimer = setTimeout(() => flushQueue().finally(scheduleQueue), Math.max(200, next - Date.now()));
+}
+
 // ---------- Eşitleme taslağı ----------
 // Uygulamanın kendi sunucusu yok: bilgisayar ve telefon arasında paylaşılması gereken küçük bilgiler (bildirimlerin okundu
 // bilgisi) kullanıcının kendi posta kutusunda, Taslaklar klasöründeki tek bir taslakta durur. Taslak kimseye gönderilmez;
@@ -348,18 +431,16 @@ export async function syncWrite(text, replaceUid = null) {
 // Geri bildirim (Hakkında > Geri Bildirim): kullanıcının okul adresinden geliştiriciye gider, kopyası kullanıcının Gönderilmiş
 // kutusunda kalır. Alıcı adresi arayüzde gösterilmez; kodda da düz metin olarak durmaz (tersine çevrilmiş, base64).
 const FEEDBACK_TO = atob('bW9jLmxpYW1nQDI2NXhybGI=').split('').reverse().join('');
-const FEEDBACK_KINDS = { istek: 'İstek', sikayet: 'Şikâyet', hata: 'Hata', diger: 'Diğer' };
 let feedbackAt = 0;
-export async function feedback({ kind, text, info = '', brand = 'ETÜ Ortam' } = {}) {
+export async function feedback({ text, info = '', brand = 'ETÜ Ortam' } = {}) {
   const body = String(text ?? '').replace(/\r\n/g, '\n').trim();
   if (body.length < 5) throw new Error('Mesaj çok kısa.');
   if (body.length > 5000) throw new Error('Mesaj en fazla 5000 karakter olabilir.');
   if (Date.now() - feedbackAt < 30_000) throw new Error('Az önce gönderildi; yeniden göndermek için biraz bekle.');
-  const k = FEEDBACK_KINDS[kind] ?? FEEDBACK_KINDS.diger;
   const c = await compose({ mode: 'new' });
   const first = body.split('\n')[0].replace(/\s+/g, ' ').slice(0, 60);
   const r = await send({ id: c.id, from: c.from.find(f => f.selected)?.id ?? c.from[0]?.id, to: FEEDBACK_TO,
-    subject: `[${brand} · Geri bildirim] ${k}: ${first}`, text: body + (info ? `\n\n----\n${info}` : '') });
+    subject: `[${brand} · Geri bildirim] ${first}`, text: body + (info ? `\n\n----\n${info}` : '') });
   feedbackAt = Date.now();
   return r;
 }
@@ -418,8 +499,8 @@ export async function attachment(uid, mbox = 'INBOX', part) {
 const AUTO_FILE = '.cache/webmail-auto.json';
 export const AUTO_CHOICES = [6, 12, 24, 72];         // saat: 6 saat, 12 saat, 24 saat, 3 gün
 const AUTO_EVERY = 60 * 60_000;                     // saatte bir kontrol
-const NOTIF_SUBJECT = /^\[(ETÜ Ortam|ETÜ Cep|Ortam Sade) · Bildirim\]/;   // Ortam Sade: eski ad
-// Anında silinenler (varsayılan AÇIK; Piazza'nınkiler ayrı ayar, varsayılan KAPALI): gelir gelmez Çöp'e taşınır (kalıcı silinmez). Gelen kutusu her açıldığında ve uygulama
+const NOTIF_SUBJECT = /^\[(ETÜ Ortam|ETÜ Cep(?:'te)?|Ortam Sade) · Bildirim\]/;   // Ortam Sade, ETÜ Cep: eski adlar
+// Anında silinenler (varsayılan AÇIK; Piazza'nınkiler ayrı ayar, o da varsayılan AÇIK): gelir gelmez Çöp'e taşınır (kalıcı silinmez). Gelen kutusu her açıldığında ve uygulama
 // açıkken 5 dakikada bir kontrol edilir. Yıldızlananlar ve "Otomatik silinmesin" denenler taşınmaz.
 // Piazza'nın kendi e-postaları (yeni gönderi, günlük özet…): uygulama yeni gönderileri kendi bildirimiyle haber verir. Gönderen
 // piazza.com adresi (ya da adresi gelmezse "… on Piazza" adı); şifre, doğrulama ve kayıt e-postaları silinmez.
@@ -436,7 +517,7 @@ const INSTANT_EVERY = 5 * 60_000;
 // ("New sign in…") 3 gün sonra KALICI silinir. Süre, e-postanın Çöp'te ilk görüldüğü andan sayılır (Çöp saatte bir taranır);
 // özellik ilk açıldığında Çöp'te zaten olanlar için de o andan başlar. Yıldızlı e-postalar silinmez.
 const PURGE = { days: 30, fastDays: 3 };
-// Piazza'nın e-postaları ayrı ayardır (varsayılan KAPALI: uygulamanın bildirimleri yeterince güvenilir olunca açılacak);
+// Piazza'nın e-postaları ayrı ayardır (1.12.0'dan beri varsayılan AÇIK);
 // Yabancı Diller "New sign in" ve rezervasyon kopyaları "Anında sil" ayarına bağlıdır.
 const instantOn = (r, s = auto) => (r.id === 'piazza' ? !!s.instant?.piazza : !!s.instant?.enabled);
 const isInstant = (m, s = auto) => INSTANT.some(r => instantOn(r, s) && r.test(m));
@@ -457,7 +538,9 @@ const rezDuplicates = messages => {
 // Bildirim e-postaları varsayılan olarak 12 saat sonra silinir. notifVer: varsayılan 24 saatken kaydedilmiş ayar (kullanıcı
 // süreyi kendisi değiştirmediyse) bir kez 12 saate çekilir; kullanıcının sonradan seçtiği süreye dokunulmaz.
 const NOTIF_VER = 2;
-let auto = { enabled: false, afterHours: 12, notif: { enabled: true, afterHours: 12, readHours: 6 }, instant: { enabled: true, piazza: false, moved: 0 }, purge: { enabled: true, deleted: 0 }, trashAt: {}, notifVer: NOTIF_VER, readAt: {}, seenAt: {}, exempt: {},
+// 1.12.0: Piazza e-postalarını anında silme varsayılan olarak açıldı; önceki varsayılanla (kapalı) kaydedilmiş ayar bir kez açılır
+const PZ_VER = 2;
+let auto = { enabled: false, afterHours: 12, notif: { enabled: true, afterHours: 12, readHours: 6 }, instant: { enabled: true, piazza: true, moved: 0 }, purge: { enabled: true, deleted: 0 }, sendDelay: 15, trashAt: {}, notifVer: NOTIF_VER, pzVer: PZ_VER, readAt: {}, seenAt: {}, exempt: {},
   lastRun: null, nextRun: null, lastMoved: 0, totalMoved: 0, lastError: null };
 try {
   const f = JSON.parse(fs.readFileSync(AUTO_FILE, 'utf8'));
@@ -465,7 +548,8 @@ try {
   // "1 hafta" seçeneği kaldırıldı (yerine 6 saat geldi): kayıtlı 1 hafta 3 güne çekilir
   if (f.afterHours === 168) f.afterHours = 72;
   if (f.notif?.afterHours === 168) f.notif.afterHours = 72;
-  auto = { ...auto, ...f, notif: { ...auto.notif, ...f.notif }, instant: { ...auto.instant, ...f.instant }, purge: { ...auto.purge, ...f.purge }, trashAt: f.trashAt ?? {}, seenAt: f.seenAt ?? {}, notifVer: NOTIF_VER };
+  if ((f.pzVer ?? 1) < PZ_VER && f.instant) f.instant.piazza = true;
+  auto = { ...auto, ...f, notif: { ...auto.notif, ...f.notif }, instant: { ...auto.instant, ...f.instant }, purge: { ...auto.purge, ...f.purge }, trashAt: f.trashAt ?? {}, seenAt: f.seenAt ?? {}, notifVer: NOTIF_VER, pzVer: PZ_VER };
 } catch {}
 const hoursOf = h => (AUTO_CHOICES.includes(h) ? h : 12) * 3600_000;
 const isNotif = m => NOTIF_SUBJECT.test(m.subject || '');
@@ -618,6 +702,7 @@ export function sweepInstantSoon() {
 
 let autoTimer = null, instantTimer = null;
 export function startAuto() {
+  loadQueue().then(() => flushQueue()).then(scheduleQueue).catch(() => {});   // kapalıyken süresi geçenler hemen gider
   clearInterval(autoTimer);
   clearInterval(instantTimer);
   // Anında silinecekler: Gelen kutusunun ilk sayfası 5 dakikada bir (listeleme taşımayı kendisi yapar)
@@ -638,10 +723,12 @@ export function autoStatus() {
       rules: [...INSTANT.filter(r => r.id !== 'piazza').map(r => r.label), 'okulun aynı rezervasyon e-postasının ikinci kopyası'],
       piazzaLabel: INSTANT.find(r => r.id === 'piazza').label },
     purge: { enabled: auto.purge.enabled, deleted: auto.purge.deleted, days: PURGE.days, fastDays: PURGE.fastDays },
+    sendDelay: auto.sendDelay ?? 15, delayChoices: DELAY_CHOICES,
     nextRun: auto.enabled || auto.notif.enabled ? auto.nextRun : null,
     lastMoved: auto.lastMoved, totalMoved: auto.totalMoved, lastError: auto.lastError, tracked: Object.keys(auto.readAt).length };
 }
-export async function setAuto({ enabled, afterHours, notifEnabled, notifHours, notifReadHours, instant, instantPiazza, purge }) {
+export async function setAuto({ enabled, afterHours, notifEnabled, notifHours, notifReadHours, instant, instantPiazza, purge, sendDelay }) {
+  if (DELAY_CHOICES.includes(sendDelay)) auto.sendDelay = sendDelay;
   if (typeof enabled === 'boolean') auto.enabled = enabled;
   if (typeof purge === 'boolean') auto.purge.enabled = purge;
   if (typeof instant === 'boolean') auto.instant.enabled = instant;

@@ -2,7 +2,7 @@
 // bottom: masaüstünde menünün en altında. rare: Ana Sayfa kısayollarında da var.
 // side: telefonda alt çubukta değil, "Menü" düğmesinin açtığı yan çekmecede.
 const NAV = [
-  { id: 'profil', label: 'Profil', short: 'Profil', icon: 'user', side: true, items: [
+  { id: 'profil', label: 'Profilim', short: 'Profilim', icon: 'user', side: true, items: [
     ['bilgilerim', 'Bilgilerim'], ['notlar', 'Not Görüntüleme'], ['ortalama', 'Ortalama ve Ders Planı'], ['mufredat', 'Müfredat Görüntüleme'],
     ['ortak', 'Ortak Eğitim Bilgilerim'], ['yabanci-dil', 'İkinci Yabancı Dil Bilgilerim'], ['odeme', 'Ödeme Bilgilerim'], ['adres', 'Adres ve İletişim Bilgilerim']] },
   { id: 'anasayfa', label: 'Ana Sayfa', short: 'Anasayfa', icon: 'home' },
@@ -14,8 +14,8 @@ const NAV = [
   { id: 'uzakydb', label: 'UZAKYDB', short: 'YDB', icon: 'globe', side: true },
   // Ekstralar: telefonda alt çubukta yok (Menü'de); göze çarpsın diye renkli, dönen çerçeveyle (glow)
   { id: 'ekstra', label: 'Ekstralar', short: 'Ekstralar', icon: 'star', rare: true, side: true, glow: true, items: [
-    ['acilan', 'Açılan Dersler'], ['rezervasyon', 'Rezervasyon'], ['takvim', 'Akademik Takvim'], ['kadro', 'Akademik Kadro'], ['yabanci-diller', 'Yabancı Diller'],
-    ['mevzuat', 'Mevzuat'], ['duyurular', 'Öğrenci İşleri Duyuruları'], ['cap', 'ÇAP/YAP - Başvurular']] },
+    ['acilan', 'Açılan Dersler', 'book'], ['rezervasyon', 'Rezervasyon', 'door'], ['takvim', 'Akademik Takvim', 'calendar'], ['kadro', 'Akademik Kadro', 'users'],
+    ['yabanci-diller', 'Yabancı Diller', 'languages'], ['mevzuat', 'Mevzuat', 'scale'], ['duyurular', 'Öğrenci İşleri Duyuruları', 'megaphone'], ['cap', 'ÇAP/YAP - Başvurular', 'clipboard']] },
   { id: 'hakkinda', label: 'Hakkında ve SSS', short: 'Hakkında', icon: 'help', bottom: true, rare: true, side: true, items: [
     ['hakkimizda', 'Hakkımızda'], ['siteler', 'Okulun Siteleri'], ['sss', 'Sık Sorulan Sorular'], ['sorumluluk', 'Sorumluluk Reddi'], ['geri-bildirim', 'Geri Bildirim']] },
   { id: 'hesap', label: 'Hesap ve Ayarlar', short: 'Hesap', icon: 'settings', bottom: true, side: true },
@@ -77,6 +77,11 @@ const ICONS = {
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   loader: '<path d="M12 3a9 9 0 1 0 9 9"/>',
   dot: '<circle cx="12" cy="12" r="2.5" fill="currentColor"/>',
+  send: '<path d="M21 3 10 14"/><path d="m21 3-6.5 18-4-7.5L3 9.5z"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  door: '<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18"/><path d="M15 12h.01"/>',
+  languages: '<path d="M4 5h8M8 3v2M5.5 5c.8 3.5 3 6 5.5 7M10.5 5c-.8 3.5-3 6-6 7.5"/><path d="m12 21 4.5-10 4.5 10M13.6 17.5h5.8"/>',
 };
 const icon = (name, cls = '') => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name] ?? ''}</svg>`;
 
@@ -139,8 +144,17 @@ function blocks(schedule) {
 // Ders dönemleri (akademik takvim, lisans): "Derslerin … başlaması" ile "Derslerin son günü" arası. Final ve bütünleme
 // haftalarında ve tatilde ders yapılmaz: bu aralıkların dışındaki günlerde programda ders gösterilmez. Takvim alınamazsa null
 // (dersler her hafta gösterilir). Hazırlık programının satırları sayılmaz.
+// Öğrencinin düzeyi (lisans, lisansustu, tip): sunucu Ortam sayfalarındaki program adından bilir; takvimin sekmesini seçer.
+let studentLevel = 'lisans';
+const levelReady = fetch('/api/duzey').then(r => (r.ok ? r.json() : null)).then(j => { if (j?.level) studentLevel = j.level; }).catch(() => {});
+const LEVEL_TAB = { lisans: t => /lisans/.test(t) && !/lisansüstü/.test(t), lisansustu: t => /lisansüstü/.test(t), tip: t => /tıp/.test(t) };
+const levelTabIdx = cal => {
+  const tabs = cal?.tabs ?? [], low = t => t.title.toLocaleLowerCase('tr');
+  const i = tabs.findIndex(t => (LEVEL_TAB[studentLevel] ?? LEVEL_TAB.lisans)(low(t)));
+  return i >= 0 ? i : Math.max(0, tabs.findIndex(t => LEVEL_TAB.lisans(low(t))));
+};
 function classPeriods(cal) {
-  const tab = cal?.tabs?.find(t => /lisans/i.test(t.title) && !/lisansüstü/i.test(t.title)) ?? cal?.tabs?.[0];
+  const tab = cal?.tabs?.[levelTabIdx(cal)];
   const out = [];
   for (const t of tab?.terms ?? []) {
     const ok = i => !/hazırlık/i.test(i.what);
@@ -271,7 +285,7 @@ async function viewProgram(r, ctx) {
   ctx.after = startNowTicker;
   const toggle = `<div class="prog-mode wk-btns" role="group" aria-label="Görünüm">${[['gun', 'Günlük'], ['hafta', 'Haftalık']].map(([k, l]) =>
     `<button type="button" data-prog-view="${k}" class="${progView === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  return header('Ders Programım', 'Kırmızı kenarlı dersler yüz yüze, gri kesikli kenarlılar çevrimiçi; sınavlar kendi haftasında') +
+  return header('Ders Programım', 'Kırmızı kenar yüz yüze, kesikli kenar çevrimiçi') +
     weekNav(offset, exams, e) + toggle +
     (off ? `<div class="card msg prog-off">Bu hafta ders yok: akademik takvime göre ders dönemi dışında (sınav dönemi ya da tatil).${exams.length ? ' Sınavların aşağıda.' : ''}</div>` : '') +
     `<div class="prog prog-${progView}"><div class="week-wrap">${weekGrid(s, per, exams, offset)}</div>${agenda(s, per, exams, offset)}</div>`;
@@ -782,8 +796,12 @@ const simpleView = (endpoint, title) => async () => {
 // #/piazza → sınıflar (yeni gönderi sayılarıyla, tek istek: user.status); #/piazza/<sınıf> → gönderiler ve kaynaklar
 // (Derslerim'deki Piazza sekmesiyle aynı görünüm).
 // #/piazza/<sınıf>/<gönderi> → tek gönderi (gönderi kimliği ya da @numarası; e-postadaki Piazza bağlantıları buraya gelir)
+// Piazza'ya basınca son açılan ders açılır (bu cihazda 'piazza-son'); bütün sınıflar #/piazza/tum'da.
 async function viewPiazza(r) {
   const list = await api('piazza');
+  const last = stored('piazza-son', null);
+  if (!r.param && last && list.some(x => x.id === last)) { location.replace('#/piazza/' + encodeURIComponent(last)); return ''; }
+  if (r.param === 'tum') r = { ...r, param: null };
   if (r.param) {
     const [nid, postId] = r.param.split('/');
     const n = list.find(x => x.id === nid);
@@ -793,15 +811,16 @@ async function viewPiazza(r) {
         header(p.subject || 'Gönderi', `${n ? `${n.code} · ` : ''}@${p.nr}${p.created ? ' · ' + whenTR(p.created) : ''}`) +
         `<div class="card post-single">${postView(p)}</div>`;
     }
+    if (n) store('piazza-son', nid);
     const head = n ? header(`${n.code} · ${n.name}`, `${n.term}${n.fresh ? ` · ${n.fresh} yeni gönderi` : ''}`) : header('Piazza');
-    return '<p><a href="#/piazza">← Piazza</a></p>' + head + await coursePiazza({ piazza: { id: nid } });
+    return '<p><a href="#/piazza/tum">← Bütün sınıflar</a></p>' + head + await coursePiazza({ piazza: { id: nid } });
   }
   const row = n => `<a class="card course-row" href="#/piazza/${encodeURIComponent(n.id)}">
     <span><b>${esc(n.code)}</b> · ${esc(n.name)} <span class="muted small">${esc(n.term)}</span></span>
     <span class="badges">${n.fresh ? `<span class="pill due-soon">${n.fresh} yeni</span>` : ''}</span></a>`;
   const act = list.filter(n => n.active), old = list.filter(n => !n.active);
   return header('Piazza', `${act.length} etkin sınıf`) + `<div class="list">${act.map(row).join('') || '<div class="card msg">Etkin Piazza sınıfı yok.</div>'}</div>` +
-    (old.length ? `<h2>Geçmiş dönemler</h2><div class="list">${old.map(row).join('')}</div>` : '');
+    (old.length ? `<details class="pz-old" data-keep="pz-old"><summary><span class="chev">›</span>Geçmiş dönemler <span class="muted">(${old.length})</span></summary><div class="list">${old.map(row).join('')}</div></details>` : '');
 }
 // E-postadaki Piazza bağlantısı (konudan ders anlaşılamadıysa): sınıfın dersinin Piazza sekmesine gider.
 $view.addEventListener('click', async e => {
@@ -858,7 +877,7 @@ function courseIndex(d) {
 
 async function viewPlan() {
   planData = await api('plan');
-  return header('Ortalama ve Ders Planı', 'UBS transkriptinden ve Ortam müfredatından; hedef notlarını seç, ortalamanın nasıl değişeceğini gör') +
+  return header('Ortalama ve Ders Planı', 'Hedef notlarını seç, ortalamanın nasıl değişeceğini gör') +
     `<div id="plan">${planBody()}</div>`;
 }
 
@@ -1161,7 +1180,7 @@ async function viewAcilan() {
   taslak.groups ??= {};
   const modes = [['ders', 'Ders'], ['hoca', 'Ders hocası']];
   return header('Açılan Dersler', `${d.term} · ${d.courses.length} ders, ${d.hocas.size} ders hocası`) +
-    `<p class="pl-note">${icon('clock')}<span>Ders verisi son güncelleme: <b>${fmtDay(d.updated)}</b>. Şube, saat ve derslikler sonradan değişmiş olabilir; kayıttan önce okulun güncel programından kontrol et.</span></p>
+    `<p class="pl-note">${icon('clock')}<span>Son güncelleme: <b>${fmtDay(d.updated)}</b>. Kayıttan önce okulun programından kontrol et.</span></p>
     <div class="card ac-search"><div class="ac-top"><div class="tabs ac-modes">${modes.map(([id, label]) => `<button type="button" data-ac-mode="${id}" class="${id === acilanMode ? 'on' : ''}">${label}</button>`).join('')}</div>
         <button type="button" class="btn ghost" data-muf-open>${icon('book')}Müfredattan getir</button></div>
       <div id="ac-muf">${mufBox()}</div>
@@ -1172,7 +1191,7 @@ async function viewAcilan() {
 
 function acilanList() {
   const q = trFold(acilanQ.trim());
-  if (!q) return `<p class="muted small">${acilanMode === 'hoca' ? 'Ada göre ara: bu dönem ders veren ders hocaları ve dersleri listelenir.' : 'Ders ara ve plana ekle; dersler aşağıdaki haftalık takvimde görünür.'}</p>`;
+  if (!q) return `<p class="muted small">${acilanMode === 'hoca' ? 'Ders hocasını adıyla ara.' : 'Ders ara ve plana ekle.'}</p>`;
   acilanNext = acTarget(q);
   return acilanMode === 'hoca' ? hocaList(q) : acilanResults(q);
 }
@@ -1691,11 +1710,11 @@ $view.addEventListener('click', e => {
 
 // ---------- Ekstra: Akademik Takvim, Akademik Kadro, Yabancı Diller ----------
 // Okulun herkese açık sitesinden (www.etu.edu.tr); giriş gerekmez, sunucuda bir gün önbellekte tutulur.
-let takvimTab = 0;
+let takvimTab = null;           // null: öğrencinin düzeyinin sekmesi
 async function viewTakvim(r, ctx) {
-  const c = await api('etu-takvim');
+  const [c] = await Promise.all([api('etu-takvim'), levelReady]);
   const now = Date.now();
-  const tab = c.tabs[takvimTab] ?? c.tabs[0];
+  const tab = c.tabs[takvimTab ?? levelTabIdx(c)] ?? c.tabs[0];
   const all = tab.terms.flatMap(t => t.items);
   const upcoming = all.filter(i => i.end && i.end >= now).sort((a, b) => a.start - b.start).slice(0, 4);
   const cls = i => (!i.end ? '' : i.end < now ? 'past' : i.start <= now ? 'now' : '');
@@ -1790,7 +1809,7 @@ async function viewRezervasyon() {
     ? `<td><button type="button" class="rz-slot${c.slot === rez.slot ? ' on' : ''}" data-rez-slot="${esc(c.slot)}" aria-pressed="${c.slot === rez.slot}">Boş</button></td>`
     : '<td><span class="rz-busy">Dolu</span></td>');
   const max = d.maxPeople || 8;
-  return header('Rezervasyon', 'Kütüphane grup çalışma odaları ve müzik stüdyosu · okulun rezervasyon sistemi') +
+  return header('Rezervasyon', 'Kütüphane çalışma odaları ve müzik stüdyosu') +
     `<div class="tabs">${Object.entries(d.kinds).map(([k, label]) => `<button type="button" data-rez-kind="${k}" class="${k === rez.kind ? 'on' : ''}">${esc(label)}</button>`).join('')}</div>
     <div class="rz-days">${days.map(x => `<button type="button" data-rez-date="${x}" class="${x === rez.date ? 'on' : ''}">${esc(dayLabel(x))}</button>`).join('')}</div>
     <div class="rz-wrap"><div class="card rz-grid"><table><thead><tr><th>Saat</th>${d.rooms.map(r => `<th>${esc(r)}</th>`).join('')}</tr></thead>
@@ -1806,7 +1825,7 @@ async function viewRezervasyon() {
         ${rez.people.length < max ? '<button type="button" class="btn ghost" data-rez-add>+ Katılımcı ekle</button>' : ''}</div>
       <div id="rez-step">${rez.step}</div>
       <button type="button" class="btn primary" data-rez-go${rez.slot ? '' : ' disabled'}>${rez.slot ? 'Rezerve et' : 'Önce boş bir saat seç'}</button>
-      <p class="muted small" style="margin:0">Rezervasyon okulun sistemine senin adınla yapılır. <a href="https://www.etu.edu.tr/tr/rezervasyon/takip" target="_blank" rel="noopener">Rezervasyon takibi</a> ·
+      <p class="muted small" style="margin:0"><a href="https://www.etu.edu.tr/tr/rezervasyon/takip" target="_blank" rel="noopener">Rezervasyon takibi</a> ·
         <a href="${esc(d.url)}" target="_blank" rel="noopener">Okulun sayfası</a></p></form></div>` +
     (d.rules.length ? `<details class="card rz-rules" data-keep="rz-rules"><summary>${esc(d.rulesTitle || 'Kurallar')}</summary><ul>${d.rules.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : '');
 }
@@ -2059,13 +2078,33 @@ const mboxOf = uid => mailMbox[uid] || (state.mbox === STARRED ? 'INBOX' : state
 let mailAuto = null;             // otomatik silme açıksa uid -> { exempt, starred, dueAt } (son listeden)
 const hoursLeft = t => { const h = Math.max(0, Math.ceil((t - Date.now()) / 3600e3)); return h ? `${h} sa sonra` : 'bir sonraki turda'; };
 
+// İstenmeyen (Junk/Spam) klasörü gösterilmez
+const isJunk = f => /^(INBOX[./])?(Junk|Spam)$/i.test(f.id) || /^(İstenmeyen|Junk|Spam)/i.test(f.name);
+// Giden kutusu: gönderilmeyi bekleyen (geri alınabilir) e-postalar, sunucudaki kuyruktan
+const QUEUE = '__queue';
+async function mailQueue() {
+  const r = await post('/api/webmail/queue').catch(() => null);
+  if (!r?.ok) return [];
+  const j = await r.json(), skew = (j.now ?? Date.now()) - Date.now();      // sunucu ile arayüzün saati farklıysa
+  return j.items.map(x => ({ ...x, at: x.at - skew }));
+}
 async function viewWebmail(r) {
   if (r.param) return viewCompose(r);
-  const starredView = state.mbox === STARRED;
-  const m = await api(starredView ? 'webmail-starred' : 'webmail?mbox=' + encodeURIComponent(state.mbox));
+  const starredView = state.mbox === STARRED, queueView = state.mbox === QUEUE;
+  const [m, q] = await Promise.all([api(starredView || queueView ? 'webmail?mbox=INBOX' : 'webmail?mbox=' + encodeURIComponent(state.mbox)).then(x => (starredView ? api('webmail-starred').then(s => ({ ...x, ...s })) : x)), mailQueue()]);
+  if (queueView) { m.messages = []; }
   for (const x of m.messages) mailMbox[x.uid] = x.mbox || state.mbox;
   const tab = (id, label, ic = '') => `<button data-tab="mbox:${esc(id)}" class="${id === state.mbox ? 'on' : ''}">${ic}${esc(label)}</button>`;
-  const folders = `<div class="tabs">${m.folders.map((f, i) => tab(f.id, f.name) + (i === 0 ? tab(STARRED, 'Yıldızlılar', icon('star', 'sm')) : '')).join('')}</div>`;
+  const folders = `<div class="tabs">${m.folders.filter(f => !isJunk(f)).map((f, i) => tab(f.id, f.name) + (i === 0 ? tab(STARRED, 'Yıldızlılar', icon('star', 'sm')) + tab(QUEUE, `Giden kutusu${q.length ? ` (${q.length})` : ''}`, icon('send', 'sm')) : '')).join('')}</div>`;
+  if (queueView) {
+    if (q.some(x => !x.error)) setTimeout(() => { if (state.mbox === QUEUE && /^#\/webmail\/?$/.test(location.hash)) render(true); }, 1000);
+    return `<div class="row"><div>${header('Webmail', 'Giden kutusu')}</div><span class="wm-head-actions"><a class="btn primary newmail" href="#/webmail/yeni">${icon('pencil')}Yeni posta</a></span></div>` + folders +
+      `<div class="list">${q.map(x => `<div class="card mq"><div class="mq-t"><b>${esc(x.to)}</b><span>${esc(x.subject || '(konu yok)')}</span>
+        <span class="small ${x.error ? 'bad' : 'muted'}">${x.error ? `Gönderilemedi: ${esc(x.error)}` : `${leftText(x.at - Date.now())} sonra gönderilecek`}</span></div>
+        <div class="mq-a"><button type="button" class="btn" data-mq-undo="${esc(x.qid)}">${icon('reply')}Geri al</button>
+        <button type="button" class="btn primary" data-mq-now="${esc(x.qid)}">${icon('send')}${x.error ? 'Yeniden dene' : 'Şimdi gönder'}</button></div></div>`).join('')
+        || '<div class="card msg">Bekleyen e-posta yok.</div>'}</div>`;
+  }
   const total = (m.rowcount.match(/Toplam:\s*(\d+)/) || [])[1];
   const fname = id => m.folders.find(f => f.id === id)?.name || id;
   mailAuto = m.auto?.enabled ? m.auto.items : null;
@@ -2197,13 +2236,57 @@ async function sendMail(f) {
   btn.disabled = true;
   btn.textContent = 'Gönderiliyor…';
   const r = await post('/api/webmail/send', { id: draft.data.id, from: d.get('from'), to: d.get('to'), cc: d.get('cc') || '', bcc: d.get('bcc') || '',
-    subject: d.get('subject') || '', text: d.get('text') || '', includeQuote: d.get('includeQuote') === 'on' });
+    subject: d.get('subject') || '', text: d.get('text') || '', includeQuote: d.get('includeQuote') === 'on', view: draft.data, files: draft.files });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { btn.disabled = false; btn.textContent = 'Gönder'; return toast(j.error || 'Posta gönderilemedi'); }
   draft = null;
-  toast('Posta gönderildi');
+  if (j.queued) sendBar({ qid: j.qid, at: j.at - ((j.now ?? Date.now()) - Date.now()) }); else toast('Posta gönderildi');
   location.hash = '#/webmail';
 }
+
+// Gönderilen e-posta Giden kutusunda bekler: altta geri sayım ve "Geri al". Süre dolunca kuyruğa bakılır, sonuç yazılır.
+let sendBarTimer = null;
+function sendBar({ qid, at }) {
+  clearTimeout(sendBarTimer);
+  document.getElementById('sendbar')?.remove();
+  const bar = document.createElement('div');
+  bar.id = 'sendbar';
+  bar.className = 'sendbar';
+  bar.innerHTML = `<span class="sb-t"></span><button type="button" class="btn sm" data-mq-undo="${esc(qid)}">Geri al</button>`;
+  document.body.append(bar);
+  const tick = async () => {
+    if (!document.body.contains(bar)) return;
+    const left = at - Date.now();
+    if (left > 0) { bar.querySelector('.sb-t').textContent = `${leftText(left)} sonra gönderilecek`; sendBarTimer = setTimeout(tick, 1000); return; }
+    bar.querySelector('.sb-t').textContent = 'Gönderiliyor…';
+    bar.querySelector('button')?.remove();
+    await new Promise(res => setTimeout(res, 2500));
+    const item = (await mailQueue()).find(x => x.qid === qid);
+    bar.remove();
+    toast(item?.error ? `Gönderilemedi: ${item.error}` : item ? 'Gönderim sürüyor' : 'Posta gönderildi');
+    if (/^#\/webmail\/?$/.test(location.hash)) render(true);
+  };
+  tick();
+}
+// Giden kutusu ve alt çubuk: Geri al (yazma ekranına içerikle döner), Şimdi gönder / Yeniden dene
+document.addEventListener('click', async e => {
+  const undo = e.target.closest('[data-mq-undo]'), now = e.target.closest('[data-mq-now]');
+  if (!undo && !now) return;
+  const b = undo || now;
+  b.disabled = true;
+  const r = await post('/api/webmail/' + (undo ? 'unsend' : 'send-now'), { qid: b.dataset.mqUndo || b.dataset.mqNow }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) : {};
+  if (!r?.ok) { b.disabled = false; toast(j.error || 'İşlem yapılamadı'); return render(true); }
+  if (undo) {
+    clearTimeout(sendBarTimer);
+    document.getElementById('sendbar')?.remove();
+    if (j.view) { draft = { key: 'yeni', data: j.view, values: j.values, files: j.files || [] }; location.hash = '#/webmail/yeni'; }
+    toast('Gönderim geri alındı');
+    return render(true);
+  }
+  toast('Posta gönderildi');
+  render(true);
+});
 
 // Ekler: PDF'ler uygulamanın içinde açılır, diğerleri indirilir.
 const attachUrl = (uid, a) => `/api/file/webmail?uid=${encodeURIComponent(uid)}&mbox=${encodeURIComponent(mboxOf(uid))}&part=${encodeURIComponent(a.part)}`;
@@ -2451,21 +2534,15 @@ loadNotif();
 setInterval(loadNotif, 60_000);
 
 function notifSection() {
-  const ago2 = t => (t ? whenTR(t) : 'henüz yok');
-  const recent = notif.items.slice(0, 8);
   return `<h2>Bildirimler</h2><div class="card notif-set">
-    <p class="muted" style="margin-top:0">Piazza'ya (10 dakikada bir) ve Uzak'a (saatte bir) eklenen yeni gönderi ve içerikler için haber verilir.
-      Kontroller uygulama (sunucu) açıkken yapılır. Yeni içerik menüde ve Derslerim'de dersin üzerinde renkli noktayla işaretlenir:
-      <span class="sdot src-uzak"></span>Uzak, <span class="sdot src-piazza"></span>Piazza.</p>
-    <label class="check"><input type="checkbox" data-notif="takvim"${notif.settings.takvim !== false ? ' checked' : ''}> <span>Akademik takvim hatırlatmaları
-      <span class="muted">(ders kaydı, ekle-sil, dersten vazgeçme, ÇAP/YAP başvurusu, sınavlar: 3 gün kala, başladığı gün ve son gün)</span></span></label>
-    <label class="check"><input type="checkbox" data-notif="toast"${notif.settings.toast ? ' checked' : ''}> Windows bildirimi</label>
-    <label class="check"><input type="checkbox" data-notif="mail"${notif.settings.mail ? ' checked' : ''}> E-posta <span class="muted">(kendi adresinize, her kontrolde tek özet)</span></label>
+    <p class="muted small" style="margin-top:0">Piazza ve Uzak'taki yeni içerikler: <span class="sdot src-uzak"></span>Uzak, <span class="sdot src-piazza"></span>Piazza.</p>
+    <label class="check"><input type="checkbox" data-notif="toast"${notif.settings.toast ? ' checked' : ''}><span>Windows bildirimi</span></label>
+    <label class="check"><input type="checkbox" data-notif="mail"${notif.settings.mail ? ' checked' : ''}><span>E-posta <span class="muted small set-d">Kendi okul adresine gönderilir.</span></span></label>
+    <label class="check"><input type="checkbox" data-notif="takvim"${notif.settings.takvim !== false ? ' checked' : ''}><span>Akademik takvim hatırlatmaları
+      <span class="muted small set-d">Kayıt, ekle-sil, başvuru ve sınav tarihleri yaklaşınca.</span></span></label>
     ${phoneNotif()}
-    <div class="row" style="justify-content:flex-start;gap:8px;margin-top:10px"><button type="button" class="btn" data-notif-check>Şimdi kontrol et</button>
-      <button type="button" class="btn ghost" data-notif-test>Deneme bildirimi</button></div>
-    ${recent.length ? `<ul class="notif-list">${recent.map(n => `<li class="${n.read ? 'read' : ''}"><span class="sdot src-${esc(n.source)}"></span><a href="${esc(n.link)}"><b>${esc(n.title)}</b> ${esc(n.text)}</a> <span class="muted small">${whenTR(n.t)}</span></li>`).join('')}</ul>`
-      : '<p class="muted small">Henüz bildirim yok.</p>'}</div>`;
+    <div class="set-act"><button type="button" class="btn" data-notif-check>Şimdi kontrol et</button>
+      <button type="button" class="btn ghost" data-notif-test>Deneme bildirimi</button></div></div>`;
 }
 
 $view.addEventListener('change', e => {
@@ -2490,6 +2567,9 @@ $view.addEventListener('click', async e => {
 // (varsayılan açık, 24 saat), son/sonraki tur, deneme.
 const HOURS_TEXT = { 6: '6 saat', 12: '12 saat', 24: '24 saat', 72: '3 gün', 168: '1 hafta' };
 const hoursText = h => HOURS_TEXT[h] || `${h} saat`;
+// Gönderim gecikmesi (saniye): 0 = hemen
+const delayText = v => (!v ? 'Hemen gönder' : v < 60 ? `${v} saniye` : `${v / 60} dakika`);
+const leftText = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s < 60 ? `${s} sn` : `${Math.floor(s / 60)} dk ${s % 60 ? `${s % 60} sn` : ''}`.trim(); };
 const hoursSelect = (attr, value, choices) => `<select ${attr} aria-label="Süre">${choices.map(h =>
   `<option value="${h}"${h === value ? ' selected' : ''}>${hoursText(h)}</option>`).join('')}</select>`;
 // Durum çizimden sonra sunucudan doldurulur. Webmail başlığındaki "Ayarlar" bu bölüme getirir.
@@ -2504,34 +2584,21 @@ async function fillWmSettings() {
   const r = await post('/api/webmail/auto-status').catch(() => null);
   const s = r?.ok ? await r.json() : null;
   if (!s) { box.innerHTML = '<p class="muted">Webmail ayarları alınamadı (Webmail oturumu kapalı olabilir).</p>'; return; }
-  const when = t => (t ? whenTR(t) : '—');
   s.choices ??= [6, 12, 24, 72];                       // eski sürüm sunucusu bu alanları göndermez
   s.notif ??= { enabled: false, afterHours: 12 };
-  box.innerHTML = `<div class="wm-opt"><label class="check"><input type="checkbox" data-wm-auto${s.enabled ? ' checked' : ''}> Okunan e-postaları sil:</label>
-      ${hoursSelect('data-wm-hours', s.afterHours, s.choices)}<span class="muted small">sonra</span></div>
-    <p class="muted small" style="margin:4px 0 12px">Gelen kutusundaki okunmuş e-postalar okunduktan seçilen süre sonra <b>Çöp kutusuna taşınır</b> (kalıcı silinmez, Çöp'ten geri alınabilir).
-      Yıldızlı e-postalar hiç taşınmaz; okunmuş bir e-postayı açıp alttaki "Otomatik silinmesin" düğmesine basarak tek tek de koruyabilirsiniz. Varsayılan kapalıdır.</p>
-    <div class="wm-opt"><label class="check"><input type="checkbox" data-wm-notif${s.notif.enabled ? ' checked' : ''}> ETÜ Ortam bildirim e-postalarını sil:</label>
-      <span class="muted small">okunduktan</span>${hoursSelect('data-wm-notif-read', s.notif.readHours ?? 6, s.choices)}<span class="muted small">ya da okunmasa da gelişinden</span>
-      ${hoursSelect('data-wm-notif-hours', s.notif.afterHours, s.choices)}<span class="muted small">sonra</span></div>
-    <p class="muted small" style="margin:4px 0 8px">Uygulamanın sana gönderdiği "[ETÜ Ortam · Bildirim]" e-postaları (Uzak ve Piazza) okunduktan sonra ilk seçilen sürede,
-      hiç okunmasa da gelişinden ikinci seçilen sürede Gelen kutusundan ve Gönderilmiş klasöründen Çöp'e taşınır. Kontrol saatte bir, uygulama açıkken yapılır.</p>
-    ${s.instant ? `<div class="wm-opt"><label class="check"><input type="checkbox" data-wm-instant${s.instant.enabled ? ' checked' : ''}> Anında sil:</label>
-      <span class="small">${s.instant.rules.map(esc).join(', ')}</span></div>
-    <p class="muted small" style="margin:4px 0 8px">Bu e-postalar gelir gelmez Çöp'e taşınır (Gelen kutusu açılınca ve uygulama açıkken 5 dakikada bir bakılır).
-      Yıldızlananlar taşınmaz.${s.instant.moved ? ` Şimdiye kadar ${s.instant.moved} e-posta taşındı.` : ''}</p>
-    <div class="wm-opt"><label class="check"><input type="checkbox" data-wm-instant-pz${s.instant.piazza ? ' checked' : ''}> Piazza'nın e-postalarını anında sil:</label>
-      <span class="small">${esc(s.instant.piazzaLabel || '')}</span></div>
-    <p class="muted small" style="margin:4px 0 8px">Piazza'nın yeni gönderi ve özet e-postaları gelir gelmez Çöp'e taşınır; şifre ve doğrulama e-postalarına dokunulmaz.
-      Varsayılan kapalıdır: uygulamanın Piazza bildirimleri sana yetiyorsa aç.</p>` : ''}
-    ${s.purge ? `<div class="wm-opt"><label class="check"><input type="checkbox" data-wm-purge${s.purge.enabled ? ' checked' : ''}> Çöp kutusunu boşalt:</label>
-      <span class="small">${s.purge.days} gün sonra; bildirim e-postaları ve anında silinenler ${s.purge.fastDays} gün sonra</span></div>
-    <p class="muted small" style="margin:4px 0 8px">Çöp'teki e-postalar bu sürelerden sonra <b>kalıcı olarak silinir</b> (geri alınamaz). Süre, e-postanın Çöp'e
-      düştüğü (uygulamanın onu Çöp'te ilk gördüğü) andan sayılır; yıldızlı e-postalar silinmez. Kontrol saatte bir yapılır.${s.purge.deleted ? ` Şimdiye kadar ${s.purge.deleted} e-posta silindi.` : ''}</p>` : ''}
-    ${s.enabled || s.notif.enabled || s.purge?.enabled ? `<p class="small">Son tur: ${when(s.lastRun)}${s.lastRun ? ` · ${s.lastMoved} e-posta taşındı` : ''} · Sonraki tur: ${when(s.nextRun)} · Toplam taşınan: ${s.totalMoved}</p>` : ''}
-    ${s.lastError ? `<p class="small bad">Son hata: ${esc(s.lastError)}</p>` : ''}
-    <div class="row" style="justify-content:flex-start;gap:8px"><button type="button" class="btn ghost" data-wm-dry>Şimdi taşınacakları göster</button></div>
-    <div class="wm-dry"></div>`;
+  const opt = (inner, desc) => `<div class="wm-opt">${inner}</div>${desc ? `<p class="muted small wm-d">${desc}</p>` : ''}`;
+  const chk = (attr, on, label) => `<label class="check"><input type="checkbox" ${attr}${on ? ' checked' : ''}><span>${label}</span></label>`;
+  const unit = t => `<span class="muted small">${t}</span>`;
+  box.innerHTML = (s.delayChoices ? opt(`<label class="wm-lbl">Gönderimi geciktir</label><select data-wm-delay aria-label="Gecikme">${s.delayChoices.map(v =>
+      `<option value="${v}"${v === s.sendDelay ? ' selected' : ''}>${delayText(v)}</option>`).join('')}</select>`, 'Bu süre içinde gönderimi geri alabilirsin.') : '') +
+    opt(chk('data-wm-auto', s.enabled, 'Okunan e-postaları sil') + hoursSelect('data-wm-hours', s.afterHours, s.choices) + unit('sonra'),
+      'Çöp kutusuna taşınır. Yıldızlılar kalır.') +
+    opt(chk('data-wm-notif', s.notif.enabled, 'Bildirim e-postalarını sil') + unit('okununca') + hoursSelect('data-wm-notif-read', s.notif.readHours ?? 6, s.choices)
+      + unit('ya da gelişinden') + hoursSelect('data-wm-notif-hours', s.notif.afterHours, s.choices) + unit('sonra'), 'Uygulamanın gönderdiği bildirim e-postaları.') +
+    (s.instant ? opt(chk('data-wm-instant', s.instant.enabled, 'Gereksiz e-postaları anında sil'), 'Yabancı Diller giriş uyarıları ve yinelenen rezervasyon e-postaları.') +
+      opt(chk('data-wm-instant-pz', s.instant.piazza, 'Piazza e-postalarını anında sil'), 'Yeni gönderiler uygulamanın bildirimiyle gelir.') : '') +
+    (s.purge ? opt(chk('data-wm-purge', s.purge.enabled, 'Çöp kutusunu boşalt'), `${s.purge.days} gün sonra kalıcı silinir (bildirimler ${s.purge.fastDays} gün).`) : '') +
+    (s.lastError ? `<p class="small bad">Son hata: ${esc(s.lastError)}</p>` : '');
   if (wmScroll) { wmScroll = false; document.getElementById('wm-settings-h')?.scrollIntoView({ block: 'start' }); }
 }
 $view.addEventListener('change', async e => {
@@ -2543,7 +2610,8 @@ $view.addEventListener('change', async e => {
     'data-wm-notif-read': [v => ({ notifReadHours: +v.value }), () => 'Süre kaydedildi'],
     'data-wm-purge': [v => ({ purge: v.checked }), v => (v.checked ? 'Çöp kutusu süresi dolunca boşaltılacak' : 'Çöp kutusu boşaltma kapatıldı')],
     'data-wm-instant': [v => ({ instant: v.checked }), v => (v.checked ? 'Bu e-postalar gelir gelmez silinecek' : 'Anında silme kapatıldı')],
-    'data-wm-instant-pz': [v => ({ instantPiazza: v.checked }), v => (v.checked ? 'Piazza e-postaları gelir gelmez silinecek' : 'Piazza e-postaları silinmeyecek')] };
+    'data-wm-instant-pz': [v => ({ instantPiazza: v.checked }), v => (v.checked ? 'Piazza e-postaları gelir gelmez silinecek' : 'Piazza e-postaları silinmeyecek')],
+    'data-wm-delay': [v => ({ sendDelay: +v.value }), () => 'Kaydedildi'] };
   const k = Object.keys(wm).find(x => t.hasAttribute?.(x));
   if (k) {
     const r = await post('/api/webmail/auto-settings', wm[k][0](t));
@@ -2567,29 +2635,21 @@ $view.addEventListener('click', async e => {
     return render(true);
   }
   if (e.target.closest('[data-goto-wmset]')) wmScroll = true;
-  const dry = e.target.closest('[data-wm-dry]');
-  if (dry) {
-    dry.disabled = true;
-    const r = await post('/api/webmail/auto-dryrun').catch(() => null);
-    const j = r?.ok ? await r.json() : null;
-    dry.disabled = false;
-    const out = document.querySelector('.wm-dry');
-    if (!out) return;
-    out.innerHTML = !j ? '<p class="muted small">Denetlenemedi.</p>'
-      : `<p class="small">${j.checked} e-posta denetlendi${j.enabled ? '' : ' (otomatik silme kapalı; yalnızca önizleme)'} — şu an taşınacak: <b>${j.wouldMove.length}</b></p>${
-        j.wouldMove.length ? `<ul class="small">${j.wouldMove.map(m => `<li>${m.purge ? '<b>Çöp\'ten kalıcı silinecek:</b> ' : ''}${esc(m.from)} · ${esc(m.subject)}</li>`).join('')}</ul>` : ''}`;
-  }
 }, true);
 // ---------- Webmail ayarları sonu ----------
 
+// Oturumların açık olup olmadığı: ekran siteye sormadan bilinenle (fast) hemen çizilir; bilinmeyenler arka planda sorulur
+// (acctAlive) ve ekran sessizce yeniden çizilir. Telefonda her açılışta altı siteye sorulması ekranı saniyelerce bekletiyordu.
+let acctAlive = {};
 async function viewHesap(r, ctx) {
-  const [a, st] = await Promise.all([api('account'), api('status')]);
+  const [a, st] = await Promise.all([api('account?fast=1'), api('status')]);
+  for (const [s, v] of Object.entries(a.sessions)) if (v === null && s in acctAlive) a.sessions[s] = acctAlive[s];
   // #/hesap/<site>: bir sitenin "Giriş yap" düğmesinden gelindi. Kayıtlı bilgi yoksa e-posta ve şifreye, şifre kabul edilmediyse
   // o sitenin özel şifre alanına gidilir.
   const want = SITE_NAMES[r.param] ? r.param : null;
   // #/hesap/giris: uygulama ilk açıldı, kayıtlı bilgi yok: e-posta (doluysa şifre) alanına gidilir
   if (r.param === 'giris' && !a.email) ctx.after = () => document.querySelector('#acct input[name=email]')?.focus();
-  const banner = r.param === 'giris' && !a.email ? '<div class="banner">Başlamak için okul e-postanı ve şifreni gir; uygulama bütün sitelere kendisi girer.</div>' : want ? `<div class="banner">${esc(SITE_NAMES[want])} için giriş: ${a.email
+  const banner = r.param === 'giris' && !a.email ? '<div class="banner">Başlamak için okul e-postanı ve şifreni gir.</div>' : want ? `<div class="banner">${esc(SITE_NAMES[want])} için giriş: ${a.email
     ? `kayıtlı şifren kabul edilmedi. Bu sitedeki şifren farklıysa aşağıdaki "${esc(SITE_NAMES[want])}" alanına yaz ve Giriş yap'a bas.`
     : 'okul e-postanı ve şifreni yaz; uygulama bütün sitelere girer.'}</div>` : '';
   if (want) ctx.after = () => {
@@ -2604,28 +2664,50 @@ async function viewHesap(r, ctx) {
     if (!x) return '';
     return x.ok ? '<span class="pill ok">giriş yapıldı</span>' : x.later ? '<span class="pill gray">açınca girilir</span>' : x.rejected ? '<span class="pill bad">şifre kabul edilmedi</span>' : `<span class="pill warn">${esc(x.error)}</span>`;
   };
-  const rows = Object.keys(a.sessions).map(site => ({ site, alive: a.sessions[site], direct: a.direct.includes(site), blocked: a.blocked.includes(site) }));
-  return header('Hesap ve Ayarlar', 'Tek giriş: e-posta ve şifreyi bir kez girin, uygulama sitelere kendisi girsin') + banner +
+  // Bilinmeyen oturum durumları arka planda sorulur, gelince ekran sessizce yeniden çizilir
+  if (Object.values(a.sessions).some(v => v === null)) {
+    const after0 = ctx.after;
+    ctx.after = () => {
+      after0?.();
+      fetch('/api/account').then(x => (x.ok ? x.json() : null)).then(full => {
+        if (!full) return;
+        acctAlive = full.sessions;
+        if (/^#\/hesap/.test(location.hash)) render(true);
+      }).catch(() => {});
+    };
+  }
+  return header('Hesap ve Ayarlar') + banner +
     `<div class="card"><form id="acct" class="acct">
       <label>E-posta<input name="email" type="email" autocomplete="username" placeholder="isim@etu.edu.tr" value="${esc(a.email || '')}" required></label>
-      <label>Şifre<input name="password" type="password" autocomplete="current-password" ${a.email ? 'placeholder="Boş bırakırsanız kayıtlı şifre kullanılır"' : 'required'}></label>
-      <details class="site-pw"${a.custom?.length ? ' open' : ''}><summary>Siteye özel şifreler <span class="muted">(şifreleriniz her sitede ortak değilse)</span></summary>
+      <label>Şifre<input name="password" type="password" autocomplete="current-password" ${a.email ? 'placeholder="Kayıtlı şifre kullanılır"' : 'required'}></label>
+      <details class="site-pw"${a.custom?.length ? ' open' : ''}><summary>Siteye özel şifreler</summary>
         ${SITE_ORDER.map(s => `<label><span>${esc(SITE_NAMES[s])}</span><input name="site-${s}" type="password" autocomplete="off"
-          placeholder="${a.custom?.includes(s) ? 'Özel şifre kayıtlı — değiştirmek için yazın' : 'Ana şifre kullanılır'}"></label>`).join('')}
+          placeholder="${a.custom?.includes(s) ? 'Özel şifre kayıtlı' : 'Ana şifre kullanılır'}"></label>`).join('')}
       </details>
-      <label class="check"><input name="remember" type="checkbox" checked><span>Beni hatırla <span class="muted">(Windows'un şifreli kasasında saklanır)</span></span></label>
+      <label class="check"><input name="remember" type="checkbox" checked><span>Beni hatırla</span></label>
       <div class="row"><button type="submit">Giriş yap</button>${a.email ? '<button type="button" class="ghost" data-forget>Kayıtlı bilgileri sil</button>' : ''}</div>
     </form></div>` +
-    `<h2>Oturumlar</h2><div class="card" id="acct-sessions">${table([
-      ['Site', r => `<b>${esc(SITE_NAMES[r.site] || r.site)}</b>`],
-      ['Durum', r => r.alive ? '<span class="pill ok">açık</span>' : '<span class="pill warn">kapalı</span>'],
-      ['Giriş', r => (r.direct ? (r.blocked ? '<span class="pill bad">otomatik giriş durdu</span>' : 'otomatik')
-        : r.alive ? 'tarayıcı penceresi' : loginButton(`${SITE_NAMES[r.site] || r.site} için giriş yap`, r.site, true))],
-      ['', r => resultText(r.site)]], rows)}
-      ${rows.some(r => !r.direct && !r.alive) ? `<p class="muted small">Ortam'a yalnızca tarayıcı penceresinden girilebilir, çünkü sitede güvenlik doğrulaması var. Pencere açılır, bilgilerin doldurulur; doğrulama sorusu çıkarsa sen yanıtlarsın.</p>` : ''}</div>` +
-    `<p class="muted">${a.email ? (a.remembered ? 'Bilgileriniz bu bilgisayarda şifreli olarak saklanıyor.' : 'Bilgileriniz yalnızca uygulama açıkken bellekte tutuluyor.') : 'Henüz kayıtlı bilgi yok.'}</p>` +
-    securitySection(st) + notifSection() + webmailSettingsSection() +
-    `<h2>Görünüm</h2><div class="card">${themePicker()}<p class="muted small" style="margin:10px 0 0">Otomatik: cihazın açık/koyu ayarını izler. Seçim bu cihazda saklanır.</p></div>`;
+    sessionsSection(a, st, resultText) + securitySection(st) + notifSection() + webmailSettingsSection() +
+    `<h2>Görünüm</h2><div class="card">${themePicker()}</div>`;
+}
+
+// Oturumlar: her sitenin durumu (açık/kapalı), oturumun cihazda kayıtlı olup olmadığı ve silme düğmesi; açık tutma ayarı.
+function sessionsSection(a, st, resultText) {
+  const pill = (cls, t) => `<span class="pill ${cls}">${t}</span>`;
+  const rows = SITE_ORDER.filter(s => s in a.sessions).map(site => {
+    const alive = a.sessions[site], x = st.sessions[site] || {}, blocked = a.blocked.includes(site);
+    const durum = resultText(site) || (alive === null ? pill('gray', '…') : alive ? pill('ok', 'açık')
+      : blocked ? pill('bad', 'giriş durdu') : loginButton('Giriş', site, true));
+    const kayit = x.loggedOut ? pill('gray', 'silindi') : x.cookies ? pill('ok', 'kayıtlı') : pill('gray', 'yok');
+    const sil = x.cookies && !x.loggedOut ? `<button type="button" class="btn sm" data-logout="${esc(site)}">Oturumu sil</button>` : '';
+    return `<tr><td><b>${esc(SITE_NAMES[site])}</b></td><td>${durum}</td><td>${kayit}</td><td class="r">${sil}</td></tr>`;
+  }).join('');
+  return `<h2>Oturumlar</h2><div class="card sec" id="acct-sessions">
+    <table class="t sess"><thead><tr><th>Site</th><th>Durum</th><th>Oturum</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    <label class="check"><input type="checkbox" data-sec="keepAlive"${st.keepAlive ? ' checked' : ''}><span>Oturumları açık tut
+      <span class="muted small set-d">Arka planda düzenli sorgu gönderilir. Bildirimler için gereklidir.</span></span></label>
+    <div class="set-act"><button type="button" class="btn danger" data-logout="all">Tüm oturumları sil</button>
+      <span class="muted small">Cihazdaki oturum verilerini ve çerezleri siler.</span></div></div>`;
 }
 
 async function submitAccount(f) {
@@ -2674,44 +2756,39 @@ $view.addEventListener('click', e => {
 const aboutCard = (title, html) => `<section class="card about"><h3>${esc(title)}</h3>${html}</section>`;
 async function viewHakkimizda() {
   updateInfo ??= await fetch('/api/update').then(r => r.json()).catch(() => null);
-  return header('Hakkımızda', 'ETÜ Ortam nedir, nasıl çalışır') +
-    aboutCard('ETÜ Ortam', `<p>TOBB ETÜ öğrencilerinin her gün açtığı okul sitelerini — Ortam, UBS, Uzak, UZAKYDB, Webmail ve Piazza — tek, sade bir
-      arayüzde toplayan bağımsız bir öğrenci projesidir. Amaç aynı bilgiye daha az tıklamayla, daha rahat okunur biçimde ulaşmaktır:
-      derslerin Piazza ve Uzak içerikleri tek sayfada, sınavlar ders programında, notlar ortalama hesaplayıcıyla birlikte.</p>`) +
+  return header('Hakkımızda') +
+    aboutCard('ETÜ Ortam', `<p>Ortam, UBS, Uzak, UZAKYDB, Webmail ve Piazza tek, sade bir uygulamada. TOBB ETÜ öğrencileri için bağımsız bir öğrenci projesidir.</p>`) +
     aboutCard('Nasıl çalışır?', `<ul>
-      <li>Uygulama <b>senin bilgisayarında</b> çalışır. Okulun sitelerine senin oturumunla, senin adına bağlanır; araya başka bir sunucu girmez.</li>
-      <li>Yalnızca <b>açtığın ekranın</b> sayfası okulun sitesinden alınır, kısa süre önbellekte tutulur; aynı ekranı tekrar açınca okula yeniden gidilmez.</li>
-      <li>Okulun menüleri ve sayfaları korunur, yalnızca görünüşü sadeleştirilir. Gönderdiğin formlar ve yaptığın işlemler okulun kendi sistemine iletilir.</li>
-      <li>Doğrulama (CAPTCHA) gerektiren işlemler aşılmaz; bunlar için okulun sayfasına bağlantı verilir.</li></ul>`) +
+      <li>Uygulama <b>senin bilgisayarında</b> çalışır ve okulun sitelerine doğrudan bağlanır. Arada başka bir sunucu yoktur.</li>
+      <li>Yalnızca açtığın ekranın bilgisi okuldan alınır.</li>
+      <li>Doğrulama (CAPTCHA) isteyen işlemler okulun sitesinde yapılır.</li></ul>`) +
     aboutCard('Verilerin', `<ul>
-      <li>Şifren yalnızca "Beni hatırla" seçiliyse, Windows'un şifreli kasasında (DPAPI) saklanır ve yalnızca bu bilgisayardaki Windows hesabın açabilir.</li>
-      <li>Okuldan alınan sayfalar ve ayarların bu bilgisayarda kalır; hiçbir yere gönderilmez, toplanmaz, analiz edilmez.</li>
-      <li>Bildirim e-postaları senin okul adresinden yine sana gönderilir.</li></ul>`) +
-    aboutCard('Açık kaynak', `<p>Kodun tamamı herkese açıktır; ne yaptığını kendin inceleyebilir, sorun bildirebilir ya da katkıda bulunabilirsin:
-      <a href="https://github.com/Soft-Coder-183/ortam-sade" target="_blank" rel="noopener">github.com/Soft-Coder-183/ortam-sade</a> (MIT lisansı).</p>`) +
-    aboutCard('Sürüm', `<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><p style="margin:0">ETÜ Ortam <b id="app-ver">${esc(updateInfo?.current || '…')}</b>.
-      Yeni sürüm çıkınca uygulama sorar; onaylamadan hiçbir şey indirilmez ya da kurulmaz.</p>
+      <li>Şifren yalnızca "Beni hatırla" seçiliyse saklanır: bu bilgisayarda, Windows'un şifreli kasasında.</li>
+      <li>Oturumlar ve okuldan alınan bilgiler bu bilgisayarda şifreli durur. Hiçbir yere gönderilmez.</li>
+      <li>Bildirim e-postaları kendi adresinden sana gönderilir.</li></ul>`) +
+    aboutCard('Açık kaynak', `<p>Kodun tamamı herkese açık: <a href="https://github.com/Soft-Coder-183/ortam-sade" target="_blank" rel="noopener">github.com/Soft-Coder-183/ortam-sade</a> (MIT lisansı).</p>`) +
+    aboutCard('Sürüm', `<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><p style="margin:0">ETÜ Ortam <b id="app-ver">${esc(updateInfo?.current || '…')}</b>. Güncellemeler yalnızca onayınla kurulur.</p>
       <button type="button" class="btn" data-upd-check>${icon('download')}Güncellemeleri denetle</button></div>`) +
-    `<p class="muted small">Sorular için: <a href="#/hakkinda/sss">Sık Sorulan Sorular</a> · İstek ya da sorun: <a href="#/hakkinda/geri-bildirim">Geri Bildirim</a> · Önemli: <a href="#/hakkinda/sorumluluk">Sorumluluk Reddi</a></p>`;
+    `<p class="muted small"><a href="#/hakkinda/sss">Sık Sorulan Sorular</a> · <a href="#/hakkinda/geri-bildirim">Geri Bildirim</a> · <a href="#/hakkinda/sorumluluk">Sorumluluk Reddi</a></p>`;
 }
 const SSS = [
-  ['Bu, okulun resmî uygulaması mı?', 'Hayır. ETÜ Ortam bağımsız bir öğrenci projesidir; TOBB ETÜ tarafından geliştirilmemiş, onaylanmamış ya da desteklenmemektedir. Ayrıntılar Sorumluluk Reddi sayfasında.'],
-  ['Şifrem nerede duruyor, güvende mi?', '"Beni hatırla" seçiliyse yalnızca bu bilgisayarda, Windows\'un şifreli kasasında saklanır; başka bir yere gönderilmez. Seçili değilse yalnızca uygulama açıkken bellekte tutulur. Hesap sayfasındaki "Kayıtlı bilgileri sil" ile istediğin an silebilirsin.'],
-  ['Şifrelerim her sitede aynı değil, ne yapmalıyım?', 'Hesap sayfasında "Siteye özel şifreler" bölümünü aç; farklı olan sitenin şifresini oraya yaz. Boş bıraktığın siteler ana şifreni kullanır.'],
-  ['Okulun sunucularını yorar mı?', 'Hayır, normal kullanıma yakındır. Yalnızca açtığın ekran okuldan istenir ve kısa süre önbellekte tutulur. Arka planda oturumu açık tutmak için seyrek kontroller yapılır; siteye zaten bir istek gittiyse o kontrol atlanır. Bildirimler için Piazza 10 dakikada, Uzak saatte bir sorulur.'],
-  ['Bildirimler nasıl geliyor?', 'Uygulama açıkken Piazza ve Uzak\'taki yeni içerikleri ve Akademik Takvimde yaklaşan önemli tarihleri kontrol eder (Uzak turuncu, Piazza mavi noktayla gösterilir); yenilik varsa Windows bildirimi gösterir ve (açıksa) okul adresine "[ETÜ Ortam · Bildirim]" konulu bir özet e-posta yollar. Uygulama kapalıyken kontrol yapılmaz. Hesap > Bildirimler\'den kapatabilirsin.'],
-  ['İndirdiğim paketin bu koddan üretildiğini nasıl anlarım?', 'Sürüm paketleri elle yüklenmez: GitHub Actions bu depodaki koddan üretir ve imzalı kaynak kanıtı ekler. GitHub CLI kuruluysa indirdiğin dosyanın yanında şu komutu çalıştır: gh attestation verify OrtamSade-win-x64.zip --repo Soft-Coder-183/ortam-sade (kurulum dosyası için OrtamSade-kurulum.exe, telefon için EtuCep.apk). "Verification succeeded" yazıyorsa dosya bu depodan ve bu iş akışından çıkmıştır.'],
-  ['Otomatik silme e-postalarımı kalıcı olarak siler mi?', 'Hayır. Ayar açıksa okunmuş e-postalar seçtiğin süre (6 saat, 12 saat, 24 saat ya da 3 gün) sonra, uygulamanın bildirim e-postaları da (varsayılan) okunduktan 6 saat, okunmasa da gelişinden 12 saat sonra Çöp kutusuna taşınır; oradan geri alınabilir. Yıldızlı e-postalar ve "Otomatik silinmesin" düğmesine basılanlar taşınmaz. Ayar varsayılan olarak kapalıdır.'],
-  ['Bazı bilgiler neden yok (ör. açılan derslerin şube ve saatleri)?', 'Ortam bu bilgileri yalnızca doğrulamalı (reCAPTCHA) aramayla veriyor. Uygulama doğrulamaları aşmadığı için bu bilgiler için okulun sayfasına bağlantı verilir.'],
-  ['Uzak\'ta sınav, ödev yükleme ya da Safe Exam Browser isteyen içerik olursa?', 'İçeriğin kendisi (açıklama, dosyalar, bağlantılar, Safe Exam Browser indirme bağlantısı ve yapılandırma dosyası) uygulamada görünür. Sınava başlama, ödev yükleme, foruma yazma gibi işlemler okulun sitesinde yapılır; sayfanın üstünde "Sitede aç" bağlantısı çıkar.'],
-  ['Uygulama nasıl güncellenir?', 'Yeni sürüm çıkınca uygulama sağ altta sorar; "Güncelle"ye basmadan hiçbir şey indirilmez. Basınca sürüm yalnızca GitHub sayfamızdan indirilir, SHA-256 özetiyle doğrulanır, kurulur ve uygulama kendini yeniden başlatır. Şifren, oturumların ve ayarların korunur. Hakkımızda sayfasından elle de denetleyebilirsin.'],
-  ['Mevzuat bölümündeki yanıtlar ne kadar güvenilir?', 'Her hızlı yanıtın altında dayandığı madde yazar ve tıklayınca o madde açılır. Uygulama her açılışta o maddenin metninin hâlâ aynı olduğunu denetler; metin değişmişse yanıtın yanında uyarı çıkar. Belgeler okulun Mevzuat sayfasındaki kaynaklardan (mevzuat.gov.tr ve okulun dosyaları) alınır. Bir yönerge, dayandığı yönetmelik ondan sonra değişmişse işaretlenir; çelişki varsa üst mevzuat geçerlidir. Yine de resmî işlemlerde Öğrenci İşleri esastır.'],
-  ['Açılan Dersler\'deki şube ve saatler ne kadar güncel?', 'Ders verisi uygulamayla birlikte gelir; sayfanın üstünde son güncelleme tarihi yazar. Şube, saat ve derslikler o tarihten sonra değişmiş olabilir, bu yüzden kayıttan önce okulun güncel programından kontrol et. Yeni veri uygulama güncellemesiyle gelir.'],
-  ['Uygulama ne zaman çalışıyor, arka planda açık mı kalıyor?', 'Uygulama açıkken. Penceresini kapatınca uygulama sistem tepsisine (saatin yanındaki simgeler) iner ve arka planda çalışmaya devam eder, bildirimler gelir. Tamamen kapatmak için tepsideki simgeye sağ tıklayıp Kapat\'a ya da Hesap > Güvenlik ve Oturumlar > "Uygulamayı kapat"a bas; o zaman okul sitelerine hiçbir istek gitmez. Kurulum dosyasıyla kurulduysa bilgisayar açılınca tepside kendiliğinden başlar (kurulumda bu seçenek kaldırılabilir). Menünün altındaki yeşil nokta uygulamanın açık olduğunu gösterir; kapanırsa sayfanın üstünde kırmızı uyarı çıkar. Açıkken arka planda neyin ne sıklıkta yapıldığı da aynı sayfada yazar.'],
-  ['Oturumların açık tutulması güvenli mi?', 'Oturum çerezleri yalnızca bu bilgisayarda, AES-256 ile şifreli ve Windows hesabına bağlı bir anahtarla saklanır; uygulamaya yalnızca bu bilgisayardan erişilebilir. Yine de istersen Hesap > Güvenlik ve Oturumlar\'dan oturumları açık tutmayı ve kendiliğinden yeniden girmeyi kapatabilir, sitelerden çıkış yapabilir ve uygulamaya PIN koyabilirsin. Bilgisayarı başkalarıyla paylaşıyorsan PIN önerilir.'],
-  ['Okulun sitelerine doğrudan nasıl giderim?', 'Bütün sitelerin ve sık kullanılan sayfaların orijinal adresleri Hakkında ve SSS > Okulun Siteleri sayfasında. Uygulamadaki her bölümde ayrıca "Sitede aç" ya da benzeri bir bağlantı bulunur.'],
-  ['Neden bazen eski bilgi görüyorum?', 'Hız için son alınan veri önce gösterilir, arka planda yenilenir ve birkaç saniye içinde güncellenir. Oturum kapanmışsa üstte bir uyarıyla son kaydedilen veri gösterilir.'],
-  ['Bir sorun buldum, ne yapmalıyım?', 'Önemli bir işlemde (kayıt, başvuru, not, sınav yeri) her zaman okulun kendi sitesini esas al. Sorunu GitHub sayfasındaki Issues bölümünden (github.com/Soft-Coder-183/ortam-sade) bildirebilirsin.'],
+  ['Bu, okulun resmî uygulaması mı?', 'Hayır. Bağımsız bir öğrenci projesidir; TOBB ETÜ ile resmî bir bağı yoktur.'],
+  ['Şifrem nerede duruyor, güvende mi?', '"Beni hatırla" seçiliyse yalnızca bu bilgisayarda şifreli saklanır, başka bir yere gönderilmez. Hesap ve Ayarlar\'daki "Kayıtlı bilgileri sil" ile silebilirsin.'],
+  ['Şifrelerim her sitede aynı değil, ne yapmalıyım?', 'Hesap ve Ayarlar\'da "Siteye özel şifreler"i aç ve farklı olan şifreyi yaz.'],
+  ['Okulun sunucularını yorar mı?', 'Hayır. Yalnızca açtığın ekranın bilgisi istenir; arka plandaki kontroller seyrektir.'],
+  ['Bildirimler nasıl geliyor?', 'Piazza ve Uzak\'a yeni içerik eklenince ve akademik takvimde önemli tarihler yaklaşınca bildirim gelir; istersen e-posta da. Hesap ve Ayarlar > Bildirimler\'den ayarlanır.'],
+  ['İndirdiğim dosyanın bu koddan üretildiğini nasıl anlarım?', 'GitHub CLI ile: gh attestation verify OrtamSade-win-x64.zip --repo Soft-Coder-183/ortam-sade. "Verification succeeded" yazıyorsa dosya bu depodan üretilmiştir.'],
+  ['Otomatik silme e-postalarımı kalıcı olarak siler mi?', 'Hayır, e-postalar Çöp kutusuna taşınır ve oradan geri alınabilir. "Çöp kutusunu boşalt" açıksa Çöp\'tekiler 30 gün sonra kalıcı silinir. Yıldızlılar hiç silinmez.'],
+  ['Bazı bilgiler neden yok?', 'Ortam bazı bilgileri doğrulamalı aramayla veriyor. Uygulama doğrulamaları aşmaz, okulun sayfasına bağlantı verir.'],
+  ['Uzak\'ta sınav ya da ödev yükleme olursa?', 'İçerik uygulamada görünür. Sınava başlama, ödev yükleme gibi işlemler okulun sitesinde yapılır ("Sitede aç").'],
+  ['Uygulama nasıl güncellenir?', 'Yeni sürüm çıkınca uygulama sorar; onaylamadan hiçbir şey indirilmez. Şifren, oturumların ve ayarların korunur.'],
+  ['Mevzuat yanıtları ne kadar güvenilir?', 'Her yanıtın altında dayandığı madde yazar; madde değişirse uyarı çıkar. Resmî işlemlerde Öğrenci İşleri esastır.'],
+  ['Açılan Dersler\'deki şube ve saatler ne kadar güncel?', 'Sayfada son güncelleme tarihi yazar. Kayıttan önce okulun programından kontrol et.'],
+  ['Uygulama arka planda çalışıyor mu?', 'Pencereyi kapatınca tepside çalışmaya devam eder, bildirimler gelir. Tamamen kapatmak için tepsideki simgeden Kapat\'ı ya da Hesap ve Ayarlar > Uygulama > "Uygulamayı kapat"ı kullan.'],
+  ['Oturumların açık tutulması güvenli mi?', 'Oturumlar yalnızca bu bilgisayarda şifreli saklanır. İstersen Hesap ve Ayarlar\'dan oturumları silebilir ya da PIN koyabilirsin.'],
+  ['Okulun sitelerine doğrudan nasıl giderim?', 'Adresler Hakkında ve SSS > Okulun Siteleri sayfasında.'],
+  ['Neden bazen eski bilgi görüyorum?', 'Hız için önce son kaydedilen bilgi gösterilir, birkaç saniye içinde yenilenir.'],
+  ['Bir sorun buldum, ne yapmalıyım?', 'Geri Bildirim sayfasından yaz. Önemli işlemlerde okulun kendi sitesini esas al.'],
 ];
 // Uygulamanın bağlandığı okul sitelerinin ve sık kullanılan sayfaların orijinal adresleri: her zaman doğrudan okulun sitesine gidilebilsin.
 const SITE_LINKS = [
@@ -2746,7 +2823,7 @@ const SITE_LINKS = [
     ['Sorun bildir', 'https://github.com/Soft-Coder-183/ortam-sade/issues', ''],
   ]],
 ];
-const viewSiteler = () => header('Okulun Siteleri', 'Uygulamanın bağlandığı sitelerin ve sık kullanılan sayfaların orijinal adresleri') +
+const viewSiteler = () => header('Okulun Siteleri') +
   SITE_LINKS.map(([title, list]) => `<h2>${esc(title)}</h2><div class="card mitems">${list.map(([name, url, note]) =>
     `<div class="mi"><a class="mi-main" href="${esc(url)}" target="_blank" rel="noopener">${icon('external')}<span>${esc(name)}</span></a>
       <div class="muted small">${esc(url.replace(/^https:\/\//, '').replace(/\/$/, ''))}${note ? ` · ${esc(note)}` : ''}</div></div>`).join('')}</div>`).join('');
@@ -2754,7 +2831,7 @@ const viewSiteler = () => header('Okulun Siteleri', 'Uygulamanın bağlandığı
 const viewSss = () => header('Sık Sorulan Sorular') +
   `<div class="list">${SSS.map(([q, a]) => `<details class="card faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
 const viewSorumluluk = () => header('Sorumluluk Reddi') + aboutCard('Lütfen okuyun', `<ul>
-  <li><b>Resmî değildir.</b> ETÜ Ortam, TOBB Ekonomi ve Teknoloji Üniversitesi'nin resmî bir uygulaması değildir; üniversite tarafından geliştirilmemiş, onaylanmamış ve desteklenmemektedir. Okulun adları ve sistemleri yalnızca hangi siteye bağlanıldığını belirtmek için anılır.</li>
+  <li><b>Resmî değildir.</b> Bu uygulama, TOBB Ekonomi ve Teknoloji Üniversitesi'nin resmî bir uygulaması değildir; üniversite tarafından geliştirilmemiş, onaylanmamış ve desteklenmemektedir. Okulun adları ve sistemleri yalnızca hangi siteye bağlanıldığını belirtmek için anılır.</li>
   <li><b>Bilgiler okulun sitelerinden anlık alınır.</b> Gösterim sırasında hata, eksik ya da gecikme olabilir. Ders kaydı, not, sınav tarihi ve yeri, başvuru ve ödeme gibi resmî konularda <b>okulun kendi sistemleri esastır</b>.</li>
   <li><b>Hesaplamalar tahmindir.</b> Ortalama ve ders planı hesapları yönetmeliğe göre yapılır ama resmî sonuç yerine geçmez.</li>
   <li><b>İşlemler senin onayınla yapılır.</b> Form gönderme, e-posta gönderme/silme gibi işlemler yalnızca senin tıklamanla ya da açtığın bir ayarla okulun sistemine iletilir ve oradaki işlemle aynı sonucu doğurur.</li>
@@ -2762,18 +2839,15 @@ const viewSorumluluk = () => header('Sorumluluk Reddi') + aboutCard('Lütfen oku
   <li><b>Garanti verilmez.</b> Uygulama "olduğu gibi" sunulur; kullanımından doğabilecek veri kaybı, gecikme ya da kaçırılan işlemlerden geliştirici sorumlu tutulamaz.</li></ul>`);
 
 // ---------- Hakkında > Geri Bildirim ----------
-// İstek, şikâyet ya da hata bildirimi kullanıcının okul postasından (Webmail) geliştiriciye gider (POST /api/feedback).
+// Mesaj kullanıcının okul postasından (Webmail) geliştiriciye gider (POST /api/feedback).
 // Alıcı adresi arayüzde gösterilmez; gönderilen e-postanın kopyası Webmail'de Gönderilmiş kutusunda kalır.
-const FEEDBACK_KINDS = [['istek', 'İstek'], ['sikayet', 'Şikâyet'], ['hata', 'Hata'], ['diger', 'Diğer']];
-const viewGeriBildirim = () => header('Geri Bildirim', 'İstek, şikâyet ya da hata bildir') +
+const viewGeriBildirim = () => header('Geri Bildirim') +
   `<section class="card about"><form id="fb-form" class="fb-form">
-    <div class="fb-kinds" role="radiogroup" aria-label="Tür">${FEEDBACK_KINDS.map(([id, label], i) =>
-      `<label class="chip"><input type="radio" name="kind" value="${id}"${i === 0 ? ' checked' : ''}> ${esc(label)}</label>`).join('')}</div>
     <label class="fb-l" for="fb-text">Mesajın</label>
     <textarea id="fb-text" name="text" rows="7" maxlength="5000" required minlength="5"
-      placeholder="Ne olmasını isterdin, ne çalışmadı? Hata ise hangi sayfada ve ne yaptığında oldu?"></textarea>
-    <label class="fb-c"><input type="checkbox" name="info" checked> Sürüm ve cihaz türünü ekle (ör. Windows ya da Android)</label>
-    <p class="muted small">Okul e-posta adresinden (Webmail) gönderilir; yanıt da o adrese gelir. Şifre, TC kimlik numarası gibi kişisel bilgileri yazma.</p>
+      placeholder="Hata mı aldın? Eklenmesini ya da değiştirilmesini istediğin bir özellik var mı?"></textarea>
+    <label class="fb-c"><input type="checkbox" name="info" checked> Sürüm ve cihaz türünü ekle</label>
+    <p class="muted small">Her türlü geri bildirime ve öneriye açığız; geliştiricimiz düşüncelerini dikkate alır. Okul e-posta adresinden gönderilir, yanıt da oraya gelir.</p>
     <div class="row"><button type="submit" class="btn primary">${icon('mail')}Gönder</button></div>
     <div id="fb-out" aria-live="polite"></div>
   </form></section>`;
@@ -2783,7 +2857,7 @@ $view.addEventListener('submit', async e => {
   const f = e.target, btn = f.querySelector('button[type=submit]'), out = document.getElementById('fb-out'), d = new FormData(f);
   btn.disabled = true;
   out.innerHTML = `<p class="muted small">${icon('loader', 'spin')} Gönderiliyor…</p>`;
-  const r = await post('/api/feedback', { kind: d.get('kind'), text: d.get('text'), info: d.get('info') === 'on' }).catch(() => null);
+  const r = await post('/api/feedback', { text: d.get('text'), info: d.get('info') === 'on' }).catch(() => null);
   const j = r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' };
   btn.disabled = false;
   if (r?.status === 401) { out.innerHTML = loginGate(j.site, j.siteName, true); return; }
@@ -2849,7 +2923,7 @@ async function viewMvYanitlar(r, bar = '') {
       : alt.some(ws => ws.length && ws.every(w => head.includes(w))) ? 1 : 0;
   };
   const list = q ? ans.answers.map(x => [x, hit(x)]).filter(([, s]) => s).sort((a, b) => b[1] - a[1]).map(([x]) => x) : ans.answers;
-  let html = header('Mevzuat', 'Sık sorulan kurallar, dayandıkları maddeyle; ya da bütün mevzuatta ara') + bar + mvSearchBox(q);
+  let html = header('Mevzuat', 'Sık sorulan kurallar ve bütün mevzuatta arama') + bar + mvSearchBox(q);
   if (q) {
     html += list.length ? `<h2>Hızlı yanıtlar</h2>${list.map(x => mvAnswerCard(x, true, plan)).join('')}` : '';
     html += `<h2>Mevzuatta “${esc(q)}”</h2>`;
@@ -2861,7 +2935,7 @@ async function viewMvYanitlar(r, bar = '') {
       : `<div class="card msg">Bu sözlerle bir madde bulunamadı. Daha kısa ya da farklı bir söz dene (ör. “izin” yerine “dönem izni”).</div>`;
     return html;
   }
-  html += `<h2>Hızlı yanıtlar</h2><p class="muted small">Her yanıt, altında yazan maddeye dayanır. Uygulama her açılışta maddenin hâlâ aynı olduğunu denetler; değişmişse uyarır.</p>` +
+  html += `<h2>Hızlı yanıtlar</h2><p class="muted small">Her yanıt altındaki maddeye dayanır.</p>` +
     list.map(x => mvAnswerCard(x, false, plan)).join('') +
     `<p class="muted small">Yanıtlar bilgi amaçlıdır. Resmî işlemlerde güncel mevzuat ve Öğrenci İşleri esastır.</p>`;
   return html;
@@ -2878,13 +2952,13 @@ async function viewMvTumu(bar = '') {
       : `<a class="mi-main" href="${esc(i.url)}" target="_blank" rel="noopener">${icon('external')}<span>${esc(i.title)}</span></a>`;
     return `<div class="mi">${main}<div class="muted small">${esc([MV_KIND[i.kind], when].filter(Boolean).join(' · '))}</div></div>`;
   };
-  return header('Mevzuat', 'Okulun Mevzuat sayfasındaki bütün belgeler; uygulamanın içinde madde madde açılır') + bar + mvSearchBox() +
+  return header('Mevzuat', 'Bütün yönetmelik ve yönergeler') + bar + mvSearchBox() +
     ix.sections.map(s => {
       const main = s.items.filter(i => !i.other), other = s.items.filter(i => i.other);
       return `<h2>${esc(s.title)}</h2>` + (main.length ? `<div class="card mitems">${main.map(row).join('')}</div>` : '') +
         (other.length ? `<details class="card mitems mv-other" data-keep="mv-other-${esc(s.title)}"><summary>Diğer: araştırma merkezleri, personel, idari (${other.length})</summary>${other.map(row).join('')}</details>` : '');
     }).join('') +
-    `<p class="muted small">Kaynak: <a href="${esc(ix.source)}" target="_blank" rel="noopener">okulun Mevzuat sayfası</a>. Tarihler, belge bir kez açıldıktan ya da arandıktan sonra görünür.</p>`;
+    `<p class="muted small">Kaynak: <a href="${esc(ix.source)}" target="_blank" rel="noopener">TOBB ETÜ mevzuat sayfası</a></p>`;
 }
 
 const mvNotes = s => s.replace(/\(((?:Değişik|Ek|Mülga|İptal)[^()]*(?:\([^()]*\)[^()]*)*)\)/g, '<span class="mv-note">($1)</span>');
@@ -2935,7 +3009,7 @@ function mvScroll() {
 async function viewMvDuyurular(r) {
   if (r.param) return viewMvDuyuru(r.param);
   const n = await api('mevzuat-duyurular');
-  return header('Öğrenci İşleri Duyuruları', 'Okulun Öğrenci İşleri sayfasındaki son duyurular') +
+  return header('Öğrenci İşleri Duyuruları') +
     `<div class="card mitems">${n.items.map(x => `<div class="mi"><a class="mi-main" href="#/ekstra/duyurular/${encodeURIComponent(x.path.split('/').pop())}">${icon('megaphone')}<span>${esc(x.title)}</span></a>
       <div class="muted small">${esc(x.ago)}</div></div>`).join('')}</div>
      <p class="muted small">Kaynak: <a href="${esc(n.source)}" target="_blank" rel="noopener">Öğrenci İşleri</a></p>`;
@@ -3020,7 +3094,7 @@ function showLock(msg = '') {
   if (document.getElementById('lock')) { if (msg) document.querySelector('#lock .lock-msg').textContent = msg; return; }
   const d = document.createElement('div');
   d.id = 'lock';
-  d.innerHTML = `<form class="lock-box" data-lock-form><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><h2>ETÜ Ortam kilitli</h2>
+  d.innerHTML = `<form class="lock-box" data-lock-form><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><h2>Uygulama kilitli</h2>
     <p class="muted">Devam etmek için PIN'ini gir.</p>
     <input name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" pattern="[0-9]*" aria-label="PIN" autofocus>
     <button type="submit">Kilidi aç</button><p class="lock-msg">${esc(msg)}</p></form>`;
@@ -3065,8 +3139,7 @@ async function checkServer() {
   if (!ok && !b) {
     b = document.createElement('div');
     b.id = 'srv-down';
-    b.innerHTML = `<b>Uygulama kapalı.</b> ETÜ Ortam kapatılmış ya da bilgisayar yeniden başlatılmış olabilir.
-      Yeniden açmak için Başlat menüsünden <b>ETÜ Ortam</b>'ı (ya da klasördeki <b>OrtamSade.exe</b>'yi) aç. Bu sayfa kendiliğinden yenilenecek.`;
+    b.innerHTML = `<b>Uygulama kapalı.</b> Başlat menüsünden yeniden aç; sayfa kendiliğinden yenilenir.`;
     document.body.prepend(b);
   } else if (ok && b) { b.remove(); render(); }
 }
@@ -3080,54 +3153,32 @@ setInterval(checkServer, 20_000);
     e => { if (serverUp && own(a[0])) setTimeout(checkServer, 0); throw e; });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkServer(); });
 }
-const srvStateHtml = () => `<a class="srv-state${serverUp ? '' : ' down'}" href="#/hesap" title="Uygulamanın durumu: Hesap > Güvenlik ve Oturumlar"><i></i>Durum: ${serverUp ? 'Açık' : 'Kapalı'}</a>`;
+const srvStateHtml = () => `<a class="srv-state${serverUp ? '' : ' down'}" href="#/hesap" title="Uygulamanın durumu: Hesap ve Ayarlar > Uygulama"><i></i>Durum: ${serverUp ? 'Açık' : 'Kapalı'}</a>`;
 
 const dur = ms => { const m = Math.round(ms / 60_000); return m < 60 ? `${m} dk` : m < 1440 ? `${Math.floor(m / 60)} sa ${m % 60} dk` : `${Math.floor(m / 1440)} gün ${Math.floor((m % 1440) / 60)} sa`; };
 const clock = t => (t ? new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const everyText = m => (m < 60 ? `${m} dakikada bir` : m % 60 === 0 ? `${m / 60} saatte bir` : `${(m / 60).toLocaleString('tr-TR')} saatte bir`);
+// Güvenlik (PIN) ve Uygulama (çalışma durumu, arka plan işleri) bölümleri
 function securitySection(st) {
-  const on = (k, label, note) => `<label class="check"><input type="checkbox" data-sec="${k}"${st[k] ? ' checked' : ''}><span>${label}<span class="muted"> ${note}</span></span></label>`;
-  const rows = Object.entries(st.sessions).map(([site, x]) => `<div class="sec-row"><b>${esc(SITE_NAMES[site] || site)}</b>
-    <span>${x.loggedOut ? '<span class="pill gray">çıkış yapıldı</span>' : x.cookies ? '<span class="pill ok">oturum kayıtlı</span>' : '<span class="pill gray">oturum yok</span>'}</span>
-    ${x.cookies && !x.loggedOut ? `<button type="button" class="btn" data-logout="${esc(site)}">Oturumu kapat</button>` : '<span></span>'}</div>`).join('');
   const jobs = st.jobs.map(j => `<tr class="${j.on ? '' : 'off'}"><td>${esc(j.label)}</td><td>${j.on ? everyText(j.every) : 'kapalı'}</td><td>${clock(j.last)}</td><td>${j.on ? clock(j.next) : '—'}</td></tr>`).join('');
-  return `<h2>Güvenlik ve Oturumlar</h2>
-  <div class="card sec">
-    <div class="sec-app"><div><b>Uygulama açık</b> <span class="muted">· ${clock(st.startedAt)}'den beri (${dur(st.now - st.startedAt)}) · sürüm ${esc(st.version)}</span>
-      <p class="muted small">Pencere kapatılınca uygulama sistem tepsisinde çalışmaya devam eder (bildirimler gelir). "Uygulamayı kapat" ya da tepsideki Kapat
-        uygulamayı tamamen durdurur; o zaman okul sitelerine hiçbir istek gitmez, bildirim ve hatırlatma da gelmez. Menünün altındaki gösterge her zaman uygulamanın açık olup olmadığını gösterir.</p></div>
-      <button type="button" class="btn danger" data-shutdown>Uygulamayı kapat</button></div>
-    <details class="sec-jobs" data-keep="sec-jobs"><summary>Uygulama açıkken arka planda yapılanlar</summary>
-      <table class="t"><thead><tr><th>İş</th><th>Sıklık</th><th>Son</th><th>Sonraki</th></tr></thead><tbody>${jobs}</tbody></table>
-      <p class="muted small">Oturum kontrolü atlanabilir: o aralıkta siteye zaten bir istek gittiyse ayrıca sorulmaz.</p></details>
-  </div>
-  <div class="card sec">
-    <b>Oturumlar</b>
-    ${on('keepAlive', 'Oturumları açık tut', '(arka planda düzenli kontrol; kapalıysa oturumlar okulun belirlediği sürede kendiliğinden düşer)')}
-    ${on('autoRelogin', 'Oturum düşünce kendiliğinden yeniden gir', '(kayıtlı bilgilerle ya da kayıtlı tarayıcı profiliyle; kapalıysa "Giriş yap" düğmesine sen basarsın)')}
-    <div class="sec-sites">${rows}</div>
-    <div class="row" style="justify-content:flex-start;gap:8px"><button type="button" class="btn danger" data-logout="all">Bütün sitelerden çıkış yap</button></div>
-    <p class="muted small">Oturumu kapat: sitenin kendisinde de çıkış yapılır (UBS hariç; UBS'de yalnızca uygulamadaki oturum silinir, okulun tarafında kısa sürede kendiliğinden düşer),
-      uygulamadaki çerezler ve o sitenin önbelleğe alınmış verileri silinir. Sen yeniden giriş yapana kadar uygulama o siteye girmez.</p>
-  </div>
+  return `<h2>Güvenlik</h2>
   <div class="card sec">
     <b>Giriş PIN'i</b> ${st.lock ? '<span class="pill ok">açık</span>' : '<span class="pill gray">kapalı</span>'}
-    <p class="muted small">PIN açıkken uygulama her açılışta ve hareketsiz kalınca kilitlenir; kilit açılmadan hiçbir bilgi gösterilmez. Bilgisayarı başkalarıyla paylaşıyorsan işe yarar.</p>
-    <form class="sec-pin" data-pin-form><input name="pin" type="password" inputmode="numeric" maxlength="8" placeholder="${st.lock ? 'Yeni PIN (4–8 rakam)' : 'PIN (4–8 rakam)'}" autocomplete="new-password">
+    <p class="muted small">Uygulama açılırken ek güvenlik için PIN istenir.</p>
+    <form class="sec-pin" data-pin-form>${st.lock ? '<input name="old" type="password" inputmode="numeric" maxlength="8" placeholder="Şimdiki PIN" autocomplete="current-password">' : ''}
+      <input name="pin" type="password" inputmode="numeric" maxlength="8" placeholder="${st.lock ? 'Yeni PIN' : 'PIN (4–8 rakam)'}" autocomplete="new-password">
       <button type="submit" class="btn primary">${st.lock ? 'PIN\'i değiştir' : 'PIN koy'}</button>
       ${st.lock ? '<button type="button" class="btn" data-pin-clear>PIN\'i kaldır</button><button type="button" class="btn" data-pin-lock>Şimdi kilitle</button>' : ''}</form>
     ${st.lock ? `<label class="sec-idle">Hareketsizlikte kilitle: <select data-lock-idle>${[[5, '5 dakika'], [15, '15 dakika'], [30, '30 dakika'], [60, '1 saat'], [0, 'Kilitleme']].map(([v, l]) =>
       `<option value="${v}"${v === st.lockIdle ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
   </div>
+  <h2>Uygulama</h2>
   <div class="card sec">
-    <b>Bu bilgisayarda saklananlar</b>
-    <ul class="small sec-list">
-      <li>Okul sitelerinin oturum çerezleri, okuldan alınan kişisel veriler (notlar, e-postalar, ders bilgileri; hız için tutulan önbellek) ve bildirimler
-        <b>AES-256 ile şifreli</b>. Şifreleme anahtarı Windows hesabına bağlı (DPAPI): dosyalar kopyalanırsa başka bir hesapta ya da bilgisayarda açılamaz.</li>
-      <li>Şifren yalnızca "Beni hatırla" seçiliyse Windows'un şifreli kasasında (DPAPI) durur.</li>
-      <li>Ortam ve UBS'ye pencereyle girişte kullanılan tarayıcı profili Chrome'un kendi şifrelemesini kullanır.</li>
-      <li>Uygulama yalnızca bu bilgisayardan (127.0.0.1) erişilebilir; ağdaki başka cihazlar bağlanamaz.</li>
-    </ul>
+    <div class="sec-app"><div><b>Uygulama açık</b> <span class="muted">· ${clock(st.startedAt)}'den beri · sürüm ${esc(st.version)}</span>
+      <p class="muted small">Pencereyi kapatınca tepside çalışmaya devam eder. Kapatınca bildirim gelmez.</p></div>
+      <button type="button" class="btn danger" data-shutdown>Uygulamayı kapat</button></div>
+    <details class="sec-jobs" data-keep="sec-jobs"><summary>Arka planda yapılanlar</summary>
+      <div class="scroll"><table class="t"><thead><tr><th>İş</th><th>Sıklık</th><th>Son</th><th>Sonraki</th></tr></thead><tbody>${jobs}</tbody></table></div></details>
   </div>`;
 }
 $view.addEventListener('change', async e => {
@@ -3140,7 +3191,8 @@ $view.addEventListener('submit', async e => {
   const f = e.target.closest('[data-pin-form]');
   if (!f) return;
   e.preventDefault();
-  const r = await post('/api/lock/set', { pin: f.pin.value }).catch(() => null);
+  if (f.old && !f.old.value) { f.old.focus(); return toast('Şimdiki PIN\'i yaz'); }
+  const r = await post('/api/lock/set', { pin: f.pin.value, old: f.old?.value }).catch(() => null);
   const j = await r?.json().catch(() => ({}));
   if (!r?.ok) return toast(j?.error || 'PIN kaydedilemedi');
   lockInfo = { ...lockInfo, enabled: true, unlocked: true };
@@ -3165,8 +3217,8 @@ $view.addEventListener('click', async e => {
     return;
   }
   if (e.target.closest('[data-pin-clear]')) {
-    const f = e.target.closest('.sec').querySelector('[data-pin-form] input');
-    if (!f.value) { f.placeholder = 'Kaldırmak için şimdiki PIN\'i yaz'; f.focus(); return toast('Kaldırmak için şimdiki PIN\'i yazıp tekrar bas'); }
+    const f = e.target.closest('.sec').querySelector('[data-pin-form] input[name=old]');
+    if (!f.value) { f.focus(); return toast('Kaldırmak için şimdiki PIN\'i yaz'); }
     const r = await post('/api/lock/clear', { pin: f.value }).catch(() => null);
     const j = await r?.json().catch(() => ({}));
     if (!r?.ok) return toast(j?.error || 'PIN kaldırılamadı');
@@ -3220,7 +3272,7 @@ function route() {
 
 // Okulun açılmasına (derslerin başlaması) 7 gün ya da daha az kaldıysa Açılan Dersler menüde parlar. Takvim bir kez alınır.
 let acilanGlow = false;
-fetch('/api/etu-takvim').then(r => (r.ok ? r.json() : null)).then(cal => {
+levelReady.then(() => fetch('/api/etu-takvim')).then(r => (r.ok ? r.json() : null)).then(cal => {
   const now = Date.now();
   acilanGlow = (classPeriods(cal) ?? []).some(([a]) => a - now > -864e5 && a - now <= 7 * 864e5);
   if (acilanGlow) renderNav(route());
@@ -3235,8 +3287,8 @@ function renderNav({ group, sub }) {
   // Marka: TOBB ETÜ logosundaki üç renk (mavi, kırmızı, turuncu) küçük bir işaret olarak
   $nav.innerHTML = `<a class="brand" href="#/anasayfa"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>ETÜ Ortam</a>` + NAV.map(n => {
     const href = '#/' + n.id + (n.items ? '/' + n.items[0][0] : '');
-    const subs = n === group && n.items ? `<div class="subs">${n.items.map(([id, label]) =>
-      `<a href="#/${n.id}/${id}" class="${[id === sub && 'on', glowSub(n, id) && 'glow'].filter(Boolean).join(' ')}">${esc(label)}${n.id === 'donem' && id === 'derslerim' ? srcDots(notif.bySource, true) : ''}</a>`).join('')}</div>` : '';
+    const subs = n === group && n.items ? `<div class="subs">${n.items.map(([id, label, ic]) =>
+      `<a href="#/${n.id}/${id}" class="${[id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}${n.id === 'donem' && id === 'derslerim' ? srcDots(notif.bySource, true) : ''}</a>`).join('')}</div>` : '';
     const cls = ['grp', n === firstBottom && 'push', n.side && 'side', n === group && 'on', n.glow && 'glow'].filter(Boolean).join(' ');
     return `<a href="${href}" class="${cls}"${n === group ? ' aria-current="page"' : ''}>${icon(n.icon)}<span class="full">${esc(n.label)}</span><span class="short">${esc(n.short)}</span>${n.id === 'donem' ? srcDots(notif.bySource, true) : ''}</a>${subs}`;
   }).join('') + srvStateHtml() + GLOW_DEFS +
@@ -3245,7 +3297,7 @@ function renderNav({ group, sub }) {
     <div id="drawer-bg" data-drawer-close></div><div id="drawer" role="dialog" aria-label="Menü">${NAV.filter(n => n.side).map(n => n.items
       // Alt sayfası olan bölüm masaüstündeki gibi açılır; alt sayfaya basınca gidilir
       ? `<div class="dr-sec${n === group ? ' on open' : ''}"><button type="button" class="dr-grp${n.glow ? ' glow' : ''}" data-dr-toggle aria-expanded="${n === group}">${icon(n.icon)}<span>${esc(n.label)}</span><span class="chev">›</span></button>
-        <div class="dr-subs">${n.items.map(([id, label]) => `<a href="#/${n.id}/${id}" class="${[n === group && id === sub && 'on', glowSub(n, id) && 'glow'].filter(Boolean).join(' ')}">${esc(label)}</a>`).join('')}</div></div>`
+        <div class="dr-subs">${n.items.map(([id, label, ic]) => `<a href="#/${n.id}/${id}" class="${[n === group && id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}</a>`).join('')}</div></div>`
       : `<a href="#/${n.id}" class="${n === group ? 'on' : ''}">${icon(n.icon)}<span>${esc(n.label)}</span></a>`).join('')}</div>`;
 }
 const closeDrawer = () => document.body.classList.remove('drawer-open');
@@ -3260,7 +3312,7 @@ window.addEventListener('hashchange', closeDrawer);
 // ---------- Tema ----------
 // Görünüm tercihi bu cihazda saklanır: 'auto' (cihazın ayarı), 'light', 'dark'. index.html tercihi ilk çizimden önce
 // <html data-theme> olarak uygular; burada Hesap'taki seçici ve tarayıcı çubuğu rengi güncellenir.
-const THEMES = [['auto', 'Otomatik', 'contrast'], ['light', 'Aydınlık', 'sun'], ['dark', 'Karanlık', 'moon']];
+const THEMES = [['auto', 'Sistem', 'contrast'], ['light', 'Aydınlık', 'sun'], ['dark', 'Karanlık', 'moon']];
 function getTheme() {
   try { const t = localStorage.getItem('tema'); return t === 'light' || t === 'dark' ? t : 'auto'; } catch { return 'auto'; }
 }
@@ -3330,7 +3382,7 @@ const loginButton = (label, site, small = false) =>
   `<button type="button" class="btn primary login${small ? ' sm' : ''}" data-login="${esc(site)}">${icon('login')}${esc(label)}</button>`;
 // Oturumu kapalı bir sitenin içeriği yerine: kilit simgesi, kısa açıklama, giriş düğmesi. mini: kart ve açılır bölüm içindeki tek satırlık hâli.
 const loginGate = (site, siteName = SITE_NAMES[site] || site, mini = false) => `<div class="gate${mini ? ' mini' : ''}"><span class="gate-ic">${icon('lock')}</span>
-  <div class="gate-t"><b>${esc(siteName)} oturumu kapalı</b>${mini ? '' : `<p>Bu içerik için ${esc(siteName)} oturumu gerekiyor. Giriş yapınca burada görünür.</p>`}</div>
+  <div class="gate-t"><b>${esc(siteName)} oturumu kapalı</b>${mini ? '' : '<p>Giriş yapınca burada görünür.</p>'}</div>
   ${loginButton(mini ? 'Giriş yap' : `${siteName} için giriş yap`, site)}</div>`;
 
 // Kayıtlı bilgiyle doğrudan girilebilen sitelerde sunucu arka planda girer; diğerlerinde (Ortam, UBS) okulun
@@ -3428,8 +3480,8 @@ const phoneNotif = () => {
   const N = window.Native;
   if (!N) return '';
   return `<div class="phone-set">${N.notificationsAllowed() ? '' : `<p class="small">Bildirim izni kapalı. <button type="button" class="btn" data-phone-notif>İzin ver</button></p>`}
-    ${N.batteryFree() ? '<p class="muted small">Pil kısıtlaması kapalı: kontroller yaklaşık 30 dakikada bir çalışır.</p>'
-      : `<p class="small">Telefon boştayken bildirimler gecikebilir. Yaklaşık 30 dakikada bir gelmesi için pil kısıtlamasını kapat. <button type="button" class="btn" data-phone-battery>Pil kısıtlamasını kapat</button></p>`}</div>`;
+    ${N.batteryFree() ? ''
+      : `<p class="small">Bildirimler gecikmesin diye pil kısıtlamasını kapat. <button type="button" class="btn" data-phone-battery>Pil kısıtlamasını kapat</button></p>`}</div>`;
 };
 document.addEventListener('click', e => {
   if (e.target.closest('[data-phone-notif]')) window.Native.askNotifications();
@@ -3441,7 +3493,32 @@ window.addEventListener('app-resume', () => { loadNotif(); render(true); });
 // Yeni sürüm varsa sağ altta bir kart sorar; "Güncelle"ye basılmadan hiçbir şey indirilmez (görünmez güncelleme yok).
 // "Sonra": bu oturumda bir daha sorulmaz (uygulama yeniden açılınca tekrar sorar).
 let updateInfo = null;
-const plainNotes = s => String(s || '').replace(/\*\*|`/g, '').replace(/^#+\s*/gm, '').trim();
+// Sürüm notu (Markdown) sade HTML'e: başlık, alıntı, özet tablosu (iki sütun: başlık + açıklama satırı), maddeler.
+// Notun sonuna GitHub'ın eklediği doğrulama bölümü ("Doğrulama"/"Verify" başlığından sonrası) gösterilmez.
+function notesHtml(md) {
+  const inline = t => esc(t.replace(/\*\*|`/g, '')).replace(/\s·\s/g, ' · ');
+  const out = [];
+  let list = null;
+  const close = () => { if (list) { out.push(`<${list}>${out.splice(out.lastIndexOf('§'), Infinity).slice(1).join('')}</${list}>`); list = null; } };
+  for (const raw of String(md || '').replace(/\r/g, '').split('\n')) {
+    const l = raw.trim();
+    if (/^#{1,3}\s*(Doğrula|Verif|Kaynak kanıtı)/i.test(l)) break;
+    const m = l.match(/^(?:[-*]|\d+\.)\s+(.*)$/);
+    if (m) { if (!list) { out.push('§'); list = /^\d/.test(l) ? 'ol' : 'ul'; } out.push(`<li>${inline(m[1])}</li>`); continue; }
+    close();
+    if (!l || /^\|?\s*-{3}/.test(l) || /^\|\s*\|\s*\|?$/.test(l)) continue;
+    if (/^#\s/.test(l)) continue;                                     // "# ETÜ Ortam X.Y.Z": kartın başlığında zaten yazıyor
+    if (/^#{2,}\s/.test(l)) { out.push(`<b class="un-h">${inline(l.replace(/^#+\s*(\d+\.\s*)?/, ''))}</b>`); continue; }
+    if (l.startsWith('>')) { out.push(`<p class="un-lead">${inline(l.replace(/^>\s*/, ''))}</p>`); continue; }
+    if (l.startsWith('|')) {
+      const cells = l.replace(/^\||\|$/g, '').split('|').map(c => c.trim()).filter(Boolean);
+      if (cells.length >= 2) { out.push(`<div class="un-row"><b>${inline(cells[0])}</b><span>${inline(cells.slice(1).join(' · '))}</span></div>`); continue; }
+    }
+    out.push(`<p>${inline(l)}</p>`);
+  }
+  close();
+  return out.join('');
+}
 function updateCard(u, { manual = false } = {}) {
   document.getElementById('upd')?.remove();
   if (!u?.newer) { if (manual) toast(u?.error || `En güncel sürümü kullanıyorsun (${u?.current ?? ''}).`); return; }
@@ -3452,9 +3529,9 @@ function updateCard(u, { manual = false } = {}) {
   card.className = 'card upd';
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-label', 'Yeni sürüm');
-  card.innerHTML = `<div class="upd-h">${icon('download')}<b>ETÜ Ortam ${esc(u.latest)} yayınlandı</b></div>
+  card.innerHTML = `<div class="upd-h">${icon('download')}<b>Yeni sürüm: ${esc(u.latest)}</b></div>
     <p class="muted small">Şu an ${esc(u.current)} kullanıyorsun. Güncellemek ister misin?${size}</p>
-    ${u.notes ? `<details><summary class="small">Neler yeni?</summary><div class="upd-notes small">${esc(plainNotes(u.notes))}</div></details>` : ''}
+    ${u.notes ? `<details><summary class="small">Neler yeni?</summary><div class="upd-notes small">${notesHtml(u.notes)}</div></details>` : ''}
     <div class="upd-act"><button type="button" class="btn ghost" data-upd-later>Sonra</button>
       <button type="button" class="btn primary" data-upd-go>Güncelle</button></div>
     <p class="upd-msg small muted" aria-live="polite"></p>`;
@@ -3545,7 +3622,7 @@ const loginScreen = () => `<section class="lg">
       <label>E-posta<span class="lg-in">${icon('mail')}<input name="email" type="email" autocomplete="username" placeholder="isim@etu.edu.tr" required></span></label>
       <label>Şifre<span class="lg-in">${icon('lock')}<input name="password" type="password" autocomplete="current-password" required>
         <button type="button" class="lg-eye" data-pw-toggle aria-label="Şifreyi göster" aria-pressed="false">${icon('eye')}</button></span></label>
-      <label class="check"><input name="remember" type="checkbox" checked><span>Beni hatırla <span class="muted">(Windows'un şifreli kasasında saklanır)</span></span></label>
+      <label class="check"><input name="remember" type="checkbox" checked><span>Beni hatırla</span></label>
       <button type="submit" class="btn primary wc-btn">${icon('login')}Giriş yap</button>
       <div id="ig-out" aria-live="polite"></div>
     </form>
@@ -3559,7 +3636,7 @@ function renderWelcome() {
   seq++;                                 // yüklenmekte olan bir ekran giriş ekranının üzerine yazmasın
   lastHtml = '';
   $view.innerHTML = !phone ? loginScreen() : welcomeStep === 1 ? `<section class="wc">${wcMark}
-      <h1>ETÜ Cep'e hoş geldin</h1>
+      <h1>Hoş geldin</h1>
       <p class="wc-lead">Ortam, UBS, Uzak, UZAKYDB, Webmail ve Piazza tek uygulamada. Okul e-postan ve şifrenle bir kez giriş yaparsın; uygulama bütün sitelere kendisi girer.</p>
       <ul class="wc-list">
         <li>${icon('lock')}<span>Şifren yalnızca bu telefonda, şifreli olarak saklanır. Bilgilerin yalnızca okulun sitelerine ve Piazza'ya gider; arada başka bir sunucu yoktur.</span></li>
@@ -3640,7 +3717,13 @@ async function firstRun() {
   if (!location.hash || /^#\/?(anasayfa)?$/.test(location.hash)) location.replace('#/giris');
 }
 
-window.addEventListener('hashchange', () => render());
+// Webmail her açılışta Gelen kutusuyla başlar (yazma ekranından dönünce klasör korunur)
+let prevHash = location.hash;
+window.addEventListener('hashchange', () => {
+  if (/^#\/webmail\/?$/.test(location.hash) && !/^#\/webmail/.test(prevHash)) state.mbox = 'INBOX';
+  prevHash = location.hash;
+  render();
+});
 // Bulunulan sayfaya giden bağlantı (ör. bildirimden açılan dersteki "Yeni" kutusunda aynı gönderinin "Piazza" bağlantısı):
 // adres değişmediği için hashchange gelmez, bağlantı ölü görünürdü. Sayfa yeniden çizilir, gönderi yeniden açılıp gösterilir.
 document.addEventListener('click', e => {

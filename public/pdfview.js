@@ -31,9 +31,12 @@ export async function openPdf(src, title) {
   el.innerHTML = `<div class="pv-bar">
       <b class="pv-title" title="${esc(title)}">${esc(title || 'PDF')}</b>
       <span class="pv-nav"><input class="pv-num" type="number" min="1" value="1" disabled aria-label="Sayfa numarası"><span class="pv-total">/ –</span></span>
-      <span class="pv-tools"><button data-pv="out" title="Uzaklaştır" disabled>−</button><button data-pv="fit" class="pv-fit" title="Genişliğe sığdır" disabled>↔</button><button data-pv="in" title="Yakınlaştır" disabled>+</button>
+      <span class="pv-tools"><button data-pv="find" title="Ara" aria-label="Ara" disabled>${SEARCH_IC}</button><button data-pv="out" title="Uzaklaştır" disabled>−</button><button data-pv="fit" class="pv-fit" title="Genişliğe sığdır" disabled>↔</button><button data-pv="in" title="Yakınlaştır" disabled>+</button>
       <a class="pv-dl" aria-disabled="true">İndir</a><button data-pv="close" title="Kapat (Esc)" aria-label="Kapat">✕</button></span></div>
-    <div class="pv-pages" tabindex="-1"><div class="msg">PDF hazırlanıyor…</div></div>`;
+    <form class="pv-find" hidden><input type="search" placeholder="Belgede ara" aria-label="Belgede ara" enterkeyhint="search" autocomplete="off">
+      <span class="pv-fc" aria-live="polite"></span><button type="button" data-pv="prev" title="Önceki" aria-label="Önceki">↑</button>
+      <button type="button" data-pv="next" title="Sonraki" aria-label="Sonraki">↓</button><button type="button" data-pv="unfind" title="Aramayı kapat" aria-label="Aramayı kapat">✕</button></form>
+    <div class="pv-pages" tabindex="-1"><div class="msg">Yükleniyor…</div></div>`;
   document.body.append(el);
   document.body.classList.add('pv-open');
   const pages = el.querySelector('.pv-pages');
@@ -124,6 +127,7 @@ async function draw(me, box) {
     me.drawn.set(n, null);
     evict(me, n);
     await new lib.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: page.getViewport({ scale }) }).render();
+    if (cur === me) markHits(me, box);
   } catch (e) {
     if (cur === me && e?.name !== 'RenderingCancelledException') box.textContent = 'Sayfa çizilemedi';
   }
@@ -185,6 +189,87 @@ function setZoom(me, z) {
   layout(me, { n, frac });
 }
 
+// ---------- Belgede arama ----------
+// Telefonda tarayıcının Ctrl+F'si yok: araç çubuğundaki büyüteç arama satırını açar. Sayfaların metni ilk aramada bir kez
+// çıkarılır; Türkçe büyük/küçük harf ve şapka/nokta farkı gözetilmez ("sinav" "SINAV"ı da bulur). Sonuç sayısı yazılır,
+// ↑/↓ (Enter, Shift+Enter) sonuçlar arasında gezer; bulunan sayfaya gidilir, eşleşen metin sarı, geçerli sonuç turuncu boyanır.
+const SEARCH_IC = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>';
+const fold = s => String(s ?? '').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i');
+async function pageTexts(me) {
+  me.texts ??= (async () => {
+    const out = [];
+    for (let i = 1; i <= me.doc.numPages; i++) {
+      const tc = await (await me.doc.getPage(i)).getTextContent();
+      out.push(fold(tc.items.map(it => it.str + (it.hasEOL ? ' ' : '')).join('')));
+      if (cur !== me) break;
+    }
+    return out;
+  })();
+  return me.texts;
+}
+function countIn(text, q) { let n = 0, i = 0; while ((i = text.indexOf(q, i)) !== -1) { n++; i += q.length; } return n; }
+async function search(me, raw) {
+  const q = fold(raw).replace(/\s+/g, ' ').trim();
+  me.q = q;
+  me.hits = [];
+  me.hit = -1;
+  const fc = me.el.querySelector('.pv-fc');
+  if (!q) { fc.textContent = ''; refreshHits(me); return; }
+  fc.textContent = '…';
+  const texts = await pageTexts(me);
+  if (cur !== me || me.q !== q) return;
+  texts.forEach((t, i) => { for (let k = 0, n = countIn(t.replace(/\s+/g, ' '), q); k < n; k++) me.hits.push({ p: i + 1, k }); });
+  // Okunan sayfadan sonraki ilk sonuçla başlanır
+  const at = currentPage(me);
+  me.hit = me.hits.length ? Math.max(0, me.hits.findIndex(h => h.p >= at)) : -1;
+  showHit(me);
+}
+function showHit(me) {
+  const fc = me.el.querySelector('.pv-fc');
+  fc.textContent = me.hits.length ? `${me.hit + 1}/${me.hits.length}` : 'Bulunamadı';
+  fc.classList.toggle('none', !me.hits.length);
+  refreshHits(me);
+  const h = me.hits[me.hit];
+  if (!h) return;
+  me.scrollHit = true;
+  goTo(me, h.p);
+  const box = me.pages.children[h.p - 1];
+  if (box?.querySelector('.textLayer')) markHits(me, box);
+}
+function step(me, d) {
+  if (!me.hits?.length) return;
+  me.hit = (me.hit + d + me.hits.length) % me.hits.length;
+  showHit(me);
+}
+// Çizili sayfalardaki işaretler yenilenir (arama değişince ya da kapanınca)
+function refreshHits(me) { for (const box of me.pages.querySelectorAll('.pv-page')) if (box.querySelector('.textLayer')) markHits(me, box); }
+// Metin katmanındaki parçalar (span) aranan metni içeriyorsa boyanır. Sözcük birden çok parçaya bölünmüşse sayfa yine bulunur,
+// yalnızca boyama eksik kalabilir.
+function markHits(me, box) {
+  const spans = [...box.querySelectorAll('.textLayer span')].filter(s => !s.children.length);
+  spans.forEach(s => s.classList.remove('pv-hit', 'pv-cur'));
+  if (!me.q) return;
+  const n = Number(box.dataset.n), h = me.hits?.[me.hit];
+  const hit = spans.filter(s => fold(s.textContent).includes(me.q));
+  hit.forEach(s => s.classList.add('pv-hit'));
+  if (h?.p === n) {
+    const c = hit[Math.min(h.k, hit.length - 1)];
+    if (c) {
+      c.classList.add('pv-cur');
+      if (me.scrollHit) { me.scrollHit = false; me.pages.scrollTop = Math.max(0, box.offsetTop + c.offsetTop - me.pages.clientHeight / 3); }
+    }
+  }
+}
+function toggleFind(me, open) {
+  const f = me.el.querySelector('.pv-find'), input = f.querySelector('input');
+  f.hidden = !open;
+  me.el.querySelector('[data-pv="find"]').classList.toggle('on', open);
+  if (open) { input.focus(); input.select(); return; }
+  input.value = '';
+  me.pages.focus({ preventScroll: true });          // gizlenen kutuda odak kalmasın (sonraki Esc görüntüleyiciyi kapatsın)
+  search(me, '');
+}
+
 // Her durumda kapatır: önce görüntüleyici kaldırılır, temizlik hataları kapanmayı engellemez.
 function teardown() {
   const c = cur;
@@ -215,13 +300,28 @@ window.addEventListener('popstate', () => {
 });
 document.addEventListener('keydown', e => {
   if (!cur) return;
-  if (e.key === 'Escape') { e.preventDefault(); close(); }
+  const finding = e.target.matches?.('#pdfv .pv-find input');
+  if (e.key === 'Escape') { e.preventDefault(); if (finding) return toggleFind(cur, false); close(); }
+  // Ctrl+F: uygulamanın arama satırı (sayfalar tembel çizildiği için tarayıcının araması bütün belgeyi görmez)
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && cur.doc) { e.preventDefault(); toggleFind(cur, true); }
+  if (finding && e.key === 'Enter') { e.preventDefault(); if (fold(e.target.value).trim() !== cur.q) search(cur, e.target.value); else step(cur, e.shiftKey ? -1 : 1); }
 });
+let findTimer = 0;
+document.addEventListener('input', e => {
+  if (!cur || !e.target.matches('#pdfv .pv-find input')) return;
+  clearTimeout(findTimer);
+  const me = cur, v = e.target.value;
+  findTimer = setTimeout(() => { if (cur === me) search(me, v); }, 300);
+});
+document.addEventListener('submit', e => { if (e.target.matches?.('#pdfv .pv-find')) e.preventDefault(); });
 document.addEventListener('click', e => {
   const b = e.target.closest('#pdfv [data-pv]');
   if (!b || !cur) return;
   const a = b.dataset.pv;
   if (a === 'close') return close();
+  if (a === 'find') return toggleFind(cur, cur.el.querySelector('.pv-find').hidden);
+  if (a === 'unfind') return toggleFind(cur, false);
+  if (a === 'next' || a === 'prev') return step(cur, a === 'next' ? 1 : -1);
   if (a === 'fit') return setZoom(cur, FIT);
   setZoom(cur, cur.zoom + (a === 'in' ? 1 : -1));
 });

@@ -1,36 +1,13 @@
-// Android'de arayüz metinlerinden Windows'a özgü olanların karşılıkları. scripts/mobil.mjs bunları app.js'e uygular;
-// bir metin public/app.js'te bulunamazsa derleme durur (sessizce Windows metni kalmasın).
+// Android'de arayüz metinlerinden Windows'a özgü olanların karşılıkları. scripts/mobil.mjs bunları app.js'e sırayla uygular
+// (her geçişi değiştirir); bir metin public/app.js'te bulunamazsa derleme durur (sessizce Windows metni kalmasın).
+// Ad ("ETÜ Ortam" → "ETÜ Cep'te") burada değil, scripts/mobil.mjs rename ile çevrilir.
 export const TELEFON = [
-  ['</i></span>ETÜ Ortam</a>', '</i></span>ETÜ Cep</a>'],
-  ['> Windows bildirimi</label>', '> Telefon bildirimi</label>'],
-  ["(Windows'un şifreli kasasında saklanır)", '(Android Keystore korumasıyla şifreli saklanır)'],
-  ["Ortam'a yalnızca tarayıcı penceresinden girilebilir, çünkü sitede güvenlik doğrulaması var. Pencere açılır, bilgilerin doldurulur; doğrulama sorusu çıkarsa sen yanıtlarsın.", "Ortam'a sitenin kendi giriş sayfasından girilir, çünkü sitede güvenlik doğrulaması var. Sayfa açılır, bilgilerin doldurulur; doğrulama sorusu çıkarsa sen yanıtlarsın."],
-  ["'tarayıcı penceresi' : loginButton", "'giriş sayfası' : loginButton"],
-  ['Bilgileriniz bu bilgisayarda şifreli olarak saklanıyor.', 'Bilgileriniz bu telefonda şifreli olarak saklanıyor.'],
-  ['Uygulama <b>senin bilgisayarında</b> çalışır.', 'Uygulama <b>senin telefonunda</b> çalışır.'],
-  [`Şifren yalnızca "Beni hatırla" seçiliyse, Windows'un şifreli kasasında (DPAPI) saklanır ve yalnızca bu bilgisayardaki Windows hesabın açabilir.`, 'Şifren yalnızca "Beni hatırla" seçiliyse saklanır; Android Keystore anahtarıyla şifrelenir ve yalnızca bu telefondaki uygulama açabilir.'],
-  ['Okuldan alınan sayfalar ve ayarların bu bilgisayarda kalır;', 'Okuldan alınan sayfalar ve ayarların bu telefonda kalır;'],
-  [`'"Beni hatırla" seçiliyse yalnızca bu bilgisayarda, Windows\\'un şifreli kasasında saklanır; başka bir yere gönderilmez.`, `'"Beni hatırla" seçiliyse yalnızca bu telefonda, Android Keystore korumasıyla şifreli saklanır; başka bir yere gönderilmez.`],
-  [`'Uygulama açıkken Piazza ve Uzak\\'taki yeni içerikleri ve Akademik Takvimde yaklaşan önemli tarihleri kontrol eder (Uzak turuncu, Piazza mavi noktayla gösterilir); yenilik varsa Windows bildirimi gösterir ve (açıksa) okul adresine "[ETÜ Ortam · Bildirim]" konulu bir özet e-posta yollar. Uygulama kapalıyken kontrol yapılmaz. Hesap > Bildirimler\\'den kapatabilirsin.'`,
-    `'Uygulama kapalıyken de Piazza ve Uzak\\'taki yeni içerikleri ve Akademik Takvimde yaklaşan önemli tarihleri yaklaşık 30 dakikada bir kontrol eder ve telefon bildirimi gösterir (Uzak turuncu, Piazza mavi noktayla gösterilir). Kontrolün tam zamanını Android belirler; pil kısıtlamasını kapatırsan gecikme azalır. İstersen okul adresine özet e-posta da yollar. Hesap > Bildirimler\\'den ayarlayabilirsin.'`],
-  [`Basınca sürüm yalnızca GitHub sayfamızdan indirilir, SHA-256 özetiyle doğrulanır, kurulur ve uygulama kendini yeniden başlatır.`, `Basınca sürüm yalnızca GitHub sayfamızdan indirilir, SHA-256 özetiyle doğrulanır ve telefonun kurulum ekranı açılır.`],
-  [`'Uygulama açıkken. Penceresini kapatınca uygulama sistem tepsisine (saatin yanındaki simgeler) iner ve arka planda çalışmaya devam eder, bildirimler gelir. Tamamen kapatmak için tepsideki simgeye sağ tıklayıp Kapat\\'a ya da Hesap > Güvenlik ve Oturumlar > "Uygulamayı kapat"a bas; o zaman okul sitelerine hiçbir istek gitmez. Kurulum dosyasıyla kurulduysa bilgisayar açılınca tepside kendiliğinden başlar (kurulumda bu seçenek kaldırılabilir). Menünün altındaki yeşil nokta uygulamanın açık olduğunu gösterir; kapanırsa sayfanın üstünde kırmızı uyarı çıkar. Açıkken arka planda neyin ne sıklıkta yapıldığı da aynı sayfada yazar.'`,
-    `'Uygulama açıkken ekrandaki işlemlerin için, kapalıyken yalnızca bildirim kontrolleri için çalışır. Android bu kontrolleri uygun gördüğü zamanlarda başlatır, telefon açılınca da devam eder. Neyin ne sıklıkta yapıldığı Hesap > Güvenlik ve Oturumlar sayfasında yazar.'`],
-  [`'Oturum çerezleri yalnızca bu bilgisayarda, AES-256 ile şifreli ve Windows hesabına bağlı bir anahtarla saklanır; uygulamaya yalnızca bu bilgisayardan erişilebilir.`, `'Oturum çerezleri yalnızca bu telefonda, AES-256 ile şifreli ve Android Keystore korumalı bir anahtarla saklanır; yedeğe alınmaz.`],
-  ['Bilgisayarı başkalarıyla paylaşıyorsan PIN önerilir.', 'Telefonunu başkalarıyla paylaşıyorsan PIN önerilir.'],
-  [`<p class="muted small">Pencere kapatılınca uygulama sistem tepsisinde çalışmaya devam eder (bildirimler gelir). "Uygulamayı kapat" ya da tepsideki Kapat
-        uygulamayı tamamen durdurur; o zaman okul sitelerine hiçbir istek gitmez, bildirim ve hatırlatma da gelmez. Menünün altındaki gösterge her zaman uygulamanın açık olup olmadığını gösterir.</p>`,
-    `<p class="muted small">Uygulama kapalıyken yalnızca bildirim kontrolleri çalışır; zamanını Android belirler.</p>`],
-  ['<summary>Uygulama açıkken arka planda yapılanlar</summary>', '<summary>Arka planda yapılanlar</summary>'],
-  ['<b>Bu bilgisayarda saklananlar</b>', '<b>Bu telefonda saklananlar</b>'],
-  ['Şifreleme anahtarı Windows hesabına bağlı (DPAPI): dosyalar kopyalanırsa başka bir hesapta ya da bilgisayarda açılamaz.', 'Şifreleme anahtarı Android Keystore ile korunur, dosyalar uygulamaya özel klasördedir ve yedeğe alınmaz.'],
-  [`<li>Şifren yalnızca "Beni hatırla" seçiliyse Windows'un şifreli kasasında (DPAPI) durur.</li>`, '<li>Şifren yalnızca "Beni hatırla" seçiliyse aynı şifreli alanda durur.</li>'],
-  [`<li>Ortam ve UBS'ye pencereyle girişte kullanılan tarayıcı profili Chrome'un kendi şifrelemesini kullanır.</li>`, ''],
-  ['<li>Uygulama yalnızca bu bilgisayardan (127.0.0.1) erişilebilir; ağdaki başka cihazlar bağlanamaz.</li>', ''],
-  ['(kayıtlı bilgilerle ya da kayıtlı tarayıcı profiliyle;', '(kayıtlı bilgilerle;'],
+  ['<span>Windows bildirimi</span>', '<span>Telefon bildirimi</span>'],
+  ['Uygulama <b>senin bilgisayarında</b> çalışır', 'Uygulama <b>senin telefonunda</b> çalışır'],
+  [`Şifren yalnızca "Beni hatırla" seçiliyse saklanır: bu bilgisayarda, Windows'un şifreli kasasında.`, 'Şifren yalnızca "Beni hatırla" seçiliyse saklanır: bu telefonda, şifreli olarak.'],
+  ['bu bilgisayarda', 'bu telefonda'],
+  [`'Pencereyi kapatınca tepside çalışmaya devam eder, bildirimler gelir. Tamamen kapatmak için tepsideki simgeden Kapat\\'ı ya da Hesap ve Ayarlar > Uygulama > "Uygulamayı kapat"ı kullan.'`,
+    `'Uygulama kapalıyken de bildirim kontrolleri çalışır; zamanını Android belirler. Pil kısıtlamasını kapatırsan gecikme azalır.'`],
+  ['<p class="muted small">Pencereyi kapatınca tepside çalışmaya devam eder. Kapatınca bildirim gelmez.</p>', '<p class="muted small">Uygulama kapalıyken de bildirim kontrolleri çalışır.</p>'],
   ['Giriş penceresi açıldı; bilgiler dolduruluyor…', 'Giriş sayfası açıldı; bilgiler dolduruluyor…'],
-  ["Piazza'ya (10 dakikada bir) ve Uzak'a (saatte bir) eklenen", "Piazza'ya ve Uzak'a (yaklaşık 30 dakikada bir) eklenen"],
-  ['Kontroller uygulama (sunucu) açıkken yapılır.', 'Kontroller uygulama kapalıyken de yapılır.'],
-  ['Kontrol saatte bir, uygulama açıkken yapılır.', 'Kontrol uygulama açıkken saatte bir yapılır.'],
-  ['Bilgisayarı başkalarıyla paylaşıyorsan işe yarar.', 'Telefonunu başkalarıyla paylaşıyorsan işe yarar.'],
 ];

@@ -158,8 +158,8 @@ const webmail = (d, kutu) => {
   return { mbox: kutu, folders: KLASORLER, unread: d.posta.filter(m => !m.seen).length, rowcount: `İletiler: 1 - ${l.length} , Toplam: ${kutu === 'INBOX' ? 42 : 0}`,
     messages: l.map(postaSatiri), auto: { enabled: false, notif: true, afterHours: 12, items: {} } };
 };
-const WM_AYAR = { enabled: false, afterHours: 24, choices: [6, 12, 24, 72], notif: { enabled: true, afterHours: 12 }, instant: { enabled: true, rules: ['Yabancı Diller "New sign in to your … account" e-postaları', 'Piazza\'nın kendi e-postaları (yeni gönderiler uygulamanın bildirimiyle gelir)'], moved: 6 },
-  purge: { enabled: true, days: 30, fastDays: 3, deleted: 14 }, lastRun: dk(38), lastMoved: 2, nextRun: dk(-22), totalMoved: 57, lastError: null };
+const WM_AYAR = { enabled: false, afterHours: 24, choices: [6, 12, 24, 72], notif: { enabled: true, afterHours: 12 }, instant: { enabled: true, piazza: true, rules: ['Yabancı Diller "New sign in to your … account" e-postaları', 'Piazza\'nın kendi e-postaları (yeni gönderiler uygulamanın bildirimiyle gelir)'], moved: 6 },
+  purge: { enabled: true, days: 30, fastDays: 3, deleted: 14 }, sendDelay: 15, delayChoices: [0, 15, 30, 60, 120, 300, 600, 900], lastRun: dk(38), lastMoved: 2, nextRun: dk(-22), totalMoved: 57, lastError: null };
 
 // ---------- Piazza ----------
 const GONDERILER = {
@@ -274,6 +274,7 @@ export async function yanitla(route, d) {
     : { current: '1.8.0', latest: '1.8.0', newer: false });
   if (ad === 'account' && !POST) return json(200, hesap(d));
   if (ad === 'status') return json(200, durumu(d));
+  if (ad === 'duzey') return json(200, { level: 'lisans' });
   if (ad === 'security') { Object.assign(d.guvenlik, govde()); return json(200, durumu(d)); }
   if (ad === 'notifications') return json(200, bildirimler(d));
   if (ad === 'notifications/read') { const c = govde().course; if (c) d.okundu.add(c); else ['BIL214', 'MAT202'].forEach(x => d.okundu.add(x)); return json(200, bildirimler(d)); }
@@ -297,6 +298,23 @@ export async function yanitla(route, d) {
   if (ad.startsWith('webmail/')) {
     const b = govde(), is = ad.slice(8);
     if (is === 'auto-status') return json(200, WM_AYAR);
+    // Giden kutusu: gönderilen e-posta gecikme süresi kadar bekler (tanıtımda gerçekten gönderilmez, süre dolunca kutudan çıkar)
+    d.kuyruk ??= [];
+    d.kuyruk = d.kuyruk.filter(x => x.at > Date.now());
+    if (is === 'auto-settings') { if (typeof b.sendDelay === 'number') WM_AYAR.sendDelay = b.sendDelay; return json(200, WM_AYAR); }
+    if (is === 'send') {
+      if (!WM_AYAR.sendDelay) return json(200, { ok: true, sent: true });
+      const x = { qid: 'q' + Date.now().toString(36), at: Date.now() + WM_AYAR.sendDelay * 1000, to: b.to, subject: b.subject, view: b.view, values: { to: b.to, cc: b.cc, bcc: b.bcc, subject: b.subject, text: b.text }, files: b.files || [] };
+      d.kuyruk.push(x);
+      return json(200, { ok: true, queued: true, qid: x.qid, at: x.at, delay: WM_AYAR.sendDelay, now: Date.now() });
+    }
+    if (is === 'queue') return json(200, { items: d.kuyruk.map(x => ({ qid: x.qid, at: x.at, to: x.to, subject: x.subject, error: null })), delay: WM_AYAR.sendDelay, now: Date.now() });
+    if (is === 'unsend' || is === 'send-now') {
+      const x = d.kuyruk.find(y => y.qid === b.qid);
+      if (!x) return json(502, { error: 'E-posta zaten gönderildi' });
+      d.kuyruk = d.kuyruk.filter(y => y !== x);
+      return json(200, is === 'unsend' ? { ok: true, view: x.view, values: x.values, files: x.files } : { ok: true });
+    }
     if (is === 'mark') { for (const m of d.posta) if (b.uids?.includes(m.uid)) { if (b.flag === 'read') m.seen = true; if (b.flag === 'unread') m.seen = false; if (b.flag === 'flagged') m.flagged = true; if (b.flag === 'unflagged') m.flagged = false; } return json(200, { ok: true }); }
     if (is === 'delete' || is === 'move') { d.posta = d.posta.filter(m => !b.uids?.includes(m.uid)); return json(200, { ok: true }); }
     if (is === 'compose') {

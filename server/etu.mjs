@@ -20,6 +20,33 @@ async function page(path) {
   return cheerio.load(await r.text());
 }
 
+// ---------- Öğrencinin düzeyi (akademik takvimin sekmesi) ----------
+// Lisans, lisansüstü ya da tıp: Ortam sayfalarının üstündeki program adından ve Bilgilerim'deki fakülteden anlaşılır
+// (uygulama zaten açılan sayfayı okurken; ayrıca istek atılmaz). Bilinmiyorsa lisans. .cache/duzey.json'da saklanır.
+const LEVEL_FILE = '.cache/duzey.json';
+let level = null;
+try { level = JSON.parse(fs.readFileSync(LEVEL_FILE, 'utf8')).level ?? null; } catch {}
+const lower = s => String(s ?? '').toLocaleLowerCase('tr');
+export function levelFrom(text) {
+  const t = lower(text);
+  if (!t.trim()) return null;
+  if (/tıp fakültesi|\btıp\b/.test(t)) return 'tip';
+  if (/yüksek lisans|doktora|lisansüstü|enstitüsü/.test(t)) return 'lisansustu';
+  return 'lisans';
+}
+// Ortam'dan gelen bir sayfanın verisi (identity.program, Bilgilerim'de Fakülte/Bölüm satırları)
+export function noteLevel(data) {
+  const text = [data?.identity?.program, ...(data?.info ?? []).filter(([k]) => /fakülte|enstitü|program|bölüm/i.test(k)).map(([, v]) => v)].filter(Boolean).join(' · ');
+  const lv = levelFrom(text);
+  if (!lv || lv === level) return;
+  level = lv;
+  try { fs.mkdirSync('.cache', { recursive: true }); fs.writeFileSync(LEVEL_FILE, JSON.stringify({ level })); } catch {}
+}
+export const studentLevel = () => level;
+const TAB_TEST = { lisans: t => /lisans/.test(t) && !/lisansüstü/.test(t), lisansustu: t => /lisansüstü/.test(t), tip: t => /tıp/.test(t) };
+export const levelTab = (cal, lv = level) => (cal?.tabs ?? []).find(t => TAB_TEST[lv ?? 'lisans'](lower(t.title)))
+  ?? (cal?.tabs ?? []).find(t => TAB_TEST.lisans(lower(t.title))) ?? cal?.tabs?.[0];
+
 // ---------- Akademik takvim ----------
 // Sayfa: sekmeler (Lisans / Lisansüstü / Tıp) → dönemler (Güz/Bahar/Yaz) → "tarih aralığı + olay" satırları.
 const AYLAR = ['ocak', 'şubat', 'mart', 'nisan', 'mayıs', 'haziran', 'temmuz', 'ağustos', 'eylül', 'ekim', 'kasım', 'aralık'];
