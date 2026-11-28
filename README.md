@@ -1,7 +1,7 @@
-# ETÜ Ortam · ETÜ Cep
+# ETÜ Ortam · ETÜ Cep'te
 
 TOBB ETÜ'nün okul sitelerini (**Ortam, UBS, Uzak, UZAKYDB, Webmail, Piazza**) tek, sade bir uygulamada toplar.
-Bilgisayarda **ETÜ Ortam** (Windows), telefonda **ETÜ Cep** (Android) adıyla çalışır. Ücretsiz ve açık kaynaklı bir öğrenci projesidir.
+Bilgisayarda **ETÜ Ortam** (Windows), telefonda **ETÜ Cep'te** (Android) adıyla çalışır. Ücretsiz ve açık kaynaklı bir öğrenci projesidir.
 
 **[Tanıtım ve indirme sayfası](https://soft-coder-183.github.io/ortam-sade/) · [İndir: Windows](#indir) · [İndir: Android](#indir) · [Ekran görüntüleri](#ekran-görüntüleri)**
 
@@ -60,9 +60,9 @@ rezervasyonu, akademik takvim ve kadro.
 
 Görüntülerdeki öğrenci ve veriler uydurmadır.
 
-| Windows · Ana Sayfa | Android (ETÜ Cep) · Ana Sayfa |
+| Windows · Ana Sayfa | Android (ETÜ Cep'te) · Ana Sayfa |
 |---|---|
-| <img src="docs/ekran/windows-anasayfa.png" alt="ETÜ Ortam, Windows ana sayfa" width="600"> | <img src="docs/ekran/telefon-anasayfa.png" alt="ETÜ Cep, telefon ana sayfa" width="230"> |
+| <img src="docs/ekran/windows-anasayfa.png" alt="ETÜ Ortam, Windows ana sayfa" width="600"> | <img src="docs/ekran/telefon-anasayfa.png" alt="ETÜ Cep'te, telefon ana sayfa" width="230"> |
 
 **Açılan Dersler ve haftalık plan**
 
@@ -78,7 +78,7 @@ Bağlantılar her zaman en son sürümü indirir. Hangisini seçeceğini bilmiyo
 |---|---|---|
 | **Windows (önerilen)** | **[OrtamSade-kurulum.exe](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-kurulum.exe)** | Çoğu kişi. Çift tıkla, kurulsun. Yönetici izni istemez; Başlat menüsüne kısayol koyar, bilgisayar açılınca bildirimler için arka planda başlar (istersen kurulumda kaldırırsın). |
 | **Windows (kurulumsuz)** | **[OrtamSade-win-x64.zip](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-win-x64.zip)** | Bilgisayarına bir şey kurmak istemeyenler. Zip'i bir klasöre çıkar, içindeki `OrtamSade.exe`'ye çift tıkla. Silmek için klasörü silmen yeter. |
-| **Android (ETÜ Cep)** | **[EtuCep.apk](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/EtuCep.apk)** | Telefon (Android 10 ve üzeri). Telefonda bu bağlantıya bas, inen dosyayı aç, kur. |
+| **Android (ETÜ Cep'te)** | **[EtuCep.apk](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/EtuCep.apk)** | Telefon (Android 10 ve üzeri). Telefonda bu bağlantıya bas, inen dosyayı aç, kur. |
 
 Bütün sürümler ve sürüm notları: [Sürümler sayfası](https://github.com/Soft-Coder-183/ortam-sade/releases).
 

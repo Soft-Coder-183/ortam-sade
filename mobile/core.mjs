@@ -102,7 +102,7 @@ globalThis.fetch = (input, init) => {
 notify.configure({
   every: { piazza: 10, uzak: 30 },                               // Android'de Uzak yarım saatte bir denetlenir
   defaults: { mail: false },                           // özet e-posta telefonda varsayılan kapalı: bildirim zaten telefona gelir
-  brand: 'ETÜ Cep',
+  brand: "ETÜ Cep'te",
   toast: (title, body, link) => Native.notify(title, body, link || ''),
 });
 

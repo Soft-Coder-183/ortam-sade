@@ -45,7 +45,7 @@
   let target = null;
   if (/Android/i.test(ua)) {
     target = `intent://ac${page}#Intent;scheme=etucep;end`;          // yedek adres yok: uygulama yoksa sayfa olduğu gibi kalır
-    $('d').textContent = 'ETÜ Cep açılmadıysa "Uygulamada aç"a bas.';
+    $('d').textContent = 'Uygulama açılmadıysa "Uygulamada aç"a bas.';
   } else if (/Windows/i.test(ua)) {
     target = `ortamsade:${page}`;
     $('d').textContent = 'ETÜ Ortam açılmadıysa "Uygulamada aç"a bas. Tarayıcı izin isterse "Aç"ı seç.';

@@ -212,7 +212,7 @@ class Native(private val context: Context, private val onBackgroundDone: () -> U
                 val why = when (st) {
                     PackageInstaller.STATUS_FAILURE_ABORTED -> "Kurulum tamamlanmadı: iptal edildi ya da Play Protect durdurdu."
                     PackageInstaller.STATUS_FAILURE_BLOCKED -> "Kurulumu telefon engelledi (Google Play Protect ya da cihaz yönetimi)."
-                    PackageInstaller.STATUS_FAILURE_CONFLICT -> "Yüklü ETÜ Cep başka bir imzayla kurulmuş, bu sürüm üstüne kurulamıyor."
+                    PackageInstaller.STATUS_FAILURE_CONFLICT -> "Yüklü uygulama başka bir imzayla kurulmuş, bu sürüm üstüne kurulamıyor."
                     PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Bu sürüm telefonla uyumlu değil."
                     PackageInstaller.STATUS_FAILURE_STORAGE -> "Telefonda yeterli yer yok."
                     else -> "Kurulum yapılamadı."

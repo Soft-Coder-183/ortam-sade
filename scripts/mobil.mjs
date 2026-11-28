@@ -31,8 +31,13 @@ await esbuild.build({
 
 // Arayüz: aynı dosyalar; telefona özgü davranışı app.js window.Native'den anlar
 copyDir(path.join(ROOT, 'public'), WWW);
-const EKLER = { 'ı': 'i', 'a': 'e', 'da': 'te', 'dan': 'ten', 'ın': 'in', 'la': 'le', 'dır': 'dir' };
-const rename = s => s.replace(/ETÜ Ortam(\\?')(dan|dır|da|ın|la|ı|a)(?![a-zçğıöşü])/g, (_, q, ek) => `ETÜ Cep${q}${EKLER[ek]}`).replaceAll('ETÜ Ortam', 'ETÜ Cep');
+// Telefondaki ad "ETÜ Cep'te" (1.12.0; önce "ETÜ Cep"). Ada ek gelmez ("ETÜ Cep'te'yi" olmaz): arayüzde ekli kullanım
+// (ETÜ Ortam'ın, ETÜ Ortam'da …) varsa derleme durur, cümle eksiz yazılmalı.
+const rename = s => {
+  const ekli = s.match(/ETÜ Ortam\\?'[a-zçğıöşü]+/);
+  if (ekli) throw new Error(`Ekli ad telefonda çevrilemez: "${ekli[0]}" (cümleyi eksiz yaz)`);
+  return s.replaceAll('ETÜ Ortam', "ETÜ Cep'te");
+};
 // Satır sonları eşitlenir: Windows'ta (GitHub'ın Windows makinesi dahil) dosyalar CRLF gelebilir, metinler.mjs ise LF'li çok satırlı metin içerir
 let app = fs.readFileSync(path.join(WWW, 'app.js'), 'utf8').replace(/\r\n/g, '\n');
 for (const [from, to] of TELEFON.map(([f, t]) => [f.replace(/\r\n/g, '\n'), t.replace(/\r\n/g, '\n')])) {
