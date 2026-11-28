@@ -277,4 +277,5 @@ Kurallar, komutlar, iş döngüsü ve commit/sürüm uygulaması `AGENTS.md`'ded
 - **Windows bildirimi:** Otomatik testte gerçek bildirim üretme. `/api/notifications` yanıtını Playwright ile sahte veriyle değiştir.
 - **Güncelleme testi:** `ORTAM_UPDATE_FEED=http://127.0.0.1:<port>/...` ile sahte sürüm kaynağı verilebilir. Paketi temiz klasörde, ayrı `PORT` ile dene.
 - **Arayüz testi:** Başsız Chrome ile `playwright-core` kullan, masaüstü (1280) ve telefon (390) ekran görüntüsü alıp bak. `tools/` klasörü gitignore'dadır, yardımcı betikler orada durabilir.
+- **Gradle "Unable to establish loopback connection":** Java'nın yerel soketi kısa adlı TEMP yolunda (`C:\Users\ERENAK~1\…`) açılamıyor (agent aracının ortamında görüldü, 28 Kasım 2026). Çözüm: derlemeden önce `$env:JAVA_TOOL_OPTIONS = '-Djdk.net.unixdomain.tmpdir=C:\Users\Public\gtmp'` (klasör var olmalı). Araç kum havuzundayken de aynı hata çıkar; derlemeyi kum havuzu dışında çalıştır.
 - **Test sonrası:** Başlattığın sunucuyu kapat. Kullanıcı uygulamanın ne zaman açık olduğunu bilmek ister.
