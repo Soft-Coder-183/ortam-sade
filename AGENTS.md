@@ -73,7 +73,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - **Yayın** (sürüm artırma, etiket ve yayın kullanıcı tarafından önceden onaylı): `package.json` sürümü → not tamam → commit →
   `git tag -a vX.Y.Z -m "ETÜ Ortam X.Y.Z"` → `git push origin vX.Y.Z`. `surum.yml` GitHub'ın Windows makinesinde kurulum exe'si,
   zip ve imzalı APK üretir (imza: `ETUCEP_KEY_B64`, `ETUCEP_KEY_PASSWORD` gizli değişkenleri), kaynak kanıtı ekler, yayımlar.
-  Yayın dosyaları sürüm numarasız adlarla çıkar (`OrtamSade-kurulum.exe`, `OrtamSade-win-x64.zip`, `EtuCep.apk`); README'deki
+  Yayın dosyaları sürüm numarasız adlarla çıkar (`OrtamSade-kurulum.exe`, `OrtamSade-win-x64.zip`, `EtuCepte.apk`; 1.12.2 yayınından önce `EtuCep.apk`, telefonun güncellemesi herhangi bir `.apk`yı bulur); README'deki
   `releases/latest/download/…` bağlantıları bu adlara dayanır.
 - Yayımlanmış etiket taşınmaz; hata çıkarsa yeni PATCH. Zorla gönderme ve kalıcı silme izin denetimine takılır: komutu hazırla,
   kullanıcı `!` ile çalıştırır.

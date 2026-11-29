@@ -28,7 +28,7 @@ if (-not $AndroidYok) {
   if (-not (Test-Path "$env:JAVA_HOME\bin\java.exe")) { throw "Java bulunamadı ($env:JAVA_HOME). Android Studio kur ya da JAVA_HOME ayarla." }
   Push-Location mobile\android
   try { Adim 'Android APK (imzalı)' { .\gradlew.bat :app:assembleRelease -q } } finally { Pop-Location }
-  Copy-Item mobile\android\app\build\outputs\apk\release\app-release.apk "dist\EtuCep-$v.apk" -Force
+  Copy-Item mobile\android\app\build\outputs\apk\release\app-release.apk "dist\EtuCepte-$v.apk" -Force
 }
 
 Write-Host "`nHazır:" -ForegroundColor Green

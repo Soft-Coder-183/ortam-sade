@@ -16,7 +16,7 @@ Hepsi `dist\` altına, sürüm numarası `package.json`'dan:
 |---|---|
 | `OrtamSade-X.Y.Z-kurulum.exe` | Windows kurulum dosyası (tek tıkla kurulur, yönetici izni istemez) |
 | `OrtamSade-X.Y.Z-win-x64.zip` | Kurulumsuz Windows sürümü (açıp `OrtamSade.exe`'ye çift tıkla) |
-| `EtuCep-X.Y.Z.apk` | Android uygulaması (imzalı) |
+| `EtuCepte-X.Y.Z.apk` | Android uygulaması (imzalı) |
 
 Betik sırayla şunları yapar:
 1. Bağımlılıklar: `npm install`.
@@ -48,6 +48,6 @@ okula giriş yapılmaz. 3100 portu boş olmalı. Müzik künyesi (CC BY 4.0) pay
 
 - **Windows:** `dist\OrtamSade-X.Y.Z-kurulum.exe`'yi çalıştır (var olan kurulumu günceller, açık uygulamayı önce kapatır).
   Kurmadan denemek için: `npm start` ve tarayıcıda `http://localhost:3000`; kurulu kopya 3000'i tutuyorsa `$env:PORT=3100; npm start`.
-- **Android:** Telefonu USB hata ayıklamayla bağla, `C:\Android\Sdk\platform-tools\adb.exe install -r dist\EtuCep-X.Y.Z.apk`.
+- **Android:** Telefonu USB hata ayıklamayla bağla, `C:\Android\Sdk\platform-tools\adb.exe install -r dist\EtuCepte-X.Y.Z.apk`.
   Hata günlüğü: `adb logcat -s EtuCep`.
 - **Yayın** (herkese dağıtılan sürüm GitHub'da derlenir, yerel çıktı yüklenmez): `AGENTS.md` → Commit ve sürüm.

@@ -31,7 +31,7 @@ Bilgisayarda **ETÜ Ortam** (Windows), telefonda **ETÜ Cep'te** (Android) adıy
      ```
      gh attestation verify OrtamSade-kurulum.exe --repo Soft-Coder-183/ortam-sade
      gh attestation verify OrtamSade-win-x64.zip --repo Soft-Coder-183/ortam-sade
-     gh attestation verify EtuCep.apk --repo Soft-Coder-183/ortam-sade
+     gh attestation verify EtuCepte.apk --repo Soft-Coder-183/ortam-sade
      ```
      "Verification succeeded" yazıyorsa dosya bu depodaki koddan çıkmıştır ve arada değiştirilmemiştir.
 
@@ -78,7 +78,7 @@ Bağlantılar her zaman en son sürümü indirir. Hangisini seçeceğini bilmiyo
 |---|---|---|
 | **Windows (önerilen)** | **[OrtamSade-kurulum.exe](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-kurulum.exe)** | Çoğu kişi. Çift tıkla, kurulsun. Yönetici izni istemez; Başlat menüsüne kısayol koyar, bilgisayar açılınca bildirimler için arka planda başlar (istersen kurulumda kaldırırsın). |
 | **Windows (kurulumsuz)** | **[OrtamSade-win-x64.zip](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-win-x64.zip)** | Bilgisayarına bir şey kurmak istemeyenler. Zip'i bir klasöre çıkar, içindeki `OrtamSade.exe`'ye çift tıkla. Silmek için klasörü silmen yeter. |
-| **Android (ETÜ Cep'te)** | **[EtuCep.apk](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/EtuCep.apk)** | Telefon (Android 10 ve üzeri). Telefonda bu bağlantıya bas, inen dosyayı aç, kur. |
+| **Android (ETÜ Cep'te)** | **[EtuCepte.apk](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/EtuCepte.apk)** | Telefon (Android 10 ve üzeri). Telefonda bu bağlantıya bas, inen dosyayı aç, kur. |
 
 Bütün sürümler ve sürüm notları: [Sürümler sayfası](https://github.com/Soft-Coder-183/ortam-sade/releases).
 
@@ -162,7 +162,7 @@ Yapı: `server/` (her site için bir modül: `ortam`, `ubs`, `moodle` (Uzak/UZAK
 
 *(English, for code signing reviewers.)* Windows releases (`OrtamSade-kurulum.exe`, `OrtamSade.exe` in `OrtamSade-win-x64.zip`)
 are built only by the [GitHub Actions release workflow](.github/workflows/surum.yml) from this repository; every release file
-carries a GitHub build provenance attestation. The Android app (`EtuCep.apk`) is built by the same workflow and signed
+carries a GitHub build provenance attestation. The Android app (`EtuCepte.apk`) is built by the same workflow and signed
 there with the project's own Android key (kept as a GitHub secret); SignPath is not used for it. **Signing status:** an application for free code signing by
 [SignPath Foundation](https://signpath.org) is pending; until it is approved, Windows release files are unsigned.
 
