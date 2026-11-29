@@ -2,7 +2,7 @@
 # sürüm olarak yayımlanır. Paket elle yüklenmez; kimin, hangi commit'ten, hangi iş akışıyla ürettiği GitHub'ın imzalı
 # kaynak kanıtıyla (build provenance) doğrulanabilir:
 #   gh attestation verify OrtamSade-win-x64.zip --repo Soft-Coder-183/ortam-sade
-# Yayımlanan dosyaların adı sürüm numarası taşımaz (OrtamSade-kurulum.exe, OrtamSade-win-x64.zip, EtuCepte.apk): README'deki
+# Yayımlanan dosyaların adı sürüm numarası taşımaz (OrtamSade-kurulum.exe, OrtamSade-win-x64.zip, EtuCep.apk): README'deki
 # .../releases/latest/download/<ad> bağlantıları her zaman son sürümü indirir. Uygulamaların güncelleyicileri dosyayı adın
 # sonuna göre bulur (-win-x64.zip, .apk), sürüm numarasını etiketten alır.
 # Sürüm notu depodaki notlar/vX.Y.Z.md dosyasından gelir.
@@ -71,7 +71,7 @@ jobs:
           echo "$ETUCEP_KEY_B64" | base64 -d > "$RUNNER_TEMP/etucep.keystore"
           export ETUCEP_KEYSTORE="$RUNNER_TEMP/etucep.keystore"
           (cd mobile/android && sh ./gradlew :app:assembleRelease --console=plain)
-          cp mobile/android/app/build/outputs/apk/release/app-release.apk "dist/EtuCepte-$v.apk"
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "dist/EtuCep-$v.apk"
           rm -f "$RUNNER_TEMP/etucep.keystore"
 
       - name: Yayın dosyaları (sürüm numarasız adlar)
@@ -80,7 +80,7 @@ jobs:
           mkdir -p dist/yayin
           cp dist/OrtamSade-*-kurulum.exe dist/yayin/OrtamSade-kurulum.exe
           cp dist/OrtamSade-*-win-x64.zip dist/yayin/OrtamSade-win-x64.zip
-          cp dist/EtuCepte-*.apk dist/yayin/EtuCepte.apk
+          cp dist/EtuCep-*.apk dist/yayin/EtuCep.apk
 
       - name: Kaynak kanıtı (provenance)
         uses: actions/attest-build-provenance@v2
@@ -88,7 +88,7 @@ jobs:
           subject-path: |
             dist/yayin/OrtamSade-kurulum.exe
             dist/yayin/OrtamSade-win-x64.zip
-            dist/yayin/EtuCepte.apk
+            dist/yayin/EtuCep.apk
 
       - name: Sürümü yayımla
         shell: bash
@@ -96,7 +96,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           zip=dist/yayin/OrtamSade-win-x64.zip
-          apk=dist/yayin/EtuCepte.apk
+          apk=dist/yayin/EtuCep.apk
           exe=dist/yayin/OrtamSade-kurulum.exe
           v="${GITHUB_REF_NAME#v}"
           # Her sürümün notuna doğrulama komutu eklenir
