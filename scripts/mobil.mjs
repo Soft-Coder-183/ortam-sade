@@ -33,10 +33,12 @@ await esbuild.build({
 copyDir(path.join(ROOT, 'public'), WWW);
 // Telefondaki ad "ETÜ Cep'te" (1.12.0; önce "ETÜ Cep"). Ada ek gelmez ("ETÜ Cep'te'yi" olmaz): arayüzde ekli kullanım
 // (ETÜ Ortam'ın, ETÜ Ortam'da …) varsa derleme durur, cümle eksiz yazılmalı.
-const rename = s => {
+// JS dosyalarında kesme işareti \u0027 kaçışıyla yazılır: ad tek tırnaklı bir dizgede de olabilir ('ETÜ Ortam'),
+// düz "'" dizgeyi kapatır ve bütün app.js çalışmaz (1.12.0 ve 1.12.1'de telefonda beyaz ekran). HTML'de düz yazılır.
+const rename = (s, js = true) => {
   const ekli = s.match(/ETÜ Ortam\\?'[a-zçğıöşü]+/);
   if (ekli) throw new Error(`Ekli ad telefonda çevrilemez: "${ekli[0]}" (cümleyi eksiz yaz)`);
-  return s.replaceAll('ETÜ Ortam', "ETÜ Cep'te");
+  return s.replaceAll('ETÜ Ortam', js ? 'ETÜ Cep\\u0027te' : "ETÜ Cep'te");
 };
 // Satır sonları eşitlenir: Windows'ta (GitHub'ın Windows makinesi dahil) dosyalar CRLF gelebilir, metinler.mjs ise LF'li çok satırlı metin içerir
 let app = fs.readFileSync(path.join(WWW, 'app.js'), 'utf8').replace(/\r\n/g, '\n');
@@ -44,14 +46,16 @@ for (const [from, to] of TELEFON.map(([f, t]) => [f.replace(/\r\n/g, '\n'), t.re
   if (!app.includes(from)) throw new Error('Metin app.js\'te yok: ' + from.slice(0, 70));
   app = app.replaceAll(from, to);
 }
-fs.writeFileSync(path.join(WWW, 'app.js'), rename(app));
-await esbuild.transform(app, { loader: 'js' });              // metin değişimi sözdizimini bozduysa derleme burada durur
-fs.writeFileSync(path.join(WWW, 'pdfview.js'), rename(fs.readFileSync(path.join(WWW, 'pdfview.js'), 'utf8')));
+// Metin ve ad değişimi sözdizimini bozduysa derleme burada durur (yazılacak son hâl denetlenir)
+for (const [f, s] of [['app.js', rename(app)], ['pdfview.js', rename(fs.readFileSync(path.join(WWW, 'pdfview.js'), 'utf8'))]]) {
+  await esbuild.transform(s, { loader: 'js', format: 'esm' }).catch(e => { throw new Error(`${f} telefonda bozuldu: ${e.message}`); });
+  fs.writeFileSync(path.join(WWW, f), s);
+}
 fs.appendFileSync(path.join(WWW, 'style.css'), '\n[data-shutdown], .srv-state { display: none !important; }\n');
 // Telefonda WebView'in köprüsü (Native) dosyalara erişebildiği için e-posta ve ders içeriğindeki HTML'e karşı sıkı içerik ilkesi uygulanır:
 // yalnızca uygulamanın kendi dosyalarındaki betikler çalışır, satır içi betik ve olay öznitelikleri çalışmaz.
 const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src https: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src https:; object-src 'none'; base-uri 'none'; form-action 'none'";
-let index = rename(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8'));
+let index = rename(fs.readFileSync(path.join(WWW, 'index.html'), 'utf8'), false);
 const theme = index.match(/<script>\s*([\s\S]*?)<\/script>/);
 if (!theme) throw new Error('index.html tema betiği bulunamadı');
 fs.writeFileSync(path.join(WWW, 'tema.js'), theme[1]);
