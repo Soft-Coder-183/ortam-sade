@@ -3,7 +3,7 @@
 TOBB ETÜ'nün okul sitelerini (**Ortam, UBS, Uzak, UZAKYDB, Webmail, Piazza**) tek, sade bir uygulamada toplar.
 Bilgisayarda **ETÜ Ortam** (Windows), telefonda **ETÜ Cep'te** (Android) adıyla çalışır. Ücretsiz ve açık kaynaklı bir öğrenci projesidir.
 
-**[Tanıtım ve indirme sayfası](https://soft-coder-183.github.io/ortam-sade/) · [İndir: Windows](#indir) · [İndir: Android](#indir) · [Ekran görüntüleri](#ekran-görüntüleri)**
+**[Tanıtım ve indirme sayfası](https://soft-coder-183.github.io/ortam-sade/) · [İndir: Windows](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-kurulum.exe) · [İndir: Android](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/EtuCep.apk) · [Ekran görüntüleri](#ekran-görüntüleri)**
 
 > **Resmî değildir.** TOBB ETÜ tarafından geliştirilmemiş, onaylanmamış ve desteklenmemektedir. Ders kaydı, not, sınav yeri,
 > başvuru gibi resmî konularda her zaman okulun kendi sistemleri esastır.
@@ -67,6 +67,8 @@ Görüntülerdeki öğrenci ve veriler uydurmadır.
 **Açılan Dersler ve haftalık plan**
 
 <img src="docs/ekran/acilan-dersler.png" alt="Açılan Dersler: haftalık takvim, seçili şubeler ve çakışmalar" width="840">
+
+<a id="indir"></a>
 
 ## İndir
 
