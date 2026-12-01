@@ -59,8 +59,12 @@ class LoginActivity : Activity() {
             val onSite = web.url?.startsWith(cfg.getString("base")) == true
             val pass = JSONObject.quote(cfg.getString("passwordField"))
             val user = if (cfg.isNull("userField")) "null" else JSONObject.quote(cfg.getString("userField"))
-            val js = "(function(){var p=document.querySelector($pass),u=$user&&document.querySelector($user);" +
-                "return JSON.stringify({done:document.readyState==='complete'&&!p,user:u?u.value:'',password:p?p.value:''})})()"
+            // Giriş bitti: şifre alanı kalmadı ya da adres artık giriş sayfasının adresi değil (Ortam'ın giriş sonrası sayfasında
+            // başka bir şifre alanı olabiliyordu; bu yüzden pencere "Kapat"a basılana kadar kapanmıyordu).
+            val redir = if (cfg.isNull("loginRedirect")) "null" else JSONObject.quote(cfg.getString("loginRedirect"))
+            val js = "(function(){var p=document.querySelector($pass),u=$user&&document.querySelector($user),r=$redir;" +
+                "var off=!!r&&!new RegExp(r,'i').test(location.pathname+location.search)&&!(u&&u.value);" +
+                "return JSON.stringify({done:document.readyState==='complete'&&(!p||off),user:u?u.value:'',password:p?p.value:''})})()"
             web.evaluateJavascript(js) { raw ->
                 val v = runCatching { JSONObject(JSONObject("{\"v\":$raw}").getString("v")) }.getOrNull()
                 if (v != null && v.optString("user").isNotEmpty() && v.optString("password").isNotEmpty())
