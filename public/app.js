@@ -288,7 +288,8 @@ async function viewProgram(r, ctx) {
   return header('Ders Programım', 'Kırmızı kenar yüz yüze, kesikli kenar çevrimiçi') +
     weekNav(offset, exams, e) + toggle +
     (off ? `<div class="card msg prog-off">Bu hafta ders yok: akademik takvime göre ders dönemi dışında (sınav dönemi ya da tatil).${exams.length ? ' Sınavların aşağıda.' : ''}</div>` : '') +
-    `<div class="prog prog-${progView}"><div class="week-wrap">${weekGrid(s, per, exams, offset)}</div>${agenda(s, per, exams, offset)}</div>`;
+    `<div class="prog prog-${progView}"><div class="week-wrap">${weekGrid(s, per, exams, offset)}</div>${agenda(s, per, exams, offset)}</div>` +
+    `<p class="muted small">Program değişmiş olabilir; şu anki dersin yeri ya da saati farklı olabilir. Emin olmak için okulun programına bak.</p>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('#view [data-prog-view]');
@@ -1180,7 +1181,7 @@ async function viewAcilan() {
   taslak.groups ??= {};
   const modes = [['ders', 'Ders'], ['hoca', 'Ders hocası']];
   return header('Açılan Dersler', `${d.term} · ${d.courses.length} ders, ${d.hocas.size} ders hocası`) +
-    `<p class="pl-note">${icon('clock')}<span>Son güncelleme: <b>${fmtDay(d.updated)}</b>. Kayıttan önce okulun programından kontrol et.</span></p>
+    `<p class="pl-note">${icon('clock')}<span>Son güncelleme: <b>${fmtDay(d.updated)}</b>. Bilgiler güncel olmayabilir; ders, şube, saat ve derslik değişebilir. Çakışmasız görünen plan, sonradan yapılan değişikliklerde geçerli olmayabilir. Kayıttan önce okulun kendi programına bak: <a href="https://ubs.etu.edu.tr" target="_blank" rel="noopener">UBS</a>.</span></p>
     <div class="card ac-search"><div class="ac-top"><div class="tabs ac-modes">${modes.map(([id, label]) => `<button type="button" data-ac-mode="${id}" class="${id === acilanMode ? 'on' : ''}">${label}</button>`).join('')}</div>
         <button type="button" class="btn ghost" data-muf-open>${icon('book')}Müfredattan getir</button></div>
       <div id="ac-muf">${mufBox()}</div>
@@ -1723,6 +1724,7 @@ async function viewTakvim(r, ctx) {
   const today = `<li class="tk-today" id="tk-today"><span>Bugün · ${esc(new Date(now).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }))}</span></li>`;
   if (ctx && firstOpen) ctx.after = () => document.getElementById('tk-today')?.scrollIntoView({ block: 'center' });
   return header('Akademik Takvim', tab.title) +
+    `<p class="pl-note">${icon('clock')}<span>Takvim güncel olmayabilir. Özellikle son günlerde ve önemli işlerde okulun kendi takvimine bak: <a href="${esc(c.source)}" target="_blank" rel="noopener">etu.edu.tr akademik takvim</a>.</span></p>` +
     `<div class="tabs">${c.tabs.map((t, i) => `<button type="button" data-takvim="${i}" class="${t === tab ? 'on' : ''}">${esc(t.title.replace(/^\d{4}\s*[–-]\s*\d{4}\s*/, ''))}</button>`).join('')}</div>` +
     (upcoming.length ? `<div class="card tk-next"><b>Sıradaki</b><ul>${upcoming.map(i => `<li class="${cls(i)}"><span class="tk-when">${esc(i.when)}</span> ${esc(i.what)}</li>`).join('')}</ul></div>` : '') +
     tab.terms.map(t => `<h2>${esc(t.title)}</h2><div class="card"><ul class="tk-list">${t.items.map(i =>
@@ -2830,13 +2832,57 @@ const viewSiteler = () => header('Okulun Siteleri') +
 
 const viewSss = () => header('Sık Sorulan Sorular') +
   `<div class="list">${SSS.map(([q, a]) => `<details class="card faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
-const viewSorumluluk = () => header('Sorumluluk Reddi') + aboutCard('Lütfen okuyun', `<ul>
+// Sorumluluk metni hem Hakkında sayfasında hem ilk açılıştaki onay ekranında aynıdır. Metin değişirse AGREE_VER'i artır (herkesten yeniden onay istenir).
+const AGREE_VER = 1;
+const SORUMLULUK = `<ul>
   <li><b>Resmî değildir.</b> Bu uygulama, TOBB Ekonomi ve Teknoloji Üniversitesi'nin resmî bir uygulaması değildir; üniversite tarafından geliştirilmemiş, onaylanmamış ve desteklenmemektedir. Okulun adları ve sistemleri yalnızca hangi siteye bağlanıldığını belirtmek için anılır.</li>
   <li><b>Bilgiler okulun sitelerinden anlık alınır.</b> Gösterim sırasında hata, eksik ya da gecikme olabilir. Ders kaydı, not, sınav tarihi ve yeri, başvuru ve ödeme gibi resmî konularda <b>okulun kendi sistemleri esastır</b>.</li>
+  <li><b>Açılan Dersler ve ders planı.</b> Ders, şube, saat ve derslik bilgisi güncel olmayabilir ve değişebilir. Çakışmasız görünen bir plan, sonradan yapılan ders değişikliklerinde geçerli olmayabilir. Ders kaydından önce okulun kendi programından kontrol etmek sana aittir.</li>
+  <li><b>Akademik Takvim ve ders programı.</b> Takvim güncel olmayabilir; son günlerde ve önemli işlerde okulun kendi takvimine bakmalısın. Şu anki dersin yeri ya da saati başka olabilir.</li>
   <li><b>Hesaplamalar tahmindir.</b> Ortalama ve ders planı hesapları yönetmeliğe göre yapılır ama resmî sonuç yerine geçmez.</li>
+  <li><b>E-postalar senin adınadır.</b> Uygulama, senin okul e-posta hesabınla e-posta gönderebilir, taslak oluşturabilir ve e-postaları okundu yapıp taşıyabilir ya da silebilir (ör. Geri Bildirim, bildirim özetleri, okundu bilgisi taslağı, ayarlarını açtığın otomatik silme). Bunlar senin hesabından yapılmış sayılır; ayarlarını bilerek açıp kapatman gerekir.</li>
   <li><b>İşlemler senin onayınla yapılır.</b> Form gönderme, e-posta gönderme/silme gibi işlemler yalnızca senin tıklamanla ya da açtığın bir ayarla okulun sistemine iletilir ve oradaki işlemle aynı sonucu doğurur.</li>
+  <li><b>Şifre ve cihaz güvenliği sende.</b> Şifren ve oturum bilgilerin yalnızca bu cihazda tutulur. Cihazına bulaşan zararlı yazılım, başkasının cihazına erişmesi ya da şifreni uygulama dışında bir yerde paylaşman sonucu oluşan zarardan geliştirici sorumlu tutulamaz. Cihazını ve şifreni korumak, istersen PIN koymak sana aittir.</li>
   <li><b>Kullanım sorumluluğu kullanıcıdadır.</b> Uygulamayı okulun bilgi işlem kurallarına uygun kullanmak kullanıcının sorumluluğundadır. Uygulama doğrulama (CAPTCHA) ve güvenlik önlemlerini aşmaz.</li>
-  <li><b>Garanti verilmez.</b> Uygulama "olduğu gibi" sunulur; kullanımından doğabilecek veri kaybı, gecikme ya da kaçırılan işlemlerden geliştirici sorumlu tutulamaz.</li></ul>`);
+  <li><b>Garanti verilmez.</b> Uygulama "olduğu gibi" sunulur; kullanımından doğabilecek veri kaybı, gecikme, kaçırılan işlemler ya da yanlış bilgiye dayanan kararlardan geliştirici sorumlu tutulamaz.</li></ul>`;
+const viewSorumluluk = () => header('Sorumluluk Reddi') + aboutCard('Lütfen okuyun', SORUMLULUK) +
+  `<p class="muted small">${agreeInfo ? `Bu koşulları ${esc(new Date(agreeInfo.at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }))} tarihinde kabul ettin.` : ''}</p>`;
+
+// ---------- İlk açılışta koşulların onayı ----------
+// Kabul (sürüm, zaman, metnin SHA-256 özeti) bu cihazda ayar dosyasında tutulur; hiçbir yere gönderilmez. Metin ya da AGREE_VER değişince yeniden sorulur.
+let agreeInfo = null;
+async function checkAgreement() {
+  const r = await fetch('/api/agreement').catch(() => null);
+  if (!r?.ok) return;
+  const j = await r.json();
+  agreeInfo = j.accepted?.ver === AGREE_VER ? j.accepted : null;
+  if (!agreeInfo && !document.getElementById('agree')) showAgreement();
+}
+function showAgreement() {
+  const d = document.createElement('div');
+  d.id = 'agree';
+  d.innerHTML = `<form class="agree-box" data-agree-form><h2>Kullanım koşulları</h2>
+    <p class="muted">Devam etmeden önce lütfen oku. Kabulün bu cihazda kayıtlı kalır.</p>
+    <div class="agree-text">${SORUMLULUK}</div>
+    <label class="agree-chk"><input type="checkbox" name="ok" required> Okudum, anladım ve kabul ediyorum.</label>
+    <button type="submit" class="btn primary" disabled>Kabul et ve devam et</button><p class="lock-msg"></p></form>`;
+  document.body.appendChild(d);
+  document.body.classList.add('locked');
+  const f = d.querySelector('form');
+  f.ok.addEventListener('change', () => { f.querySelector('button').disabled = !f.ok.checked; });
+}
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('[data-agree-form]');
+  if (!f) return;
+  e.preventDefault();
+  let hash = '';
+  try { hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(SORUMLULUK)))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch {}
+  const r = await post('/api/agreement', { ver: AGREE_VER, hash }).catch(() => null);
+  if (!r?.ok) { f.querySelector('.lock-msg').textContent = 'Kaydedilemedi, yeniden dene.'; return; }
+  agreeInfo = (await r.json()).accepted;
+  document.getElementById('agree')?.remove();
+  if (!document.getElementById('lock')) document.body.classList.remove('locked');
+});
 
 // ---------- Hakkında > Geri Bildirim ----------
 // Mesaj kullanıcının okul postasından (Webmail) geliştiriciye gider (POST /api/feedback).
@@ -3114,6 +3160,7 @@ document.addEventListener('submit', async e => {
   lastInput = Date.now();
   lockInfo.unlocked = true;
   render();
+  if (!agreeInfo) checkAgreement();
 });
 async function checkLock() {
   const r = await fetch('/api/lock').catch(() => null);
@@ -3736,3 +3783,4 @@ document.addEventListener('click', e => {
 checkLock();
 await firstRun();
 render();
+checkAgreement();

@@ -250,6 +250,16 @@ export async function handleApi(req) {
     if (!etu.studentLevel()) for (const k of ['bilgilerim', 'notlar', 'mufredat', 'odeme']) { const e = await cached(k).catch(() => null); if (e?.data) etu.noteLevel(e.data); if (etu.studentLevel()) break; }
     return send(200, { level: etu.studentLevel() ?? 'lisans' });
   }
+  // Kullanım koşullarının onayı: yalnızca bu cihazda (ayar dosyasında) tutulur, hiçbir yere gönderilmez.
+  if (name === 'agreement' && req.method === 'GET') return send(200, { accepted: settings.get().agreement ?? null });
+  if (name === 'agreement' && req.method === 'POST') {
+    const b = await readJson(req).catch(() => ({}));
+    const ver = Number(b.ver);
+    if (!Number.isInteger(ver) || ver < 1) return send(400, { error: 'Geçersiz sürüm' });
+    const accepted = { ver, at: Date.now(), hash: /^[0-9a-f]{64}$/.test(b.hash) ? b.hash : null, app: update.current };
+    settings.set({ agreement: accepted });
+    return send(200, { accepted });
+  }
   if (name === 'shutdown' && req.method === 'POST') {
     setTimeout(hooks.shutdown, 300);
     return send(200, { ok: true });
