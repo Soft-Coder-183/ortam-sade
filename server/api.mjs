@@ -18,6 +18,7 @@ import * as courses from './courses.mjs';
 import * as planner from './plan.mjs';
 import * as notify from './notify.mjs';
 import * as webmail from './webmail.mjs';
+import { repeat } from './aralik.mjs';
 import * as update from './update.mjs';
 import * as mevzuat from './mevzuat.mjs';
 import * as program from './program.mjs';
@@ -532,6 +533,6 @@ export async function startBackground() {
   // Yeni sürüm denetimi: açılıştan 1 dk sonra ve 6 saatte bir; yeni sürüm ilk görüldüğünde bir kez bildirim.
   const checkUpdate = () => update.check().then(u => u.newer && notify.announceUpdate(u.latest)).catch(() => {});
   setTimeout(checkUpdate, 60_000);
-  setInterval(checkUpdate, 6 * 3600_000);
-  for (const [site, s] of Object.entries(SITES)) { setInterval(() => ping(site), s.ping.every * 60_000); ping(site); }
+  repeat(checkUpdate, 6 * 3600_000);
+  for (const [site, s] of Object.entries(SITES)) { repeat(() => ping(site), s.ping.every * 60_000); ping(site); }
 }

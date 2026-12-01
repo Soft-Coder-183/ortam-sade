@@ -162,6 +162,8 @@ Okulun siteleri ve mevzuat.gov.tr
 
 Bildirimden açılan dersin ilgili öğesi turuncu çerçeveyle vurgulanır (`focusCourseItem` → `.nt-hl`); vurgu kullanıcının sayfada ilk basışında söner (300 ms sonra eklenen tek seferlik `pointerdown`). Hesap ve Ayarlar > Bildirimler'de 1.11.0'dan beri "Son kontrol" satırı, 1.12.0'dan beri son bildirimler listesi yoktur.
 
+**Düzensiz aralık (1.12.3):** okul bilişimcisi saat gibi tekrar eden istekleri bot sayabilir; bu yüzden bütün tekrarlı işler (`server/aralik.mjs` `repeat`/`jitter`: oturum açık tutma, bildirim kontrolleri, Webmail anında silme ve saatlik tur, sürüm denetimi) her turdan sonra aralığın ±%8'i kadar kayar (60 dk için 55-65). Tablodaki süreler ortalamadır. Android `runDue` eşiği de aynı payla rastgeledir (WorkManager'ın 15 dk tetiği sabit). Yeni tekrarlı iş için `setInterval` değil `repeat` kullan.
+
 Uygulama açıkken (penceresi kapalı olsa da tepside) çalışır; tepsideki "Kapat" ya da "Uygulamayı kapat" tamamen durdurur. Kurulum dosyasıyla kurulduysa bilgisayar açılınca tepside kendiliğinden başlar (`OrtamSade.exe --arka`) (kurulumdaki seçenek varsayılan olarak işaretli); zip sürümü kendiliğinden başlamaz.
 
 | İş | Sıklık |

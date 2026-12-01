@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { getPage, getFile, fileName } from './session.mjs';
 import { courseKey } from './courses.mjs';
 import * as vault from './vault.mjs';
+import { repeat } from './aralik.mjs';
 
 const SITE = 'webmail';
 let token = null;                         // Roundcube istek anahtarı (request_token)
@@ -703,17 +704,16 @@ export function sweepInstantSoon() {
 let autoTimer = null, instantTimer = null;
 export function startAuto() {
   loadQueue().then(() => flushQueue()).then(scheduleQueue).catch(() => {});   // kapalıyken süresi geçenler hemen gider
-  clearInterval(autoTimer);
-  clearInterval(instantTimer);
+  autoTimer?.stop();
+  instantTimer?.stop();
   // Anında silinecekler: Gelen kutusunun ilk sayfası 5 dakikada bir (listeleme taşımayı kendisi yapar)
-  instantTimer = setInterval(() => { if (anyInstant()) inbox('INBOX', 1).catch(() => {}); }, INSTANT_EVERY);
+  instantTimer = repeat(() => { if (anyInstant()) return inbox('INBOX', 1).catch(() => {}); }, INSTANT_EVERY);
   const tick = async () => {
     auto.nextRun = Date.now() + AUTO_EVERY;
     if (!auto.enabled && !auto.notif.enabled && !auto.purge.enabled) return saveAuto();
     try { await runAuto(); auto.lastError = null; } catch (e) { auto.lastError = e.message; await saveAuto(); }
   };
-  setTimeout(tick, 2 * 60_000);                     // açılıştan 2 dk sonra, sonra saatte bir
-  autoTimer = setInterval(tick, AUTO_EVERY);
+  autoTimer = repeat(tick, AUTO_EVERY, { first: 2 * 60_000 });   // açılıştan 2 dk sonra, sonra yaklaşık saatte bir
   auto.nextRun = Date.now() + 2 * 60_000;
 }
 

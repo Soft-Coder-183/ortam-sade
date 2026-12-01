@@ -9,6 +9,7 @@
 import fs from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import * as piazza from './piazza.mjs';
+import { repeat, jitter } from './aralik.mjs';
 import { moodle } from './moodle.mjs';
 import { courseKey } from './courses.mjs';
 import * as webmail from './webmail.mjs';
@@ -401,7 +402,7 @@ export async function runDue() {
   await load();
   await webmail.flushQueue().catch(e => console.error('giden kutusu:', e.message));   // geri alma süresi geçmiş e-postalar
   for (const source of Object.keys(EVERY))
-    if (Date.now() - (db.last[source] ?? 0) >= (EVERY[source] - 2) * 60_000) await run(source);
+    if (Date.now() - (db.last[source] ?? 0) >= jitter(EVERY[source] * 60_000, 0.08) - 2 * 60_000) await run(source);
 }
 // Uygulama öne gelince: arka plan kontrolünün yazdıkları diskten yeniden okunur
 export function reload() { loaded = false; return load(); }
@@ -412,7 +413,7 @@ export async function start() {
     const ms = EVERY[source] * 60_000;
     // Uygulama sık yeniden başlatılsa da kontrol aralığı korunur
     const wait = Math.max(30_000, (db.last[source] ?? 0) + ms - Date.now());
-    setTimeout(() => { run(source); setInterval(() => run(source), ms); }, Math.min(wait, ms));
+    repeat(() => run(source), ms, { first: Math.min(wait, ms) });
   }
 }
 
