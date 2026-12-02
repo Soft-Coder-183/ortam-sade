@@ -136,7 +136,7 @@ Yalnızca açtığın ekranın sayfası okuldan istenir ve kısa süre önbellek
 | Piazza yeni gönderi kontrolü | 10 dakikada bir (telefonda yaklaşık 30 dakikada bir) |
 | Uzak yeni içerik kontrolü | saatte bir (telefonda yarım saatte bir) |
 | Akademik Takvim ve sınav hatırlatmaları | 3 saatte bir |
-| Yeni sürüm denetimi (GitHub) | 6 saatte bir |
+| Yeni sürüm denetimi (GitHub) | 2 saatte bir |
 | Mevzuat metinleri | yalnızca Mevzuat açılınca; her belge haftada en fazla bir kez |
 
 O aralıkta siteye zaten bir istek gittiyse oturum kontrolü atlanır. Windows'ta uygulama kapalıyken hiçbir istek yapılmaz.

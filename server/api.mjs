@@ -110,7 +110,7 @@ function status() {
     jobs.push({ id: 'ping-' + site, label: `${x.name} oturumunu açık tutma`, every, on, last: lastPing[site] ?? null, next: on ? (lastPing[site] ?? STARTED) + every * 60_000 : null });
   }
   for (const [k, v] of Object.entries(n)) jobs.push({ id: 'notify-' + k, label: v.label, every: v.every, on: v.on, last: v.last, next: v.on ? Math.max(now, (v.last ?? STARTED) + v.every * 60_000) : null });
-  jobs.push({ id: 'update', label: 'Yeni sürüm denetimi (GitHub)', every: 360, on: true, last: u.checkedAt, next: (u.checkedAt ?? STARTED) + (u.checkedAt ? 360 : 1) * 60_000 });
+  jobs.push({ id: 'update', label: 'Yeni sürüm denetimi (GitHub)', every: 120, on: true, last: u.checkedAt, next: (u.checkedAt ?? STARTED) + (u.checkedAt ? 120 : 1) * 60_000 });
   return { version: update.current, pid: process.pid, startedAt: STARTED, now, keepAlive: s.keepAlive, autoRelogin: s.autoRelogin,
     lock: !!s.lock, lockIdle: s.lockIdle, sessions: info, jobs, encrypted: true };
 }
@@ -530,9 +530,9 @@ export async function startBackground() {
   await prepare();
   notify.start();                  // Piazza/Uzak yenilik kontrolü (ilk turda yalnızca mevcut durum kaydedilir)
   webmail.startAuto();             // okunan e-postaları 12 saat sonra Çöp'e taşıma (ayar kapalıyken hiçbir şey yapmaz)
-  // Yeni sürüm denetimi: açılıştan 1 dk sonra ve 6 saatte bir; yeni sürüm ilk görüldüğünde bir kez bildirim.
+  // Yeni sürüm denetimi: açılıştan 1 dk sonra ve 2 saatte bir; yeni sürüm ilk görüldüğünde bir kez bildirim.
   const checkUpdate = () => update.check().then(u => u.newer && notify.announceUpdate(u.latest)).catch(() => {});
   setTimeout(checkUpdate, 60_000);
-  repeat(checkUpdate, 6 * 3600_000);
+  repeat(checkUpdate, 2 * 3600_000);
   for (const [site, s] of Object.entries(SITES)) { repeat(() => ping(site), s.ping.every * 60_000); ping(site); }
 }

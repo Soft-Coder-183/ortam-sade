@@ -159,7 +159,8 @@ async function checkPiazza() {
     const max = db.seen[maxKey];
     const top = Math.max(0, ...f.posts.map(p => p.nr || 0));
     db.seen[maxKey] = Math.max(max ?? 0, top);
-    const fresh = max === undefined ? [] : f.posts.filter(p => p.nr > max).map(p => ({ p }));
+    // Piazza'da zaten okunmuş (ya da kendi yazdığın) gönderi için bildirim üretilmez: is_new düşmüştür
+    const fresh = max === undefined ? [] : f.posts.filter(p => p.nr > max && p.isNew).map(p => ({ p }));
     for (const p of fresh) p.who = await piazza.authorName(n.id, p.p.uid, p.p.role === 'Öğrenci' && !p.p.uid).catch(() => '');
     for (const p of fresh) out.push({
       key: `piazza|${n.id}|${p.p.id}`, at: p.p.created || p.p.updated || null, nr: p.p.nr || null,

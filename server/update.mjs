@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WORK = path.join(ROOT, '.cache', 'update');
 // Yalnızca yerel deneme için: ORTAM_UPDATE_FEED=http://127.0.0.1:<port>/… sahte bir sürüm beslemesi verir (indirme de oradan).
 const FEED = /^http:\/\/127\.0\.0\.1:\d+\//.test(process.env.ORTAM_UPDATE_FEED || '') ? process.env.ORTAM_UPDATE_FEED : null;
-const CHECK_EVERY = 6 * 3600_000;                // 6 saatte bir (GitHub'a tek istek)
+const CHECK_EVERY = 2 * 3600_000;                // 2 saatte bir (GitHub'a tek istek)
 export const RESTART_CODE = 75;
 
 export const current = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
