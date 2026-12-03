@@ -167,7 +167,36 @@ function classPeriods(cal) {
 // O günün tarihinde (gece yarısı) ders var mı
 const hasClasses = (periods, date) => !periods || periods.some(([a, b]) => date >= new Date(a).setHours(0, 0, 0, 0) && date <= b);
 // Haftanın günlerinden ders dönemi dışında kalanların dersleri boşaltılır
-const classWeek = (per, periods, offset) => per.map((b, d) => (hasClasses(periods, dayDate(offset, d).getTime()) ? b : []));
+// Program şimdiki dönemin derslerini taşır: yalnızca şimdiki dönemin ders aralığında gösterilir (sonraki dönemin haftalarında
+// eski dönemin dersleri görünmesin). Resmî tam tatilde ders yok; yarım günde 13.00'ten sonrası yok.
+const termNow = periods => {
+  if (!periods) return null;
+  const sorted = [...periods].sort((a, b) => a[0] - b[0]), now = Date.now();
+  return [sorted.reduce((c, p) => (p[0] <= now ? p : c), sorted[0])];
+};
+// Tarih, şimdiki dönemden sonraki bir dönemin ders aralığında mı (program henüz yok)
+const inLaterTerm = (periods, t) => { const cur = termNow(periods)?.[0]; return !!cur && periods.some(([a, b]) => a > cur[0] && t >= new Date(a).setHours(0, 0, 0, 0) && t <= b); };
+const classWeek = (per, periods, offset) => {
+  const cur = termNow(periods);
+  return per.map((b, d) => {
+    const t = dayDate(offset, d).getTime(), h = holidayOf(t);
+    if ((h && !h.half) || !hasClasses(cur, t)) return [];
+    return h ? b.filter(x => minOf(x.start) < 13 * 60) : b;
+  });
+};
+
+// ---------- Resmî tatiller (tek seferlik veri; internetten sorulmaz) ----------
+// Kaynak: Diyanet İşleri Başkanlığı dini günler takvimi ve 2429 sayılı Kanun'a göre haber sitelerinde yayımlanan 2027 resmî tatil
+// listeleri (CNN Türk, Milli Gazete, Yeniçağ ve diğerleri). [tarih, ad, yarım gün (13.00'ten sonra tatil)]. 3 Aralık 2027'ye kadar;
+// yılda bir güncelle (HANDOVER > Resmî tatiller).
+const TATIL = [['2027-01-01', 'Yılbaşı'], ['2027-03-08', 'Ramazan Bayramı arifesi', 1], ['2027-03-09', 'Ramazan Bayramı'], ['2027-03-10', 'Ramazan Bayramı'],
+  ['2027-03-11', 'Ramazan Bayramı'], ['2027-04-23', 'Ulusal Egemenlik ve Çocuk Bayramı'], ['2027-05-01', 'Emek ve Dayanışma Günü'],
+  ['2027-05-15', 'Kurban Bayramı arifesi', 1], ['2027-05-16', 'Kurban Bayramı'], ['2027-05-17', 'Kurban Bayramı'], ['2027-05-18', 'Kurban Bayramı'],
+  ['2027-05-19', 'Kurban Bayramı ve Atatürk\'ü Anma, Gençlik ve Spor Bayramı'], ['2027-07-15', 'Demokrasi ve Millî Birlik Günü'],
+  ['2027-08-30', 'Zafer Bayramı'], ['2027-10-28', 'Cumhuriyet Bayramı arifesi', 1], ['2027-10-29', 'Cumhuriyet Bayramı']];
+const TATIL_MAP = new Map(TATIL.map(([k, name, half]) => [k, { name, half: !!half }]));
+const holidayOf = t => { const d = new Date(t); return TATIL_MAP.get(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`) ?? null; };
+const holidayNote = h => (h.half ? `Yarım gün resmî tatil: ${h.name} (13.00'ten sonra ders yok)` : `Resmî tatil: ${h.name}`);
 
 // ---------- Ders Programı: haftalar ve sınavlar ----------
 // Dersler her hafta aynıdır; sınavlar (Sınav Takvimi'nden) yalnızca kendi haftasında, kendi gün/saat hücresinde görünür.
@@ -213,10 +242,12 @@ function weekGrid(schedule, perDay, exams = [], offset = 0) {
   const cols = schedule.days.map((_, d) => d).filter(d => perDay[d].length || d < 5 || exams.some(x => x.day === d));
   const isToday = d => offset === 0 && d === todayIdx();
   const head = cols.map((d, i) => { const dt = dayDate(offset, d);
-    return `<div class="h ${isToday(d) ? 'today' : ''}" style="grid-column:${i + 2};grid-row:1">${esc(schedule.days[d] ?? DAY_LONG[d])}<small>${dt.getDate()} ${MONTHS[dt.getMonth()]}</small></div>`; }).join('');
+    return `<div class="h ${isToday(d) ? 'today' : ''}" style="grid-column:${i + 2};grid-row:1"><span class="dn-l">${esc(schedule.days[d] ?? DAY_LONG[d])}</span><span class="dn-s">${DAY_SHORT[d]}</span><small>${dt.getDate()} ${MONTHS[dt.getMonth()]}</small>${holidayOf(dt.getTime()) ? `<small class="hol-t">${holidayOf(dt.getTime()).half ? 'Yarım gün' : 'Tatil'}</small>` : ''}</div>`; }).join('');
   const times = ranges.map(([s], i) => `<div class="tm" style="grid-column:1;grid-row:${i + 2}">${hm(s)}</div>`).join('');
   const lines = ranges.map((_, i) => `<div class="gl-r" style="grid-column:2/-1;grid-row:${i + 2}"></div>`).join('') +
     cols.map((_, i) => `<div class="gl-c" style="grid-column:${i + 2};grid-row:2/span ${ranges.length}"></div>`).join('');
+  const hol = cols.map((d, i) => { const h = holidayOf(dayDate(offset, d).getTime());
+    return h ? `<div class="hol-bg ${h.half ? 'half' : ''}" title="${esc(h.name)}" style="grid-column:${i + 2};grid-row:2/span ${ranges.length}"></div>` : ''; }).join('');
   const bl = cols.map((d, i) => perDay[d].map(b => `<div class="bl ${mode(b)}" title="${esc(b.name)} · ${esc(b.instructor)}${b.inPerson ? '' : ' · çevrimiçi'}" style="grid-column:${i + 2};grid-row:${b.first + 2}/span ${b.last - b.first + 1}">
       <b>${esc(b.code)}</b>${esc(b.room)}<br><small>${esc(b.name)}</small></div>`).join('')).join('');
   const ex = exams.map((x, k) => {
@@ -230,12 +261,12 @@ function weekGrid(schedule, perDay, exams = [], offset = 0) {
   const tcol = offset === 0 ? cols.indexOf(todayIdx()) : -1;
   const now = `<div class="nowline" hidden></div><div class="nowline today" hidden></div><div class="nowlabel" hidden></div>`;
   return `<div class="week card" data-slots="${ranges.map(([s, e]) => `${hm(s)}-${hm(e)}`).join(',')}" data-tcol="${tcol >= 0 ? tcol + 2 : ''}"
-    style="--cols:${cols.length};grid-template-columns:44px repeat(${cols.length},minmax(0,1fr));grid-template-rows:auto repeat(${ranges.length},30px)">${head}${times}${lines}${bl}${ex}${now}</div>`;
+    style="--cols:${cols.length};grid-template-columns:44px repeat(${cols.length},minmax(0,1fr));grid-template-rows:auto repeat(${ranges.length},30px)">${head}${times}${lines}${hol}${bl}${ex}${now}</div>`;
 }
 
 function agenda(schedule, perDay, exams = [], offset = 0) {
   const t = offset === 0 ? todayIdx() : -1;
-  const has = d => perDay[d]?.length || exams.some(x => x.day === d);
+  const has = d => perDay[d]?.length || exams.some(x => x.day === d) || holidayOf(dayDate(offset, d).getTime());
   if (state.day === null || !has(state.day) && state.day !== t) state.day = t >= 0 && has(t) ? t : [0, 1, 2, 3, 4, 5, 6].find(has) ?? Math.max(t, 0);
   const chips = DAY_SHORT.map((n, d) => has(d) || d === t
     ? `<button class="chip ${d === state.day ? 'on' : ''} ${d === t ? 'today' : ''} ${exams.some(x => x.day === d) ? 'has-exam' : ''}" data-day="${d}">${n} <small>${dayDate(offset, d).getDate()}</small></button>` : '').join('');
@@ -246,8 +277,10 @@ function agenda(schedule, perDay, exams = [], offset = 0) {
       <div class="time">${esc(x.start)}<br><span class="muted">${esc(x.end)}</span></div>
       <div><span class="exam-tag">Sınav · ${esc(x.label)}</span><b>${esc(x.code)}</b> · ${esc(x.name)}<br><span class="exam-room">${icon('pin')}${esc(x.room || 'Derslik henüz belli değil')}</span></div></button>` })),
   ].sort((a, b) => a.m - b.m);
+  const hd = holidayOf(dayDate(offset, state.day).getTime());
   return `<div class="agenda" data-today="${state.day === t ? 1 : ''}"><div class="day-chips">${chips}</div>${
-    items.length ? items.map(i => i.html).join('') : '<div class="msg">Bu gün ders yok.</div>'}</div>`;
+    hd ? `<div class="msg hol-msg">${esc(holidayNote(hd))}</div>` : ''}${
+    items.length ? items.map(i => i.html).join('') : hd ? '' : '<div class="msg">Bu gün ders yok.</div>'}</div>`;
 }
 
 // Hafta gezintisi; bu haftada sınav yoksa ve ileride varsa o haftaya kısayol.
@@ -282,13 +315,19 @@ async function viewProgram(r, ctx) {
   const per = classWeek(all, classPeriods(cal), offset);
   // Ders dönemi dışındaki hafta (final, bütünleme, tatil): programda ders yok, yalnızca sınavlar
   const off = all.some(d => d.length) && per.every(d => !d.length);
+  const periods = classPeriods(cal);
+  const wkTs = [0, 1, 2, 3, 4, 5, 6].map(d => dayDate(offset, d).getTime());
+  const newTerm = off && wkTs.some(t => inLaterTerm(periods, t));
+  const wkHols = wkTs.map(t => [t, holidayOf(t)]).filter(([, h]) => h);
   ctx.after = startNowTicker;
   const toggle = `<div class="prog-mode wk-btns" role="group" aria-label="Görünüm">${[['gun', 'Günlük'], ['hafta', 'Haftalık']].map(([k, l]) =>
     `<button type="button" data-prog-view="${k}" class="${progView === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   return header('Ders Programım', 'Kırmızı kenar yüz yüze, kesikli kenar çevrimiçi') +
     weekNav(offset, exams, e) + toggle +
-    (off ? `<div class="card msg prog-off">Bu hafta ders yok: akademik takvime göre ders dönemi dışında (sınav dönemi ya da tatil).${exams.length ? ' Sınavların aşağıda.' : ''}</div>` : '') +
+    (newTerm ? `<div class="card msg prog-off">Bu hafta yeni dönemde. Program, yeni dönemin dersleri belli olunca onlarla oluşturulacak; şimdiki dönemin dersleri burada gösterilmez.${exams.length ? ' Sınavların aşağıda.' : ''}</div>`
+      : off ? `<div class="card msg prog-off">Bu hafta ders yok: akademik takvime göre ders dönemi dışında (sınav dönemi ya da tatil).${exams.length ? ' Sınavların aşağıda.' : ''}</div>` : '') +
     `<div class="prog prog-${progView}"><div class="week-wrap">${weekGrid(s, per, exams, offset)}</div>${agenda(s, per, exams, offset)}</div>` +
+    (wkHols.length ? `<p class="muted small">${wkHols.map(([t, h]) => `${new Date(t).getDate()} ${MONTHS[new Date(t).getMonth()]}: ${esc(holidayNote(h))}`).join(' · ')}</p>` : '') +
     `<p class="muted small">Program değişmiş olabilir; şu anki dersin yeri ya da saati farklı olabilir. Emin olmak için okulun programına bak.</p>`;
 }
 document.addEventListener('click', e => {

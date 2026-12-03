@@ -1379,3 +1379,11 @@ table.t.sess .btn { margin: 0; min-height: 30px; padding: 3px 10px; font-size: .
 .agree-text { overflow-y: auto; min-height: 0; flex: 1; padding-right: 6px; font-size: .92rem; line-height: 1.5; }
 .agree-text ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
 .agree-chk { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+
+/* Haftalık program: gün adı (uzun/kısa) ve resmî tatil sütunu */
+.week .h .dn-s { display: none; }
+.week .h .hol-t { color: var(--red); font-weight: 650; }
+.week .hol-bg { background: var(--red-soft); border-radius: 7px; opacity: .55; pointer-events: none; }
+.week .hol-bg.half { opacity: .28; }
+.hol-msg { color: var(--red); font-weight: 600; }
+@media (max-width: 800px) { .week .h .dn-l { display: none; } .week .h .dn-s { display: inline; } }
