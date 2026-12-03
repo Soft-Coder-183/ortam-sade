@@ -466,6 +466,10 @@ async function focusCourseItem(tab, c, item) {
   if (!el) return;
   if (el.tagName === 'DETAILS') el.open = true;
   el.scrollIntoView({ block: 'start' });
+  // Bildirim bağlantısı bir kez kullanılır: adresten gönderi/etkinlik kısmı atılır, uygulama yeniden açılınca ya da sayfa
+  // sessizce yenilenince aynı öğe tekrar vurgulanmaz (açık gönderi sessiz yenilemede açık kalır). Adres yeniden açılırsa yine vurgulanır.
+  const seg = location.hash.split('/');
+  if (seg.length === 6 && seg[1] === 'donem' && seg[2] === 'derslerim') history.replaceState(history.state, '', seg.slice(0, 5).join('/'));
   // Turuncu vurgu, kullanıcı sayfada bir yere basana kadar kalır (kendiliğinden sönüp kafa karıştırmasın)
   el.classList.add('nt-hl');
   setTimeout(() => document.addEventListener('pointerdown', () => el.classList.remove('nt-hl'), { once: true, capture: true }), 300);
