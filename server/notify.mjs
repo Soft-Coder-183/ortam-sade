@@ -51,7 +51,16 @@ async function load() {
   db = { ...db, ...(await vault.read(FILE)) };       // bildirim metinleri diskte şifreli (vault.mjs)
   loaded = true;
 }
-const save = () => vault.write(FILE, db).catch(() => {});
+// Telefonda arka plan işi ile açık uygulama ayrı süreçlerdir ve her biri kendi bellekteki kaydı yazar: sonuncu yazan öbürünün
+// "hatırlatıldı / gönderildi" işaretlerini silerse aynı bildirim yeniden gelir. Bu yüzden yazmadan ve kontrol etmeden önce
+// diskteki işaretler birleştirilir (işaret yalnızca eklenir; eskiyenler zaten süresi dolunca ayıklanır).
+async function mergeDisk() {
+  try {
+    const disk = await vault.read(FILE);
+    for (const k of ['reminded', 'sent', 'mailed']) if (disk?.[k]) db[k] = { ...disk[k], ...(db[k] ?? {}) };
+  } catch {}
+}
+const save = async () => { await mergeDisk(); return vault.write(FILE, db).catch(() => {}); };
 
 // Hesap > Güvenlik: arka plan kontrollerinin aralığı, son ve sonraki zamanı
 const LABELS = { piazza: 'Piazza yeni gönderi kontrolü', uzak: 'Uzak yeni içerik kontrolü', takvim: 'Akademik takvim ve sınav hatırlatmaları', ortam: 'Ortam yeni anket kontrolü' };
@@ -197,6 +206,7 @@ async function checkUzak() {
 const IMPORTANT = /ders kayıt|ekleme\/silme|ekle-sil|geç kayıt|dersten vazgeçme|çift ana ?dal|yan ?dal|yatay geçiş başvuru|öğrenim ücret|azami süre|ek sınav|dönem sonu sınavları|bütünleme sınavları|derslerin son günü|başarı notlarının bildirimi/i;
 const SKIP = /hazırlık|yabancı uyruklu|tatil|üniversite dışı/i;
 const DAY = 86_400_000;
+const norm = x => String(x).toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
 let calMemo = null;
 async function importantDates() {
   if (!calMemo || Date.now() - calMemo.t > 6 * 3600_000) calMemo = { t: Date.now(), p: etu.calendar().catch(e => { calMemo = null; throw e; }) };
@@ -227,15 +237,16 @@ async function checkTakvim() {
   const order = ['3', '0', 'son'];
   for (const i of await importantDates()) {
     const multi = i.end - i.start > DAY;
-    const key = `${i.when}|${i.what}`;
+    const key = `${i.start}|${norm(i.what)}`;       // metin değil tarih + büyük/küçük harfsiz ad: okulun yazımı değişse ya da düzey sekmesi değişse yinelenmez
     // En acil olan tek hatırlatma: son gün > başladığı gün > 3 gün kala (öncekiler de gönderilmiş sayılır)
     let mark = null;
     if (multi && now >= i.start && now <= i.end && i.end - now <= DAY) mark = ['son', `Bugün son gün: ${i.what}`];
     else if (now >= i.start && now - i.start < DAY) mark = ['0', `${multi ? 'Bugün başlıyor' : 'Bugün'}: ${i.what} (${i.when})`];
-    else if (i.start > now && i.start - now <= 3 * DAY) mark = ['3', `${Math.ceil((i.start - now) / DAY)} gün sonra: ${i.what} (${i.when})`];
-    if (!mark || db.reminded[`${key}|${mark[0]}`]) continue;
+    else if (i.start > now && i.start - now <= 3 * DAY) mark = ['3', `${Math.ceil((i.start - now) / DAY) <= 1 ? 'Yarın' : `${Math.ceil((i.start - now) / DAY)} gün sonra`}: ${i.what} (${i.when})`];
+    const legacy = `${i.when}|${i.what}|${mark[0]}`;                // eski sürümün anahtarı: güncellemeden sonra yinelenmesin
+    if (!mark || db.reminded[`${key}|${mark[0]}`] || db.reminded[legacy]) continue;
     for (const k of order.slice(0, order.indexOf(mark[0]) + 1)) db.reminded[`${key}|${k}`] = now;
-    out.push({ source: 'takvim', course: null, courseName: 'Akademik Takvim', title: 'Akademik Takvim', text: mark[1], link: '#/ekstra/takvim', read: true });
+    out.push({ source: 'takvim', course: null, courseName: 'Akademik Takvim', title: 'Akademik Takvim', text: mark[1], link: '#/ekstra/takvim', read: true, key: `takvim|${key}|${mark[0]}` });
   }
   // Kişisel sınavlar: Akademik Takvim ara sınav, telafi ve bütünlemeleri her zaman göstermiyor; Ortam'daki sınav takvimine
   // (Ara Sınav / Final / Bütünleme, hangisi açıksa) göre her sınav için bir kez, son 24 saat içinde hatırlatılır.
@@ -395,6 +406,7 @@ async function deliver(found) {
 
 async function run(source) {
   await load();
+  await mergeDisk();
   try {
     const found = source === 'piazza' ? await checkPiazza() : source === 'uzak' ? await checkUzak() : source === 'ortam' ? await checkOrtam() : await checkTakvim();
     db.last[source] = Date.now();
