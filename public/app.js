@@ -1052,7 +1052,7 @@ function planNotes(d) {
     <li>Ağırlıklı puan = kredi × not katsayısı (AA 4 · BA 3,5 · BB 3 · CB 2,5 · CC 2 · DC 1,5 · DD 1 · FF 0). Ortalama = puanlar toplamı / krediler toplamı, iki basamağa yuvarlanır.</li>
     <li>Tekrar edilen derste GNO'ya yalnızca <b>son alınan not</b> girer; eski not çıkar. Son not daha düşükse GNO düşer (yönetmelik md. 25/4).</li>
     <li>CC, CB, BB, BA notlu derslerden lisans boyunca en fazla 5 ders tekrar edilebilir (md. 25/3); kullanılan: ${d.improveUsed}. FF alınan ders tekrar edilmek zorundadır, DD/DC ortalamayı yükseltmek için tekrar edilebilir.</li>
-    <li>Dönem kredi yükü program kredisinin en az %9'u, en çok %16'sıdır${d.limits ? ` (${d.programCredits} kredilik program için ${d.limits.min}–${d.limits.max})` : ''}; tekrar edilen dersler de yüke dahildir (md. 16). GNO 2,00'ın altına düşerse yeni ders sınırları daralır (md. 32).</li>
+    <li>Dönem kredi yükü program kredisinin en az %9'u, en çok %16'sıdır${d.limits ? ` (${d.programCredits} kredilik program için ${d.limits.min}–${d.limits.max})` : ''}; tekrar edilen dersler de yüke dahildir (md. 16). İlk iki dönemden sonra GNO 2,00'ın altına düşerse (sınamalı ya da başarısız) alabileceğin yeni ders kredisi sınırlanır (md. 32).</li>
     <li>"Sonraki dönem" dersleri müfredattaki yarıyıla göre önerilir; o dönem gerçekten açılan dersler ders kayıtlanmada kesinleşir.</li>
   </ul><p class="muted small">Kaynak: <a href="#/ekstra/mevzuat/belge/mg-8-15287">TOBB ETÜ Lisans Eğitim-Öğretim ve Sınav Yönetmeliği</a></p></details>`;
 }
@@ -2643,7 +2643,7 @@ async function fillWmSettings() {
     (s.instant ? opt(chk('data-wm-instant', s.instant.enabled, 'Gereksiz e-postaları anında sil'), 'Yabancı Diller giriş uyarıları ve yinelenen rezervasyon e-postaları.') +
       opt(chk('data-wm-instant-pz', s.instant.piazza, 'Piazza e-postalarını anında sil'), 'Yeni gönderiler uygulamanın bildirimiyle gelir.') : '') +
     (s.purge ? opt(chk('data-wm-purge', s.purge.enabled, 'Çöp kutusunu boşalt'), `${s.purge.days} gün sonra kalıcı silinir (bildirimler ${s.purge.fastDays} gün).`) : '') +
-    (s.lastError ? `<p class="small bad">Son hata: ${esc(s.lastError)}</p>` : '');
+    (s.lastError ? `<p class="small muted">Son kontrol yapılamadı: ${esc(s.lastError)}. Kendiliğinden yeniden denenecek.</p>` : '');
   if (wmScroll) { wmScroll = false; document.getElementById('wm-settings-h')?.scrollIntoView({ block: 'start' }); }
 }
 $view.addEventListener('change', async e => {
@@ -2876,12 +2876,13 @@ const viewSiteler = () => header('Okulun Siteleri') +
 const viewSss = () => header('Sık Sorulan Sorular') +
   `<div class="list">${SSS.map(([q, a]) => `<details class="card faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
 // Sorumluluk metni hem Hakkında sayfasında hem ilk açılıştaki onay ekranında aynıdır. Metin değişirse AGREE_VER'i artır (herkesten yeniden onay istenir).
-const AGREE_VER = 1;
+const AGREE_VER = 2;
 const SORUMLULUK = `<ul>
   <li><b>Resmî değildir.</b> Bu uygulama, TOBB Ekonomi ve Teknoloji Üniversitesi'nin resmî bir uygulaması değildir; üniversite tarafından geliştirilmemiş, onaylanmamış ve desteklenmemektedir. Okulun adları ve sistemleri yalnızca hangi siteye bağlanıldığını belirtmek için anılır.</li>
   <li><b>Bilgiler okulun sitelerinden anlık alınır.</b> Gösterim sırasında hata, eksik ya da gecikme olabilir. Ders kaydı, not, sınav tarihi ve yeri, başvuru ve ödeme gibi resmî konularda <b>okulun kendi sistemleri esastır</b>.</li>
   <li><b>Açılan Dersler ve ders planı.</b> Ders, şube, saat ve derslik bilgisi güncel olmayabilir ve değişebilir. Çakışmasız görünen bir plan, sonradan yapılan ders değişikliklerinde geçerli olmayabilir. Ders kaydından önce okulun kendi programından kontrol etmek sana aittir.</li>
   <li><b>Akademik Takvim ve ders programı.</b> Takvim güncel olmayabilir; son günlerde ve önemli işlerde okulun kendi takvimine bakmalısın. Şu anki dersin yeri ya da saati başka olabilir.</li>
+  <li><b>Mevzuat özetleri bilgi amaçlıdır.</b> Mevzuat bölümündeki hızlı yanıtlar ve belge metinleri okulun yayımladığı metinlerden özetlenir ya da otomatik aktarılır; her yerde dayandığı kaynak gösterilir ama özet ve aktarımda hata, eksik ya da güncelliğini yitirmiş bilgi olabilir. Esas olan kaynak belge ve okulun yetkili birimleridir; mevzuat özetlerine dayanılarak yapılan ya da yapılmayan başvuru ve işlemlerden geliştirici sorumlu tutulamaz.</li>
   <li><b>Hesaplamalar tahmindir.</b> Ortalama ve ders planı hesapları yönetmeliğe göre yapılır ama resmî sonuç yerine geçmez.</li>
   <li><b>E-postalar senin adınadır.</b> Uygulama, senin okul e-posta hesabınla e-posta gönderebilir, taslak oluşturabilir ve e-postaları okundu yapıp taşıyabilir ya da silebilir (ör. Geri Bildirim, bildirim özetleri, okundu bilgisi taslağı, ayarlarını açtığın otomatik silme). Bunlar senin hesabından yapılmış sayılır; ayarlarını bilerek açıp kapatman gerekir.</li>
   <li><b>İşlemler senin onayınla yapılır.</b> Form gönderme, e-posta gönderme/silme gibi işlemler yalnızca senin tıklamanla ya da açtığın bir ayarla okulun sistemine iletilir ve oradaki işlemle aynı sonucu doğurur.</li>
@@ -2962,6 +2963,8 @@ $view.addEventListener('submit', async e => {
 const fmtDay = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 const mdBold = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const artLabel = a => !a ? '' : a.startsWith('ek') ? `Ek madde ${a.slice(2)}` : a.startsWith('g') ? `Geçici madde ${a.slice(1)}` : `Madde ${a}`;
+// Mevzuat uyarısı: yanıtlar ve belge metni özet ve aktarımdır, hata ya da eksik olabilir; esas olan kaynak belge ve okulun kendisidir.
+const MV_UYARI = `<div class="card mv-disc"><b>Bilgi amaçlıdır, resmî değildir.</b> Buradaki yanıtlar okulun mevzuat metinlerinden özetlenmiştir; özet ve aktarımda hata, eksik ya da güncel olmayan bilgi olabilir. Her yanıtın altında dayandığı madde gösterilir, esas olan o maddedir. Başvuru ve resmî işlemlerden önce güncel metni ve Öğrenci İşleri'ni esas al; bu bilgilere dayanarak yapılan işlemlerden geliştirici sorumlu değildir.</div>`;
 const mvHref = (id, at) => `#/ekstra/mevzuat/belge/${encodeURIComponent(id)}${at ? '/' + encodeURIComponent(at) : ''}`;
 const MV_KIND = { mg: 'mevzuat.gov.tr', rg: 'Resmî Gazete', pdf: 'PDF', docx: 'Word', doc: 'Word', link: 'Okulun sitesi' };
 // Aranan sözleri metinde işaretler (şapka/nokta ve büyük-küçük harf farkı gözetmeden)
@@ -2989,6 +2992,7 @@ function mvAnswerCard(x, open, plan) {
   const news = x.news.map(n => `<li>${icon('megaphone')}<span><a href="#/ekstra/duyurular/${encodeURIComponent(n.path.split('/').pop())}">${esc(n.title)}</a> <span class="muted">${esc(n.ago)}</span></span></li>`).join('');
   return `<details class="card mv-ans" data-keep="mv-${esc(x.id)}"${open ? ' open' : ''}><summary>${esc(x.q)}</summary>
     <p>${mdBold(x.a)}</p>
+    <p class="mv-disc-s muted small">Özettir; hata ya da eksik olabilir. Esas olan aşağıdaki kaynak maddedir.</p>
     ${cal ? `<div class="mv-sub">Akademik Takvim</div><ul class="mv-list">${cal}</ul>` : ''}
     ${news ? `<div class="mv-sub">Öğrenci İşleri duyurusu</div><ul class="mv-list">${news}</ul>` : ''}
     ${mvMine(x.id, plan)}
@@ -3012,7 +3016,7 @@ async function viewMvYanitlar(r, bar = '') {
       : alt.some(ws => ws.length && ws.every(w => head.includes(w))) ? 1 : 0;
   };
   const list = q ? ans.answers.map(x => [x, hit(x)]).filter(([, s]) => s).sort((a, b) => b[1] - a[1]).map(([x]) => x) : ans.answers;
-  let html = header('Mevzuat', 'Sık sorulan kurallar ve bütün mevzuatta arama') + bar + mvSearchBox(q);
+  let html = header('Mevzuat', 'Sık sorulan kurallar ve bütün mevzuatta arama') + bar + MV_UYARI + mvSearchBox(q);
   if (q) {
     html += list.length ? `<h2>Hızlı yanıtlar</h2>${list.map(x => mvAnswerCard(x, true, plan)).join('')}` : '';
     html += `<h2>Mevzuatta “${esc(q)}”</h2>`;
@@ -3026,7 +3030,7 @@ async function viewMvYanitlar(r, bar = '') {
   }
   html += `<h2>Hızlı yanıtlar</h2><p class="muted small">Her yanıt altındaki maddeye dayanır.</p>` +
     list.map(x => mvAnswerCard(x, false, plan)).join('') +
-    `<p class="muted small">Yanıtlar bilgi amaçlıdır. Resmî işlemlerde güncel mevzuat ve Öğrenci İşleri esastır.</p>`;
+    '';
   return html;
 }
 
@@ -3041,7 +3045,7 @@ async function viewMvTumu(bar = '') {
       : `<a class="mi-main" href="${esc(i.url)}" target="_blank" rel="noopener">${icon('external')}<span>${esc(i.title)}</span></a>`;
     return `<div class="mi">${main}<div class="muted small">${esc([MV_KIND[i.kind], when].filter(Boolean).join(' · '))}</div></div>`;
   };
-  return header('Mevzuat', 'Bütün yönetmelik ve yönergeler') + bar + mvSearchBox() +
+  return header('Mevzuat', 'Bütün yönetmelik ve yönergeler') + bar + MV_UYARI + mvSearchBox() +
     ix.sections.map(s => {
       const main = s.items.filter(i => !i.other), other = s.items.filter(i => i.other);
       return `<h2>${esc(s.title)}</h2>` + (main.length ? `<div class="card mitems">${main.map(row).join('')}</div>` : '') +
@@ -3079,6 +3083,7 @@ async function viewMvDoc(id, at) {
   return `<p class="mv-back"><a href="#/ekstra/mevzuat/tumu">← Tüm mevzuat</a></p>` + header(d.title, [d.section, MV_KIND[d.kind]].filter(Boolean).join(' · ')) +
     `<div class="card mv-meta">${meta.length ? `<ul>${meta.map(m => `<li>${m}</li>`).join('')}</ul>` : ''}
       <a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">${icon('external')}Kaynağında aç</a></div>` +
+    `<div class="card mv-disc"><b>Bilgi amaçlıdır.</b> Metin kaynağından otomatik alınır; aktarımda hata ya da eksik olabilir, kaynağında açıp karşılaştır. Resmî işlemlerde güncel metin ve Öğrenci İşleri esastır.</div>` +
     warns.map(w => `<div class="banner mv-banner">${w}</div>`).join('') + toc +
     `<article class="card mv-doc">${body}</article>` +
     (d.notes?.length ? `<details class="card mv-notes"><summary>Yayım ve değişiklik çizelgesi</summary>${d.notes.map(n => `<p>${esc(n)}</p>`).join('')}</details>` : '');
@@ -3296,6 +3301,7 @@ $view.addEventListener('click', async e => {
     lo.disabled = true;
     const r = await post('/api/logout', { site: lo.dataset.logout }).catch(() => null);
     toast(r?.ok ? 'Oturum kapatıldı' : 'Oturum kapatılamadı');
+    acctAlive = {};
     return render();
   }
   if (e.target.closest('[data-shutdown]')) {
@@ -3487,6 +3493,7 @@ async function doLogin(btn, { stay = false } = {}) {
   btn.disabled = true;
   btn.innerHTML = icon('loader', 'spin') + (DIRECT_LOGIN.has(btn.dataset.login) ? 'Giriş yapılıyor…' : 'Giriş penceresi açıldı; bilgiler dolduruluyor…');
   const r = await post('/api/login?site=' + encodeURIComponent(btn.dataset.login));
+  delete acctAlive[btn.dataset.login];            // Hesap'ın eski "kapalı" bilgisi yeni girişi gizlemesin
   if (stay && location.hash !== from) { if (r.ok) renderNav(route()); return; }
   if (r.ok) return render();
   const j = await r.json().catch(() => ({}));

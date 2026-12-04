@@ -19,7 +19,7 @@ export const SITES = {
   ortam: { name: 'Ortam', base: 'https://ortam.etu.edu.tr', home: '/bilgilerim', ping: { method: 'HEAD', path: '/bilgilerim', every: 10 }, // oturum ~15 dk
     loginRedirect: /giris-yap/, loginPage: /<title>Giriş Yap/, passwordField: 'input[name="password"]', user: 'email',
     userField: '#login_form input[name="email"]', submit: '#login_form button' },
-  ubs: { name: 'UBS', base: 'https://ubs.etu.edu.tr', home: '/', ping: { every: 15 },                                 // ASP.NET varsayılanı 20 dk
+  ubs: { name: 'UBS', base: 'https://ubs.etu.edu.tr', home: '/', ping: { every: 15 }, noKeep: true,                  // açık tutulmaz: ekran açılınca kayıtlı bilgiyle girilir
     loginRedirect: /login\.aspx/i, loginPage: /name="txtPassword"/, passwordField: 'input[name="txtPassword"]', user: 'email',
     userField: 'input[name="txtLogin"]', submit: '#btnLogin', captchaField: '#pnlCaptcha input, #pnlCaptcha img' },
   // onDemand: kayıtlı bilgiyle yalnızca kullanıcı UZAKYDB ekranını açınca girilir (açılışta, canlı tutmada ya da Ana Sayfa'da girilmez):
@@ -263,6 +263,7 @@ export async function logout(site) {
 export const sessionInfo = () => Object.fromEntries(Object.keys(SITES).map(s => [s, { cookies: state[s].jar.size > 0, loggedOut: !!state[s].loggedOut, usedAt: state[s].usedAt ?? null }]));
 
 // Verilen çerez kutusuyla sitenin oturumu açık mı? (giriş doğrulaması ve canlı tutma ortak kullanır)
+export const markAlive = site => { state[site].alive = { ok: true, t: Date.now() }; };
 export async function isAlive(site, jar = state[site].jar) {
   const s = SITES[site];
   const { method = 'GET', path = s.home } = s.ping;
@@ -286,7 +287,7 @@ export function knownAlive(site) {
 // Oturum açık değilse null, açıksa true, kapanmışsa false döner. Sonuç .cache/session.log'a yazılır.
 // Son ping aralığı içinde siteye gerçek bir istek gittiyse (ekran açıldı, bildirim kontrolü) ayrıca sorulmaz: 'skip'.
 export async function keepAlive(site) {
-  if (!settings.get().keepAlive || state[site].loggedOut) return 'off';
+  if (!settings.get().keepAlive || state[site].loggedOut || SITES[site].noKeep) return 'off';
   if (!state[site].jar.size) return null;
   if (Date.now() - (state[site].usedAt ?? 0) < SITES[site].ping.every * 60_000 * 0.8) return 'skip';
   const alive = await isAlive(site);

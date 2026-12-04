@@ -846,6 +846,8 @@ a.seb { display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1p
 .mv-list li.live b { color: var(--green); }
 .mv-cites li { padding: 3px 0 3px 14px; position: relative; }
 .mv-cites li::before { content: ""; position: absolute; left: 2px; top: .75em; width: 5px; height: 5px; border-radius: 50%; background: var(--line-2); }
+.mv-disc { padding: 10px 14px; font-size: .88rem; color: var(--muted); border-left: 3px solid var(--warn); }
+.mv-disc-s { margin: 4px 0 8px; }
 .mv-warn { display: inline-block; color: var(--warn); font-size: .86rem; }
 .mv-hits { padding-top: 2px; padding-bottom: 2px; }
 .mv-hit { display: block; padding: 11px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }

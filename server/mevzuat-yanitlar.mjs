@@ -8,7 +8,7 @@ export const ANSWERS = [
   {
     id: 'yap-basvuru', tags: ['YAP', 'yandal', 'başvuru'],
     q: 'Yandala (YAP) ne zaman başvurabilirim, son hakkım hangi dönem?',
-    a: 'Başvuru, yandala başlayacağın dönem **başlamadan önce**, Akademik Takvimdeki başvuru günlerinde yapılır (tarihler aşağıda; dönem içinde başvurulmaz). Başlayacağın dönem anadalının **en erken 3., en geç 6. ders dönemi** olmalı: yani en erken **2. ders dönemini bitirince**, en geç **5. ders dönemini bitirince** (6. dönem başlamadan) başvurabilirsin; 6. dönem başladıktan sonra başvuru hakkı kalmaz. Başvuru anında **GNO en az 3,00** olmalı ve başvurduğun döneme kadar alman gereken bütün kredili dersleri geçmiş olmalısın.',
+    a: 'Başvuru, yandala başlayacağın dönem **başlamadan önce**, Akademik Takvimdeki başvuru günlerinde yapılır (tarihler aşağıda; dönem içinde başvurulmaz). Başlayacağın dönem anadalının **en erken 3., en geç 6. ders dönemi** olmalı: yani en erken **2. ders dönemini bitirince**, en geç **5. ders dönemini bitirince** (6. dönem başlamadan) başvurabilirsin; 6. dönem başladıktan sonra başvuru hakkı kalmaz. Başvuru anında **GNO en az 3,00** olmalı ve başvurduğun döneme kadar alman gereken bütün kredili dersleri geçmiş olmalısın. Başvurmak kabul demek değildir: kabul, bölümün önerisiyle fakülte yönetim kurulunun onayıyla ve kontenjan dâhilinde olur.',
     calendar: /yan ?dal/i, news: /yan ?dal/i,
     cites: [
       { doc: YANDAL, a: '5', quote: 'Akademik Takvimde belirtilen süre içinde, anadal lisans programının en erken üçüncü ve en geç altıncı ders döneminin başında … genel not ortalaması en az 3,00' },
@@ -18,17 +18,18 @@ export const ANSWERS = [
   {
     id: 'cap-basvuru', tags: ['ÇAP', 'çift anadal', 'başvuru'],
     q: 'Çift anadala (ÇAP) ne zaman ve hangi şartla başvurabilirim?',
-    a: 'Başvuru, ÇAP\'a başlayacağın dönem **başlamadan önce**, Akademik Takvimdeki son başvuru tarihine kadar yapılır (tarihler aşağıda). Başlayacağın dönem anadalının **en erken 3., en geç 5. ders dönemi** olmalı: yani en erken **2. ders dönemini bitirince**, en geç **4. ders dönemini bitirince** (5. dönem başlamadan) başvurabilirsin. Düzensiz kayıtta hangi ders döneminde olduğun, ders kaydı yaptırdığın ilk dönemden sayılır. Şartlar: o döneme kadar alman gereken bütün kredili dersleri geçmiş olmak, **GNO en az 3,30** ve sınıfında **ilk %20**. İlk %20\'de değilsen, GNO 3,30 ve puanın başvurduğun programın o yılki taban puanından az değilse yine başvurabilirsin. Vazgeçilen (V) dersler alınmamış sayılır.',
+    a: 'Başvuru, ÇAP\'a başlayacağın dönem **başlamadan önce**, Akademik Takvimdeki son başvuru tarihine kadar yapılır (tarihler aşağıda). Başlayacağın dönem anadalının **en erken 3., en geç 5. ders dönemi** olmalı: yani en erken **2. ders dönemini bitirince**, en geç **4. ders dönemini bitirince** (5. dönem başlamadan) başvurabilirsin. Düzensiz kayıtta hangi ders döneminde olduğun, ders kaydı yaptırdığın ilk dönemden sayılır. **Hepsi birlikte gerekir:** o döneme kadar alman gereken bütün kredili dersleri geçmiş olmak ve **GNO en az 3,30** olmak. GNO 3,30\'un altındaysa başvuramazsın. Ayrıca sınıfında **ilk %20**\'de olman gerekir. Sınıfında ilk %20\'de değilsen, GNO\'n 3,30 ya da üstüyse, **puanın** başvurduğun programın o yılki **taban puanından az değilse** yine başvurabilirsin. Vazgeçilen (V) dersler alınmamış sayılır. Başvurmak kabul demek değildir: kabul, başvuranlar arasında GNO sıralamasına göre (programın başka ölçütü varsa ona göre) ve kontenjan dâhilinde yapılır.',
     calendar: /çift ana ?dal/i, news: /çift ana ?dal/i,
     cites: [
       { doc: CAP, a: '5', quote: 'Akademik Takvimde belirtilen son başvuru tarihine kadar … en erken 3 üncü ve en geç 5 inci ders döneminin başında … en az 3,30 olması' },
-      { doc: CAP, a: '4', quote: 'en üst yüzde 20’sinde yer almayan öğrencilerden' },
+      { doc: CAP, a: '4', quote: 'genel not ortalaması en az 3,30 olan ancak … en üst yüzde 20’sinde yer almayan öğrencilerden' },
+      { doc: CAP, a: '5', quote: 'başarı sıralaması itibarıyla en üst yüzde 20\'lik dilimde bulunması' },
     ],
   },
   {
     id: 'cap-yap-ilisik', tags: ['ÇAP', 'YAP', 'ilişik'],
     q: 'ÇAP veya yandaldan hangi durumda çıkarılırım?',
-    a: '**Yandal:** anadal GNO\'n **2,30\'un altına** düşerse ya da dersler açıldığı hâlde **iki ders dönemi üst üste** yandaldan ders almazsan. **ÇAP:** izinli olmadan iki ders dönemi üst üste ders almazsan; ayrıca anadal GNO\'n bir kez 2,50\'ye kadar düşebilir, **ikinci kez 2,75\'in altına** düşerse kaydın silinir.',
+    a: '**Yandal:** anadal GNO\'n **2,30\'un altına** düşerse ya da dersler açıldığı hâlde **iki ders dönemi üst üste** yandaldan ders almazsan. **ÇAP:** izinli olmadan iki ders dönemi üst üste ders almazsan; ayrıca anadal GNO\'n çift anadal süresince **bir defaya mahsus** 2,50\'ye kadar düşebilir; GNO\'n **ikinci kez 2,75\'in altına** düşerse ÇAP kaydın silinir (anadalın etkilenmez).',
     cites: [
       { doc: YANDAL, a: '8', quote: 'genel not ortalaması 2,30’un altına düşen öğrencinin yandal programından ilişiği kesilir' },
       { doc: CAP, a: '10', quote: 'ikinci kez 4 üzerinden 2,75’in altına düşen öğrencinin' },
@@ -43,7 +44,7 @@ export const ANSWERS = [
   {
     id: 'tekrar', tags: ['ders tekrarı', 'not yükseltme', 'GNO'],
     q: 'Not yükseltmek için ders tekrar edebilir miyim?',
-    a: '**DD ve DC** aldığın dersleri danışman onayıyla tekrarlayabilirsin. **CC, CB, BB veya BA** aldığın derslerden ise öğrenim boyunca **en fazla 5** tanesini tekrarlayabilirsin. GNO\'ya **son alınan not** girer (daha düşük olsa bile); eski not transkriptte kalır ve o dönemin DNO\'suna girer. FF/K aldığın dersleri ise sonraki 3 ders dönemi içinde tekrar almak zorundasın.',
+    a: '**DD ve DC** aldığın dersleri danışman onayıyla tekrarlayabilirsin. **CC, CB, BB veya BA** aldığın derslerden ise öğrenim boyunca **en fazla 5** tanesini tekrarlayabilirsin. GNO\'ya **son alınan not** girer (daha düşük olsa bile); eski not transkriptte kalır ve o dönemin DNO\'suna girer. FF/K aldığın dersleri (zorunlu derslerde İ ve V de) sonraki 3 ders dönemi içinde tekrar almak zorundasın.',
     cites: [{ doc: LISANS, a: '25', quote: 'daha önce DD veya DC notu aldıkları dersleri … en fazla beşini danışmanın onayıyla tekrarlayabilir … son alınan dersin notu GNO hesaplanmasında dikkate alınır' }],
   },
   {
@@ -74,7 +75,7 @@ export const ANSWERS = [
   {
     id: 'butunleme-mes', tags: ['bütünleme', 'MES', 'mezuniyet ek sınavı'],
     q: 'Bütünleme var mı? Mezuniyet ek sınavı (MES) nedir?',
-    a: '**Var.** Lisansta bütünleme sınavı yapılıyor; Akademik Takvimde tarihleri var (aşağıda), dönemi gelince bütünleme sınavların Sınav Takvimi\'nde görünür. Dikkat: mevzuat.gov.tr\'deki Lisans Yönetmeliği metni (12.09.2011) hâlâ "bütünleme sınavı hakkı verilmez" diyor; sonraki değişiklik bu metne işlenmemiş, yani o madde güncel değil. Kimlerin girebileceği ve notun nasıl hesaplanacağı için Öğrenci İşleri\'ne ya da danışmanına sor. Ayrıca mezuniyete **tek dersin** kaldıysa (son Ortak Eğitim hariç) **MES** hakkın var: harf notlarının ilanından sonraki **3 iş günü** içinde bölümüne yazılı başvurursun. MES\'te alınabilecek en yüksek not **CC**\'dir. Uygulamalı, laboratuvar ve proje derslerinde MES yoktur.',
+    a: '**Var.** Lisansta bütünleme sınavı yapılıyor; Akademik Takvimde tarihleri var (aşağıda), dönemi gelince bütünleme sınavların Sınav Takvimi\'nde görünür. Dikkat: mevzuat.gov.tr\'deki Lisans Yönetmeliği metni (12.09.2011) hâlâ "bütünleme sınavı hakkı verilmez" diyor; sonraki değişiklik bu metne işlenmemiş, yani o madde güncel değil. Kimlerin girebileceği ve notun nasıl hesaplanacağı için Öğrenci İşleri\'ne ya da danışmanına sor. Ayrıca **son sınıftaysan** ve mezuniyete **tek dersin** kaldıysa (son Ortak Eğitim hariç) **MES** hakkın var (bir defaya mahsus): harf notlarının ilanından sonraki **3 iş günü** içinde bölümüne yazılı başvurursun. MES\'te alınabilecek en yüksek not **CC**\'dir. Uygulamalı, laboratuvar ve proje derslerinde MES yoktur.',
     calendar: /bütünleme/i,
     cites: [
       { doc: LISANS, a: '22', quote: 'ayrıca bütünleme sınavı niteliğinde bir sınav hakkı verilmez' },
@@ -90,13 +91,13 @@ export const ANSWERS = [
   {
     id: 'sinamali', tags: ['sınamalı', 'başarısız', 'GNO'],
     q: 'Sınamalı ve başarısız öğrenci ne demek?',
-    a: 'İlk iki ders döneminden sonra, bir dönem sonunda GNO\'n **1,50–1,99** arasındaysa **sınamalı**, **1,50\'nin altındaysa başarısız** sayılırsın. Sınamalıyken alabileceğin yeni ders kredisi en fazla asgari kredi yükü kadardır. 4. ders döneminden sonra GNO **1,00\'ın altına** düşerse sonraki dönem yeni ders alamazsın. Önce tekrar etmen gereken dersleri almak zorundasın.',
+    a: 'İlk iki ders döneminden sonra, bir dönem sonunda GNO\'n **1,50–1,99** arasındaysa **sınamalı**, **1,50\'nin altındaysa başarısız** sayılırsın. Sınamalıyken alabileceğin yeni ders kredisi en fazla asgari kredi yükü kadardır. Başarısızsan 4. ders döneminden sonra GNO **1,00\'ın altına** düşerse sonraki dönem yeni ders alamazsın; 1,00–1,49 arasındaysa alabileceğin yeni ders kredisi programın toplam kredisinin **%5**\'iyle sınırlıdır. Önce tekrar etmen gereken dersleri almak zorundasın.',
     cites: [{ doc: LISANS, a: '32', quote: 'GNO’su 1.50-1.99 arasında olan öğrenciler sınamalı, 1.50\'nin altında olan öğrenciler başarısız sayılır' }],
   },
   {
     id: 'kredi', tags: ['kredi yükü', 'asgari', 'azami'],
     q: 'Bir dönemde en az ve en çok kaç kredi alabilirim?',
-    a: '**Asgari:** programının toplam ders kredisinin **%9\'u** (küsurat aşağı yuvarlanır). **Azami:** **%16\'sı** (küsurat yukarı yuvarlanır). Danışman onayıyla bir dersi krediye sayılmadan dinleyici olarak da alabilirsin. Ortalama ve Ders Planı sayfası bu sınırları senin programına göre hesaplar.',
+    a: '**Asgari:** programının toplam ders kredisinin **%9\'u** (küsurat aşağı yuvarlanır). **Azami:** **%16\'sı** (küsurat yukarı yuvarlanır). Danışman onayıyla bir dönemde **en fazla bir** dersi krediye sayılmadan dinleyici olarak da alabilirsin. Ortalama ve Ders Planı sayfası bu sınırları senin programına göre hesaplar.',
     cites: [{ doc: LISANS, a: '16', quote: 'eğitim-öğretim programı ders kredi yükünün %9’udur … ders kredi yükünün %16’sıdır' }],
   },
   {

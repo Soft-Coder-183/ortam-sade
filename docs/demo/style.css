@@ -846,6 +846,8 @@ a.seb { display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1p
 .mv-list li.live b { color: var(--green); }
 .mv-cites li { padding: 3px 0 3px 14px; position: relative; }
 .mv-cites li::before { content: ""; position: absolute; left: 2px; top: .75em; width: 5px; height: 5px; border-radius: 50%; background: var(--line-2); }
+.mv-disc { padding: 10px 14px; font-size: .88rem; color: var(--muted); border-left: 3px solid var(--warn); }
+.mv-disc-s { margin: 4px 0 8px; }
 .mv-warn { display: inline-block; color: var(--warn); font-size: .86rem; }
 .mv-hits { padding-top: 2px; padding-bottom: 2px; }
 .mv-hit { display: block; padding: 11px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
@@ -1370,3 +1372,20 @@ table.t.sess .btn { margin: 0; min-height: 30px; padding: 3px 10px; font-size: .
 .pv-page .textLayer span.pv-hit { background: rgb(255 214 0 / .45); border-radius: 2px; }
 .pv-page .textLayer span.pv-cur { background: rgb(255 140 0 / .6); box-shadow: 0 0 0 2px rgb(255 140 0 / .6); }
 @media (max-width: 560px) { .theme-pick button { padding: 6px 10px; gap: 6px; } }
+
+/* İlk açılışta kullanım koşulları onayı */
+#agree { position: fixed; inset: 0; z-index: 1001; display: grid; place-items: center; padding: 16px; background: var(--bg); }
+.agree-box { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 20px; border: 1px solid var(--line, #ddd); border-radius: 14px; background: var(--card, #fff); }
+.agree-box h2 { margin: 0; }
+.agree-box p { margin: 0; }
+.agree-text { overflow-y: auto; min-height: 0; flex: 1; padding-right: 6px; font-size: .92rem; line-height: 1.5; }
+.agree-text ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+.agree-chk { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+
+/* Haftalık program: gün adı (uzun/kısa) ve resmî tatil sütunu */
+.week .h .dn-s { display: none; }
+.week .h .hol-t { color: var(--red); font-weight: 650; }
+.week .hol-bg { background: var(--red-soft); border-radius: 7px; opacity: .55; pointer-events: none; }
+.week .hol-bg.half { opacity: .28; }
+.hol-msg { color: var(--red); font-weight: 600; }
+@media (max-width: 800px) { .week .h .dn-l { display: none; } .week .h .dn-s { display: inline; } }

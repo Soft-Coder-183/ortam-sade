@@ -3,7 +3,7 @@
 // yalnızca başarılıysa sitenin oturumunun yerine geçer (başarısız deneme mevcut oturumu bozmaz).
 // Hesap kilitlenmesin diye: şifresi reddedilen site, kullanıcı bilgileri yeniden girene kadar otomatik denenmez.
 import * as cheerio from 'cheerio';
-import { SITES, rawFetch, newJar, commitJar, isAlive, setRelogin } from './session.mjs';
+import { SITES, rawFetch, newJar, commitJar, isAlive, markAlive, setRelogin } from './session.mjs';
 import * as credentials from './credentials.mjs';
 
 const FORM = { 'Content-Type': 'application/x-www-form-urlencoded' };
@@ -83,6 +83,7 @@ export function loginSite(site, creds) {
         await ADAPTERS[site](user, password, jar);
         if (!(await isAlive(site, jar))) { blocked.add(site); return { ok: false, rejected: true }; }
         commitJar(site, jar);
+        markAlive(site);                  // az önce doğrulandı: Hesap ekranı hemen "açık" gösterir
         blocked.delete(site);
         try { afterLogin(site); } catch {}
         return { ok: true };

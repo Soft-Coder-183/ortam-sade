@@ -24,6 +24,14 @@ export class Braked extends Error {
   }
 }
 
+// Ağ hatalarının İngilizce ham iletisi ("fetch failed") kullanıcıya gösterilmez: anlaşılır Türkçe karşılığı verilir.
+export function hataMetni(e) {
+  const m = String(e?.message ?? e ?? ''), kod = String(e?.cause?.code ?? e?.code ?? '');
+  if (e?.name === 'TimeoutError' || e?.name === 'AbortError' || /timeout|ETIMEDOUT/i.test(m + kod)) return 'Okulun sitesi geç yanıt verdi';
+  if (/fetch failed|ECONN|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|EPIPE|socket|network|UND_ERR|certificate/i.test(m + kod)) return 'Okulun sitesine ulaşılamadı (internet bağlantısı ya da okulun sitesi)';
+  return m;
+}
+
 const stateOf = host => { let s = hosts.get(host); if (!s) hosts.set(host, s = { fails: 0, until: 0, times: [] }); return s; };
 
 // İstekten önce: fren açıksa ya da dakikalık sınır dolduysa istek gönderilmez.

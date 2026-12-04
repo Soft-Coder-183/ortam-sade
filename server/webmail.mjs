@@ -6,6 +6,7 @@ import { getPage, getFile, fileName } from './session.mjs';
 import { courseKey } from './courses.mjs';
 import * as vault from './vault.mjs';
 import { repeat } from './aralik.mjs';
+import { hataMetni } from './istemci.mjs';
 
 const SITE = 'webmail';
 let token = null;                         // Roundcube istek anahtarı (request_token)
@@ -711,7 +712,7 @@ export function startAuto() {
   const tick = async () => {
     auto.nextRun = Date.now() + AUTO_EVERY;
     if (!auto.enabled && !auto.notif.enabled && !auto.purge.enabled) return saveAuto();
-    try { await runAuto(); auto.lastError = null; } catch (e) { auto.lastError = e.message; await saveAuto(); }
+    try { await runAuto(); auto.lastError = null; } catch (e) { auto.lastError = hataMetni(e); await saveAuto(); }
   };
   autoTimer = repeat(tick, AUTO_EVERY, { first: 2 * 60_000 });   // açılıştan 2 dk sonra, sonra yaklaşık saatte bir
   auto.nextRun = Date.now() + 2 * 60_000;

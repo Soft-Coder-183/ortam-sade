@@ -1,6 +1,7 @@
 // Bildirimler: Piazza'ya ve Uzak'a yeni bir şey eklendiğinde haber verir.
 // - Piazza: etkin sınıfların gönderi akışı (sınıf başına tek istek) 30 dakikada bir.
 // - Uzak: kayıtlı derslerin sayfasındaki etkinlikler (dosya, ödev, duyuru forumu…) 60 dakikada bir.
+// - Ortam: ana sayfasına yeni bir anket kartı gelince (3 saatte bir; anket uygulamada doldurulmaz, bildirim Ana Sayfa'yı açar).
 // - Akademik takvim: yaklaşan son tarihler (ders kaydı, ekle-sil, dersten vazgeçme, ÇAP/YAP başvurusu…) 6 saatte bir;
 //   3 gün kala, başladığı gün ve birden çok gün sürenlerde son gün birer kez hatırlatılır.
 // İlk kontrolde mevcut durum yalnızca kaydedilir (eski içerik için bildirim gelmez). Sonra yeni gönderi/etkinlik çıkınca:
@@ -19,7 +20,7 @@ import * as ortam from './ortam.mjs';
 import * as vault from './vault.mjs';
 
 const FILE = '.cache/notify.json';
-const EVERY = { piazza: 10, uzak: 60, takvim: 180 };   // dakika (okul sunucularını yormamak için seyrek)
+const EVERY = { piazza: 10, uzak: 60, takvim: 180, ortam: 180 };   // dakika (okul sunucularını yormamak için seyrek)
 // Platform ayarları: Android bildirimi kendi gösterir, Uzak'ı 30 dakikada bir denetler ve özet e-postayı varsayılan kapalı tutar.
 // E-postadaki bağlantı her cihazda aynıdır (docs/a/index.html, GitHub Pages): sayfa cihaza göre ETÜ Cep'i ya da ETÜ Ortam'ı açar.
 // Bağlantı kısadır: "#p/<ders>/<gönderi no>" (Piazza), "#u/<ders>/<etkinlik>" (Uzak); diğer sayfalar "#/…" olarak kalır.
@@ -53,7 +54,7 @@ async function load() {
 const save = () => vault.write(FILE, db).catch(() => {});
 
 // Hesap > Güvenlik: arka plan kontrollerinin aralığı, son ve sonraki zamanı
-const LABELS = { piazza: 'Piazza yeni gönderi kontrolü', uzak: 'Uzak yeni içerik kontrolü', takvim: 'Akademik takvim ve sınav hatırlatmaları' };
+const LABELS = { piazza: 'Piazza yeni gönderi kontrolü', uzak: 'Uzak yeni içerik kontrolü', takvim: 'Akademik takvim ve sınav hatırlatmaları', ortam: 'Ortam yeni anket kontrolü' };
 export function schedule() {
   return Object.fromEntries(Object.entries(EVERY).map(([k, every]) => [k, { label: LABELS[k], every, last: db.last?.[k] ?? null,
     on: k === 'takvim' ? db.settings.takvim !== false : true }]));
@@ -210,6 +211,13 @@ export async function deadlines(days = 10) {
   const list = (await importantDates()).filter(i => i.end >= now && i.start <= now + days * DAY).sort((a, b) => a.start - b.start);
   return { days, items: list.map(i => ({ when: i.when, what: i.what, term: i.term, start: i.start, end: i.end,
     live: i.start <= now, last: i.end - i.start > DAY && i.end - now <= DAY })) };
+}
+// Ortam ana sayfasındaki anket kartları: yeni biri çıkınca bir kez haber verilir (ilk kontrolde mevcutlar yalnızca kaydedilir).
+// Ortam oturumu kapalıysa notices() hata verir, sonraki turda yeniden denenir.
+async function checkOrtam() {
+  const { items } = await ortam.notices();
+  return diff('ortam-anket', items.filter(x => x.kind === 'anket')).map(x => ({ source: 'ortam', course: null, courseName: 'Ortam', title: 'Ortam anketi',
+    text: `Yeni anket: ${x.title}`, link: '#/anasayfa', key: `ortam|${x.id}`, read: true }));
 }
 async function checkTakvim() {
   if (db.settings.takvim === false) return [];
@@ -388,7 +396,7 @@ async function deliver(found) {
 async function run(source) {
   await load();
   try {
-    const found = source === 'piazza' ? await checkPiazza() : source === 'uzak' ? await checkUzak() : await checkTakvim();
+    const found = source === 'piazza' ? await checkPiazza() : source === 'uzak' ? await checkUzak() : source === 'ortam' ? await checkOrtam() : await checkTakvim();
     db.last[source] = Date.now();
     await save();
     await deliver(found);
@@ -456,7 +464,7 @@ export async function setSettings(s) {
 // "Şimdi kontrol et": iki kaynağı hemen kontrol eder (aynı kurallarla; yeni bir şey varsa bildirir).
 let checking = null;
 export function checkNow() {
-  checking ??= (async () => { await run('piazza'); await run('uzak'); await run('takvim'); return list(); })().finally(() => { checking = null; });
+  checking ??= (async () => { await run('piazza'); await run('uzak'); await run('takvim'); await run('ortam'); return list(); })().finally(() => { checking = null; });
   return checking;
 }
 

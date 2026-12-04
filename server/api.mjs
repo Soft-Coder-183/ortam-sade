@@ -19,6 +19,7 @@ import * as planner from './plan.mjs';
 import * as notify from './notify.mjs';
 import * as webmail from './webmail.mjs';
 import { repeat } from './aralik.mjs';
+import { hataMetni } from './istemci.mjs';
 import * as update from './update.mjs';
 import * as mevzuat from './mevzuat.mjs';
 import * as program from './program.mjs';
@@ -294,7 +295,7 @@ export async function handleApi(req) {
     } catch (e) {
       if (e instanceof LoginRequired) { needLogin.add('ortam'); return send(401, { error: e.message, site: 'ortam', siteName: 'Ortam' }); }
       console.error(name, e.message);
-      return send(502, { error: e.message.split('\n')[0] });
+      return send(502, { error: hataMetni(e).split('\n')[0] });
     }
   }
 
@@ -308,7 +309,7 @@ export async function handleApi(req) {
     } catch (e) {
       if (e instanceof LoginRequired) { needLogin.add('ubs'); return send(401, { error: e.message, site: 'ubs', siteName: 'UBS' }); }
       console.error('ubs/postback', e.message);
-      return send(502, { error: e.message });
+      return send(502, { error: hataMetni(e) });
     }
   }
 
@@ -328,7 +329,7 @@ export async function handleApi(req) {
     } catch (e) {
       if (e instanceof LoginRequired) { needLogin.add('webmail'); return send(401, { error: e.message, site: 'webmail', siteName: 'Webmail' }); }
       console.error('webmail/' + act, e.message);
-      return send(502, { error: e.message });
+      return send(502, { error: hataMetni(e) });
     }
   }
 
@@ -340,7 +341,7 @@ export async function handleApi(req) {
     } catch (e) {
       if (e instanceof LoginRequired) return send(401, { error: e.message, site: 'piazza', siteName: 'Piazza' });
       console.error('piazza-klasor', e.message);
-      return send(502, { error: e.message });
+      return send(502, { error: hataMetni(e) });
     }
   }
 
@@ -355,7 +356,7 @@ export async function handleApi(req) {
     } catch (e) {
       if (e instanceof LoginRequired) { needLogin.add('webmail'); return send(401, { error: e.message, site: 'webmail', siteName: 'Webmail' }); }
       console.error('feedback', e.message);
-      return send(502, { error: e.message });
+      return send(502, { error: hataMetni(e) });
     }
   }
 
@@ -366,7 +367,7 @@ export async function handleApi(req) {
   // Güncelleme: denetim (GET) ve yalnızca kullanıcının onayıyla kurulum (POST). Kurulumdan sonra başlatıcı yeni sürümü açar.
   if (name === 'update' && req.method === 'GET') {
     try { return send(200, await update.check(url.searchParams.get('force') === '1')); }
-    catch (e) { return send(200, { ...update.status(), error: 'Güncelleme denetlenemedi: ' + e.message }); }
+    catch (e) { return send(200, { ...update.status(), error: 'Güncelleme denetlenemedi: ' + hataMetni(e) }); }
   }
   if (name === 'update/apply' && req.method === 'POST') {
     try {
@@ -381,7 +382,7 @@ export async function handleApi(req) {
   // Kütüphane ve müzik stüdyosu rezervasyonu: boş saatler her açılışta okulun sitesinden alınır, gönderim yalnızca kullanıcının tıklamasıyla
   if (name === 'rezervasyon' && req.method === 'GET') {
     try { return send(200, await rez.grid(url.searchParams.get('kind'), url.searchParams.get('date'))); }
-    catch (e) { return send(502, { error: e.message }); }
+    catch (e) { return send(502, { error: hataMetni(e) }); }
   }
   if ((name === 'rezervasyon/check' || name === 'rezervasyon/confirm') && req.method === 'POST') {
     try { return send(200, name.endsWith('check') ? await rez.check(await readJson(req)) : await rez.confirm()); }
@@ -391,7 +392,7 @@ export async function handleApi(req) {
     'mevzuat-yanitlar': () => mevzuat.answers(), 'mevzuat-duyurular': () => mevzuat.news(), 'mevzuat-duyuru': q => mevzuat.newsItem(q.get('path')) };
   if (MEVZUAT[name] && req.method === 'GET') {
     try { return send(200, await MEVZUAT[name](url.searchParams)); }
-    catch (e) { console.error(name, e.message); return send(502, { error: 'Mevzuat alınamadı: ' + e.message }); }
+    catch (e) { console.error(name, e.message); return send(502, { error: 'Mevzuat alınamadı: ' + hataMetni(e) }); }
   }
   if (name === 'notifications' && req.method === 'GET') return send(200, await notify.list());
   if (name.startsWith('notifications/') && req.method === 'POST') {
@@ -471,14 +472,14 @@ export async function handleApi(req) {
     } catch (e) {
       if (e instanceof LoginRequired) return send(401, { error: e.message, site: e.site, siteName: SITES[e.site].name });
       console.error(name, e.message);
-      return send(502, { error: e.message });
+      return send(502, { error: hataMetni(e) });
     }
   }
   if (name === 'raw') {            // geliştirme aracı: bir sitenin sayfasını oturumla ham HTML olarak verir
     const site = url.searchParams.get('site');
     if (!SITES[site]) return send(404, { error: 'Bilinmeyen site' });
     try { return send(200, await getPage(site, url.searchParams.get('path') || SITES[site].home), 'text/html; charset=utf-8'); }
-    catch (e) { return send(e instanceof LoginRequired ? 401 : 502, { error: e.message }); }
+    catch (e) { return send(e instanceof LoginRequired ? 401 : 502, { error: hataMetni(e) }); }
   }
   const [site, fn] = routes[name] ?? [];
   if (!fn) return send(404, { error: 'Bilinmeyen uç nokta' });
@@ -498,7 +499,7 @@ export async function handleApi(req) {
   } catch (e) {
     if (e instanceof LoginRequired) return send(401, { error: e.message, site: e.site, siteName: SITES[e.site].name });
     console.error(key, e);
-    return send(502, { error: 'Okul sunucusundan veri alınamadı: ' + e.message });
+    return send(502, { error: 'Okul sunucusundan veri alınamadı: ' + hataMetni(e) });
   }
 }
 
