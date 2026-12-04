@@ -95,7 +95,14 @@ export async function notices() {
     try { const u = new URL(href || '/', 'https://ortam.etu.edu.tr/'); if (u.origin === 'https://ortam.etu.edu.tr') link = u.pathname + u.search; } catch {}
     out.push({ id: $c.attr('id') || title, title, kind: survey ? 'anket' : 'duyuru', text, link });
   });
-  return { items: out, url: 'https://ortam.etu.edu.tr/' };
+  // Anket doldurulduktan sonra da ana sayfadaki kart kalıyor: anketin kendi sayfası "yanıtınız kaydedilmiştir" diyorsa gösterilmez
+  // ve bildirilmez. Sayfa yalnızca anket kartı için, kısa süreli önbellekle bir kez çekilir; açılamazsa kart kalır.
+  const open = [];
+  for (const x of out) {
+    if (x.kind === 'anket' && x.link !== '/' && /yanıtınız kaydedilmiştir/i.test(txt(cheerio.load(await getPage('ortam', x.link).catch(() => '')).text()))) continue;
+    open.push(x);
+  }
+  return { items: open, url: 'https://ortam.etu.edu.tr/' };
 }
 
 // Müfredat: her sekme bir program ("Ana Dal Müfredat Görüntüleme"; çift anadal ya da yandal öğrencisinde ikinci sekme o programın

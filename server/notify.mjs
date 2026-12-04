@@ -369,6 +369,7 @@ export function flushMail() {
       try {
         await send();
         db.lastMail = Date.now();
+        await webmail.dropSentNotif().catch(e => console.error('Gönderilmiş klasöründeki bildirim kopyası taşınamadı:', e.message));
         console.log(`bildirim e-postası gönderildi (${items.length})`);
       } catch (e) {
         console.error(`bildirim e-postası gönderilemedi (${items.length}); okul göndermiş olabileceği için yinelenmiyor:`, e.message);

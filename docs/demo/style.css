@@ -1334,7 +1334,7 @@ table.t.sess .btn { margin: 0; min-height: 30px; padding: 3px 10px; font-size: .
 /* Menüde alt sayfa simgesi (Ekstralar) */
 #nav .subs a.has-ic, #drawer .dr-subs a.has-ic { display: flex; align-items: center; gap: 8px; }
 #nav .subs a.has-ic .ic, #drawer .dr-subs a.has-ic .ic { flex: none; width: 16px; height: 16px; opacity: .85; }
-/* Webmail: Giden kutusu ve gönderimi geri alma çubuğu */
+/* Webmail: Gönderilecekler ve gönderimi geri alma çubuğu */
 .mq { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
 .mq-t { display: grid; gap: 2px; min-width: 0; flex: 1 1 240px; }
 .mq-t span { overflow-wrap: anywhere; }

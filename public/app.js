@@ -2125,7 +2125,7 @@ const hoursLeft = t => { const h = Math.max(0, Math.ceil((t - Date.now()) / 3600
 
 // İstenmeyen (Junk/Spam) klasörü gösterilmez
 const isJunk = f => /^(INBOX[./])?(Junk|Spam)$/i.test(f.id) || /^(İstenmeyen|Junk|Spam)/i.test(f.name);
-// Giden kutusu: gönderilmeyi bekleyen (geri alınabilir) e-postalar, sunucudaki kuyruktan
+// Gönderilecekler: gönderilmeyi bekleyen (geri alınabilir) e-postalar, sunucudaki kuyruktan
 const QUEUE = '__queue';
 async function mailQueue() {
   const r = await post('/api/webmail/queue').catch(() => null);
@@ -2140,10 +2140,10 @@ async function viewWebmail(r) {
   if (queueView) { m.messages = []; }
   for (const x of m.messages) mailMbox[x.uid] = x.mbox || state.mbox;
   const tab = (id, label, ic = '') => `<button data-tab="mbox:${esc(id)}" class="${id === state.mbox ? 'on' : ''}">${ic}${esc(label)}</button>`;
-  const folders = `<div class="tabs">${m.folders.filter(f => !isJunk(f)).map((f, i) => tab(f.id, f.name) + (i === 0 ? tab(STARRED, 'Yıldızlılar', icon('star', 'sm')) + tab(QUEUE, `Giden kutusu${q.length ? ` (${q.length})` : ''}`, icon('send', 'sm')) : '')).join('')}</div>`;
+  const folders = `<div class="tabs">${m.folders.filter(f => !isJunk(f)).map((f, i) => tab(f.id, f.name) + (i === 0 ? tab(STARRED, 'Yıldızlılar', icon('star', 'sm')) + tab(QUEUE, `Gönderilecekler${q.length ? ` (${q.length})` : ''}`, icon('send', 'sm')) : '')).join('')}</div>`;
   if (queueView) {
     if (q.some(x => !x.error)) setTimeout(() => { if (state.mbox === QUEUE && /^#\/webmail\/?$/.test(location.hash)) render(true); }, 1000);
-    return `<div class="row"><div>${header('Webmail', 'Giden kutusu')}</div><span class="wm-head-actions"><a class="btn primary newmail" href="#/webmail/yeni">${icon('pencil')}Yeni posta</a></span></div>` + folders +
+    return `<div class="row"><div>${header('Webmail', 'Gönderilecek e-postalar')}</div><span class="wm-head-actions"><a class="btn primary newmail" href="#/webmail/yeni">${icon('pencil')}Yeni posta</a></span></div>` + folders +
       `<div class="list">${q.map(x => `<div class="card mq"><div class="mq-t"><b>${esc(x.to)}</b><span>${esc(x.subject || '(konu yok)')}</span>
         <span class="small ${x.error ? 'bad' : 'muted'}">${x.error ? `Gönderilemedi: ${esc(x.error)}` : `${leftText(x.at - Date.now())} sonra gönderilecek`}</span></div>
         <div class="mq-a"><button type="button" class="btn" data-mq-undo="${esc(x.qid)}">${icon('reply')}Geri al</button>
@@ -2289,7 +2289,7 @@ async function sendMail(f) {
   location.hash = '#/webmail';
 }
 
-// Gönderilen e-posta Giden kutusunda bekler: altta geri sayım ve "Geri al". Süre dolunca kuyruğa bakılır, sonuç yazılır.
+// Gönderilen e-posta Gönderilecekler'de bekler: altta geri sayım ve "Geri al". Süre dolunca kuyruğa bakılır, sonuç yazılır.
 let sendBarTimer = null;
 function sendBar({ qid, at }) {
   clearTimeout(sendBarTimer);
@@ -2313,7 +2313,7 @@ function sendBar({ qid, at }) {
   };
   tick();
 }
-// Giden kutusu ve alt çubuk: Geri al (yazma ekranına içerikle döner), Şimdi gönder / Yeniden dene
+// Gönderilecekler ve alt çubuk: Geri al (yazma ekranına içerikle döner), Şimdi gönder / Yeniden dene
 document.addEventListener('click', async e => {
   const undo = e.target.closest('[data-mq-undo]'), now = e.target.closest('[data-mq-now]');
   if (!undo && !now) return;

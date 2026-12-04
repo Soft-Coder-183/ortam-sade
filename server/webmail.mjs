@@ -313,9 +313,20 @@ export async function send({ id, from, to, cc = '', bcc = '', subject = '', text
   return { ok: true };
 }
 
+// Uygulamanın gönderdiği bildirim e-postalarının Gönderilmiş klasöründeki kopyası gönderimden hemen sonra Çöp'e taşınır
+// (zaten kullanıcıya gelen bir bildirimin kopyası; klasörü doldurmasın).
+export async function dropSentNotif() {
+  if (!folders.length) await freshToken();
+  const sent = sentFolder();
+  if (!sent) return 0;
+  const due = (await inbox(sent, 1)).messages.filter(isNotif).map(m => m.uid);
+  if (due.length) await move(due, sent, TRASH);
+  return due.length;
+}
+
 // ---------- Gönderim kuyruğu (gönderimi geri alma) ----------
 // Kullanıcının yazdığı e-posta hemen gitmez: Webmail ayarındaki süre (varsayılan 15 sn, en çok 15 dk; 0 = hemen) kadar
-// "Giden kutusu"nda bekler, bu sürede geri alınabilir ya da hemen gönderilebilir. Kuyruk şifreli dosyada durur
+// "Gönderilecekler"de bekler, bu sürede geri alınabilir ya da hemen gönderilebilir. Kuyruk şifreli dosyada durur
 // (uygulama yeniden açılsa da gider; telefonda arka plan kontrolü de süresi geçenleri gönderir). Göndermeden önce öğe
 // dosyadan çıkarılır (iki süreç aynı e-postayı göndermesin). Uygulamanın kendi e-postaları (bildirim, geri bildirim) kuyruğa girmez.
 export const DELAY_CHOICES = [0, 15, 30, 60, 120, 300, 600, 900];   // saniye
@@ -359,7 +370,7 @@ async function deliverQueued(item) {
     await send(item.mail);
     console.log('kuyruktaki e-posta gönderildi');
   } catch (e) {
-    // Gönderilemedi: Giden kutusunda hatayla kalır, kullanıcı yeniden dener ya da geri alır (kendiliğinden yinelenmez)
+    // Gönderilemedi: Gönderilecekler'de hatayla kalır, kullanıcı yeniden dener ya da geri alır (kendiliğinden yinelenmez)
     await loadQueue();
     queue.push({ ...item, error: e.message, at: Date.now() });
     await saveQueue();
