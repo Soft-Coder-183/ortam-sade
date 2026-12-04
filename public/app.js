@@ -454,7 +454,7 @@ async function viewDerslerim(r, ctx) {
   return header('Derslerim', `${d.courses.length} ders · Ortam, Uzak ve Piazza bir arada`) + sourcesBanner(d) + `<div class="list">${d.courses.map(c =>
     `<a class="card course-row" href="#/donem/derslerim/${encodeURIComponent(c.key)}">
       <span class="cr-name"><span class="code">${esc(c.code)}</span><span>${esc(c.name)}</span></span>
-      <span class="badges">${srcDots(notif.byCourseSrc?.[c.key], false, c.key)}${c.uzak ? '<span class="pill src-uzak">Uzak</span>' : ''}${c.piazza ? `<span class="pill src-piazza"${c.piazza.fresh ? ` data-ngo="${esc(c.key)}" data-src="piazza" role="link" title="Yeni gönderilere git"` : ''}>Piazza${c.piazza.fresh ? ` · ${c.piazza.fresh} yeni` : ''}</span>` : ''}
+      <span class="badges">${srcDots(notif.byCourseSrc?.[c.key], false, c.key)}${c.uzak ? `<span class="pill src-uzak pill-go" data-ngo="${esc(c.key)}" data-src="uzak" role="link" title="Uzak sekmesini aç">Uzak</span>` : ''}${c.piazza ? `<span class="pill src-piazza pill-go" data-ngo="${esc(c.key)}" data-src="piazza" role="link" title="${c.piazza.fresh ? 'Yeni gönderilere git' : 'Piazza sekmesini aç'}">Piazza${c.piazza.fresh ? ` · ${c.piazza.fresh} yeni` : ''}</span>` : ''}
         ${icon('chevron-right', 'go')}</span>
     </a>`).join('')}</div>`;
 }
@@ -524,9 +524,11 @@ const VIDEO = /^(mpeg|video|quicktime|avi|wmv|flash)$/;
 async function courseUzak(c, { sub = false, site = 'uzak' } = {}) {
   const u = await api(`${site}-course?id=` + c.uzak.id);
   const sections = sub ? u.sections.filter(s => s.items.length) : u.sections;
-  if (!sections.length) return '<div class="card msg">Bu derste Uzak\'ta içerik yok.</div>';
+  // Notlar: Moodle not raporu (öğrencinin kendi notları), açınca yüklenir. UZAKYDB'de bu satırı ydbCourse ekler.
+  const notes = site === 'uzak' ? `<div class="card mitems">${lazy(`mpage:uzak:/grade/report/user/index.php?id=${c.uzak.id}`, `${icon('clipboard')}<span>Notlar</span>`, 'mi')}</div>` : '';
+  if (!sections.length) return notes + '<div class="card msg">Bu derste Uzak\'ta içerik yok.</div>';
   const h = sub ? 'h3' : 'h2';
-  return sections.map(s => `<${h}>${esc(s.name)}</${h}>${s.summary ? `<p class="muted sec-sum">${esc(s.summary)}</p>` : ''}
+  return notes + sections.map(s => `<${h}>${esc(s.name)}</${h}>${s.summary ? `<p class="muted sec-sum">${esc(s.summary)}</p>` : ''}
     <div class="card mitems">${s.items.map(i => uzakItem(i, site)).join('') || '<span class="muted">Bu bölüm boş.</span>'}</div>`).join('');
 }
 

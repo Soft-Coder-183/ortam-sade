@@ -1389,3 +1389,7 @@ table.t.sess .btn { margin: 0; min-height: 30px; padding: 3px 10px; font-size: .
 .week .hol-bg.half { opacity: .28; }
 .hol-msg { color: var(--red); font-weight: 600; }
 @media (max-width: 800px) { .week .h .dn-l { display: none; } .week .h .dn-s { display: inline; } }
+
+/* Derslerim: Uzak ve Piazza rozetleri doğrudan o sekmeyi açar */
+.pill-go { cursor: pointer; }
+.pill-go:hover { filter: brightness(.95); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
