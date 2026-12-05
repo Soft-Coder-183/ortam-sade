@@ -4,7 +4,7 @@
 const NAV = [
   { id: 'anasayfa', label: 'Ana Sayfa', short: 'Anasayfa', icon: 'home' },
   { id: 'profil', label: 'Profilim', short: 'Profilim', icon: 'user', side: true, items: [
-    ['bilgilerim', 'Bilgilerim'], ['notlar', 'Not Görüntüleme'], ['ortalama', 'Ortalama ve Ders Planı'], ['mufredat', 'Müfredat Görüntüleme'],
+    ['bilgilerim', 'Bilgilerim'], ['notlar', 'Not Görüntüleme'], ['program', 'Ders Programım'], ['ortalama', 'Ortalama ve Ders Planı'], ['mufredat', 'Müfredat Görüntüleme'],
     ['ortak', 'Ortak Eğitim Bilgilerim'], ['yabanci-dil', 'İkinci Yabancı Dil Bilgilerim'], ['odeme', 'Ödeme Bilgilerim'], ['adres', 'Adres ve İletişim Bilgilerim']] },
   { id: 'donem', label: 'Dersler', short: 'Dersler', icon: 'calendar', items: [['derslerim', 'Derslerim'], ['program', 'Ders Programım']] },
   { id: 'sinav', label: 'Sınav Takvimi', short: 'Sınavlar', icon: 'clipboard' },
@@ -320,13 +320,14 @@ async function viewProgram(r, ctx) {
   const newTerm = off && wkTs.some(t => inLaterTerm(periods, t));
   const wkHols = wkTs.map(t => [t, holidayOf(t)]).filter(([, h]) => h);
   ctx.after = startNowTicker;
+  const slide = state.slide || ''; state.slide = '';          // kaydırarak gelinen haftada tek seferlik kayma efekti
   const toggle = `<div class="prog-mode wk-btns" role="group" aria-label="Görünüm">${[['gun', 'Günlük'], ['hafta', 'Haftalık']].map(([k, l]) =>
     `<button type="button" data-prog-view="${k}" class="${progView === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   return header('Ders Programım', 'Kırmızı kenar yüz yüze, kesikli kenar çevrimiçi') +
     weekNav(offset, exams, e) + toggle +
     (newTerm ? `<div class="card msg prog-off">Bu hafta yeni dönemde. Program, yeni dönemin dersleri belli olunca onlarla oluşturulacak; şimdiki dönemin dersleri burada gösterilmez.${exams.length ? ' Sınavların aşağıda.' : ''}</div>`
       : off ? `<div class="card msg prog-off">Bu hafta ders yok: akademik takvime göre ders dönemi dışında (sınav dönemi ya da tatil).${exams.length ? ' Sınavların aşağıda.' : ''}</div>` : '') +
-    `<div class="prog prog-${progView}"><div class="week-wrap">${weekGrid(s, per, exams, offset)}</div>${agenda(s, per, exams, offset)}</div>` +
+    `<div class="prog prog-${progView}${slide ? ' slide-' + slide : ''}"><div class="week-wrap">${weekGrid(s, per, exams, offset)}</div>${agenda(s, per, exams, offset)}</div>` +
     (wkHols.length ? `<p class="muted small">${wkHols.map(([t, h]) => `${new Date(t).getDate()} ${MONTHS[new Date(t).getMonth()]}: ${esc(holidayNote(h))}`).join(' · ')}</p>` : '') +
     `<p class="muted small">Program değişmiş olabilir; şu anki dersin yeri ya da saati farklı olabilir. Emin olmak için okulun programına bak.</p>`;
 }
@@ -366,6 +367,25 @@ function examPop(btn) {
   pop.querySelector('.exam-pop-x').focus();
 }
 function closeExamPop() { document.querySelectorAll('.exam-pop').forEach(p => p.remove()); }
+// Ders programında sağa/sola kaydırınca hafta değişir (düğmeye basmadan): sola kaydır = sonraki hafta. Haftalık tablo yana kaydırılabiliyorsa
+// (telefonda dar ekran) tablo kenara varana kadar kaydırma tabloya aittir; dikey kaydırma ve kısa dokunuşlar hafta değiştirmez.
+let swipe = null;
+document.addEventListener('touchstart', e => {
+  const box = e.target.closest?.('#view .prog');
+  swipe = box && e.touches.length === 1 && !e.target.closest('.exam-pop') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), wrap: e.target.closest('.week-wrap') } : null;
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  const s0 = swipe; swipe = null;
+  if (!s0 || !/^#\/(donem|profil)\/program/.test(location.hash)) return;
+  const t = e.changedTouches[0], dx = t.clientX - s0.x, dy = t.clientY - s0.y;
+  if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - s0.t > 800) return;
+  const w = s0.wrap;
+  if (w && w.scrollWidth > w.clientWidth + 2 && (dx < 0 ? w.scrollLeft + w.clientWidth < w.scrollWidth - 2 : w.scrollLeft > 2)) return;   // tablo daha kayabilir
+  state.week = (state.week ?? 0) + (dx < 0 ? 1 : -1);
+  state.slide = dx < 0 ? 'l' : 'r';
+  closeExamPop();
+  render();
+}, { passive: true });
 document.addEventListener('click', e => {
   const wk = e.target.closest('#view [data-week]');
   if (wk) { state.week = Number(wk.dataset.week) || 0; closeExamPop(); return render(); }
@@ -3330,7 +3350,7 @@ $view.addEventListener('click', async e => {
 // ---------- yönlendirme ----------
 const views = {
   anasayfa: viewHome, 'donem/derslerim': viewDerslerim, 'donem/program': viewProgram, sinav: viewSinav,
-  'profil/bilgilerim': viewBilgilerim, 'profil/notlar': viewNotlar, 'profil/ortalama': viewPlan, 'profil/mufredat': viewMufredat,
+  'profil/bilgilerim': viewBilgilerim, 'profil/program': viewProgram, 'profil/notlar': viewNotlar, 'profil/ortalama': viewPlan, 'profil/mufredat': viewMufredat,
   'profil/ortak': simpleView('ortak', 'Ortak Eğitim Bilgilerim'), 'profil/yabanci-dil': simpleView('yabanci-dil', 'İkinci Yabancı Dil Bilgilerim'),
   'profil/odeme': simpleView('odeme', 'Ödeme Bilgilerim'), 'profil/adres': viewAdres, 'ekstra/acilan': viewAcilan, 'ekstra/takvim': viewTakvim,
   'ekstra/kadro': viewKadro, 'ekstra/rezervasyon': viewRezervasyon, 'ekstra/yabanci-diller': viewYabanciDiller,
