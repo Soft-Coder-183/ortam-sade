@@ -1400,3 +1400,6 @@ table.t.sess .btn { margin: 0; min-height: 30px; padding: 3px 10px; font-size: .
 .prog.slide-l { animation: prog-in-l .22s ease-out; }
 .prog.slide-r { animation: prog-in-r .22s ease-out; }
 @media (prefers-reduced-motion: reduce) { .prog.slide-l, .prog.slide-r { animation: none; } }
+
+/* Beta rozeti */
+.beta-tag { margin-left: 2px; padding: 1px 6px; border-radius: 999px; font-size: .62rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; align-self: center; color: var(--warn, #9a5b00); border: 1.5px solid currentColor; }

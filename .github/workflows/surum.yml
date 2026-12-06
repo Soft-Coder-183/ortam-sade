@@ -100,7 +100,8 @@ jobs:
           exe=dist/yayin/OrtamSade-kurulum.exe
           v="${GITHUB_REF_NAME#v}"
           # Her sürümün notuna doğrulama komutu eklenir
-          { cat "notlar/$GITHUB_REF_NAME.md"
+          { printf '**Beta sürümdür:** hata ve eksik olabilir. Sorun görürsen uygulamada Hakkında > Geri Bildirim'"'"'den yaz; eski bir sürümü indirdiysen bu sürüme güncelle.\n\n'
+            cat "notlar/$GITHUB_REF_NAME.md"
             printf '\n## Doğrulama\n\nBu paket GitHub Actions'"'"'ta bu depodaki koddan üretildi. Kendin doğrulamak için:\n\n'
             printf '```\n'
             for f in "$exe" "$zip" "$apk"; do printf 'gh attestation verify %s --repo %s\n' "$(basename "$f")" "$GITHUB_REPOSITORY"; done

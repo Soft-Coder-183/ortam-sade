@@ -2892,7 +2892,7 @@ async function viewHakkimizda() {
       <li>Oturumlar ve okuldan alınan bilgiler bu bilgisayarda şifreli durur. Hiçbir yere gönderilmez.</li>
       <li>Bildirim e-postaları kendi adresinden sana gönderilir.</li></ul>`) +
     aboutCard('Açık kaynak', `<p>Kodun tamamı herkese açık: <a href="https://github.com/Soft-Coder-183/ortam-sade" target="_blank" rel="noopener">github.com/Soft-Coder-183/ortam-sade</a> (MIT lisansı).</p>`) +
-    aboutCard('Sürüm', `<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><p style="margin:0">ETÜ Ortam <b id="app-ver">${esc(updateInfo?.current || '…')}</b>. Güncellemeler yalnızca onayınla kurulur.</p>
+    aboutCard('Sürüm', `<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><p style="margin:0">ETÜ Ortam <b id="app-ver">${esc(updateInfo?.current || '…')}</b> <span class="pill warn" title="Beta sürüm: hata olabilir">Beta</span>. Güncellemeler yalnızca onayınla kurulur.</p>
       <button type="button" class="btn" data-upd-check>${icon('download')}Güncellemeleri denetle</button></div>`) +
     `<p class="muted small"><a href="#/hakkinda/sss">Sık Sorulan Sorular</a> · <a href="#/hakkinda/geri-bildirim">Geri Bildirim</a> · <a href="#/hakkinda/sorumluluk">Sorumluluk Reddi</a></p>`;
 }
@@ -2956,13 +2956,14 @@ const viewSiteler = () => header('Okulun Siteleri') +
 const viewSss = () => header('Sık Sorulan Sorular') +
   `<div class="list">${SSS.map(([q, a]) => `<details class="card faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
 // Sorumluluk metni hem Hakkında sayfasında hem ilk açılıştaki onay ekranında aynıdır. Metin değişirse AGREE_VER'i artır (herkesten yeniden onay istenir).
-const AGREE_VER = 2;
+const AGREE_VER = 3;
 const SORUMLULUK = `<ul>
   <li><b>Resmî değildir.</b> Bu uygulama, TOBB Ekonomi ve Teknoloji Üniversitesi'nin resmî bir uygulaması değildir; üniversite tarafından geliştirilmemiş, onaylanmamış ve desteklenmemektedir. Okulun adları ve sistemleri yalnızca hangi siteye bağlanıldığını belirtmek için anılır.</li>
   <li><b>Bilgiler okulun sitelerinden anlık alınır.</b> Gösterim sırasında hata, eksik ya da gecikme olabilir. Ders kaydı, not, sınav tarihi ve yeri, başvuru ve ödeme gibi resmî konularda <b>okulun kendi sistemleri esastır</b>.</li>
   <li><b>Açılan Dersler ve ders planı.</b> Ders, şube, saat ve derslik bilgisi güncel olmayabilir ve değişebilir. Çakışmasız görünen bir plan, sonradan yapılan ders değişikliklerinde geçerli olmayabilir. Ders kaydından önce okulun kendi programından kontrol etmek sana aittir.</li>
   <li><b>Akademik Takvim ve ders programı.</b> Takvim güncel olmayabilir; son günlerde ve önemli işlerde okulun kendi takvimine bakmalısın. Şu anki dersin yeri ya da saati başka olabilir.</li>
   <li><b>Mevzuat özetleri bilgi amaçlıdır.</b> Mevzuat bölümündeki hızlı yanıtlar ve belge metinleri okulun yayımladığı metinlerden özetlenir ya da otomatik aktarılır; her yerde dayandığı kaynak gösterilir ama özet ve aktarımda hata, eksik ya da güncelliğini yitirmiş bilgi olabilir. Esas olan kaynak belge ve okulun yetkili birimleridir; mevzuat özetlerine dayanılarak yapılan ya da yapılmayan başvuru ve işlemlerden geliştirici sorumlu tutulamaz.</li>
+  <li><b>Beta sürümdür.</b> Uygulama geliştirilmeye devam ediyor; yeni özellikler gerçek hesaplarda yeterince denenmemiş olabilir, hata ve eksik olabilir. Bir sorun görürsen Hakkında > Geri Bildirim'den yaz. Eski sürümleri kullanıyorsan son sürüme güncelle.</li>
   <li><b>Hesaplamalar tahmindir.</b> Ortalama ve ders planı hesapları yönetmeliğe göre yapılır ama resmî sonuç yerine geçmez.</li>
   <li><b>E-postalar senin adınadır.</b> Uygulama, senin okul e-posta hesabınla e-posta gönderebilir, taslak oluşturabilir ve e-postaları okundu yapıp taşıyabilir ya da silebilir (ör. Geri Bildirim, bildirim özetleri, okundu bilgisi taslağı, ayarlarını açtığın otomatik silme). Bunlar senin hesabından yapılmış sayılır; ayarlarını bilerek açıp kapatman gerekir.</li>
   <li><b>İşlemler senin onayınla yapılır.</b> Form gönderme, e-posta gönderme/silme gibi işlemler yalnızca senin tıklamanla ya da açtığın bir ayarla okulun sistemine iletilir ve oradaki işlemle aynı sonucu doğurur.</li>
@@ -3462,7 +3463,7 @@ const GLOW_DEFS = '<svg class="glow-defs" aria-hidden="true" width="0" height="0
 function renderNav({ group, sub }) {
   const firstBottom = NAV.find(n => n.bottom);
   // Marka: TOBB ETÜ logosundaki üç renk (mavi, kırmızı, turuncu) küçük bir işaret olarak
-  $nav.innerHTML = `<a class="brand" href="#/anasayfa"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>ETÜ Ortam</a>` + NAV.map(n => {
+  $nav.innerHTML = `<a class="brand" href="#/anasayfa"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>ETÜ Ortam<small class="beta-tag" title="Beta sürüm: hata olabilir">Beta</small></a>` + NAV.map(n => {
     const href = '#/' + n.id + (n.items ? '/' + n.items[0][0] : '');
     const subs = n === group && n.items ? `<div class="subs">${n.items.map(([id, label, ic]) =>
       `<a href="#/${n.id}/${id}" class="${[id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}${n.id === 'donem' && id === 'derslerim' ? srcDots(notif.bySource, true) : ''}</a>`).join('')}</div>` : '';

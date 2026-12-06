@@ -5,6 +5,9 @@ Bilgisayarda **ETÜ Ortam** (Windows), telefonda **ETÜ Cep'te** (Android) adıy
 
 **[Tanıtım ve indirme sayfası](https://soft-coder-183.github.io/ortam-sade/) · [İndir: Windows](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-kurulum.exe) · [İndir: Android](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/EtuCep.apk) · [Ekran görüntüleri](#ekran-görüntüleri)**
 
+> **Beta sürümdür.** Uygulama geliştirilmeye devam ediyor; hata ve eksik olabilir, yeni özellikler gerçek hesaplarda yeterince denenmemiş olabilir.
+> Sorun görürsen uygulamada Hakkında > Geri Bildirim'den ya da [Issues](https://github.com/Soft-Coder-183/ortam-sade/issues) üzerinden yaz. Eski bir sürümü indirdiysen son sürüme güncelle.
+
 > **Resmî değildir.** TOBB ETÜ tarafından geliştirilmemiş, onaylanmamış ve desteklenmemektedir. Ders kaydı, not, sınav yeri,
 > başvuru gibi resmî konularda her zaman okulun kendi sistemleri esastır.
 
