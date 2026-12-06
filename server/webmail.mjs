@@ -253,7 +253,7 @@ export async function remove(uids, mbox) {
 // ekler oraya yüklenir, gönderim o oturumun formuyla yapılır. Alıntının asıl HTML'i burada tutulur, arayüze yalnızca
 // sadeleştirilmiş önizlemesi gider.
 const composes = new Map();               // _id -> { token, isHtml, quote, inline: [ek id], from, storeTarget }
-const MODES = { new: '', reply: '&_reply_uid=', replyall: '&_reply_uid=', forward: '&_forward_uid=' };
+const MODES = { new: '', reply: '&_reply_uid=', replyall: '&_reply_uid=', forward: '&_forward_uid=', draft: '&_draft_uid=' };
 
 export async function compose({ mode = 'new', uid, mbox = 'INBOX' } = {}) {
   if (!(mode in MODES)) throw new Error('Geçersiz işlem');
@@ -264,7 +264,11 @@ export async function compose({ mode = 'new', uid, mbox = 'INBOX' } = {}) {
   const id = f.find('input[name="_id"]').val();
   if (!id) throw new Error('Yazma sayfası açılamadı');
   const isHtml = f.find('input[name="_is_html"]').val() === '1';
-  const quote = $('textarea[name="_message"]').text();
+  const raw = $('textarea[name="_message"]').text();
+  const isDraft = mode === 'draft';
+  // Taslak açılınca metin alıntı değil, yazılan mesajdır (HTML kipinde düz yazıya çevrilir); alıntı yoktur
+  const text = isDraft ? (isHtml ? cheerio.load(`<div id="q">${raw.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div)>/gi, '\n')}</div>`)('#q').text() : raw).replace(/\r/g, '').trim() : '';
+  const quote = isDraft ? '' : raw;
   const attachments = $('#attachment-list li').map((_, li) => ({ id: $(li).attr('id'), name: txt($(li).find('.attachment-name').text()) })).get();
   const preview = isHtml ? cleanHtml($, cheerio.load(`<div id="q">${quote}</div>`)('#q')).html() : null;
   composes.set(id, {
@@ -279,7 +283,8 @@ export async function compose({ mode = 'new', uid, mbox = 'INBOX' } = {}) {
     subject: f.find('input[name="_subject"]').val() || '',
     quote: quote ? (isHtml ? preview : quote) : '',
     quoteIsHtml: isHtml,
-    attachments: mode === 'forward' ? attachments : [],   // iletilen e-postanın ekleri
+    text, draftUid: isDraft ? String(uid) : null, draftMbox: draftsFolder(),
+    attachments: mode === 'forward' || isDraft ? attachments : [],   // iletilen e-postanın ve taslağın ekleri
   };
 }
 
@@ -293,7 +298,7 @@ const linkify = html => html.replace(/https?:\/\/[^\s<>"']+/g, u => {
   return `<a href="${a}">${a}</a>${tail}`;
 });
 
-export async function send({ id, from, to, cc = '', bcc = '', subject = '', text = '', includeQuote = true } = {}) {
+export async function send({ id, from, to, cc = '', bcc = '', subject = '', text = '', includeQuote = true, draftUid = null } = {}) {
   const c = composes.get(id);
   if (!c) throw new Error('Yazma oturumu bulunamadı; postayı yeniden açın');
   if (!String(to).trim()) throw new Error('Alıcı (Kime) gerekli');
@@ -305,7 +310,7 @@ export async function send({ id, from, to, cc = '', bcc = '', subject = '', text
     : `${text}${quote ? '\n\n' + quote : ''}`;
   const body = new URLSearchParams({ _token: c.token, _task: 'mail', _action: 'send', _id: id, _attachments: '',
     _from: from || '', _to: to, _cc: cc, _bcc: bcc, _replyto: '', _followupto: '', _subject: subject,
-    _draft_saveid: '', _draft: '', _is_html: c.isHtml ? '1' : '0', _framed: '1', _message: message,
+    _draft_saveid: /^\d+$/.test(String(draftUid ?? '')) ? String(draftUid) : '', _draft: '', _is_html: c.isHtml ? '1' : '0', _framed: '1', _message: message,
     _priority: '0', _store_target: c.storeTarget }).toString();
   const res = await getPage(SITE, `/roundcube/?_task=mail&_unlock=loading${Date.now()}&_framed=1`, { method: 'POST', headers: { 'Content-Type': FORM }, body });
   if (!/sent_successfully/.test(res)) throw new Error(errorIn(res) || 'Posta gönderilemedi');
@@ -322,6 +327,38 @@ export async function dropSentNotif() {
   const due = (await inbox(sent, 1)).messages.filter(isNotif).map(m => m.uid);
   if (due.length) await move(due, sent, TRASH);
   return due.length;
+}
+
+// ---------- Taslaklar ----------
+// Yarım kalan e-posta Roundcube'un Taslaklar klasörüne kaydedilir (Roundcube'un kendi taslak kaydı: _draft=1). Aynı yazma oturumunda
+// yeniden kaydedilince önceki sürümün yerini alır (_draft_saveid). Gönderilince taslak kendiliğinden silinir (send'de _draft_saveid).
+export async function saveDraft({ id, from, to = '', cc = '', bcc = '', subject = '', text = '', includeQuote = true, draftUid = null } = {}) {
+  const c = composes.get(id);
+  if (!c) throw new Error('Yazma oturumu bulunamadı; postayı yeniden açın');
+  const quote = includeQuote && c.quote ? c.quote : '';
+  const message = c.isHtml ? `<div>${escHtml(text).replace(/\r?\n/g, '<br>')}</div>${quote ? '<br>' + quote : ''}` : `${text}${quote ? '\n\n' + quote : ''}`;
+  const body = new URLSearchParams({ _token: c.token, _task: 'mail', _action: 'send', _id: id, _attachments: '',
+    _from: from || '', _to: to, _cc: cc, _bcc: bcc, _replyto: '', _followupto: '', _subject: subject,
+    _draft_saveid: /^\d+$/.test(String(draftUid ?? '')) ? String(draftUid) : '', _draft: '1',
+    _is_html: c.isHtml ? '1' : '0', _framed: '1', _message: message, _priority: '0', _store_target: c.storeTarget }).toString();
+  const res = await getPage(SITE, `/roundcube/?_task=mail&_unlock=loading${Date.now()}&_framed=1`, { method: 'POST', headers: { 'Content-Type': FORM }, body });
+  if (errorIn(res)) throw new Error(errorIn(res));
+  let uid = (String(res).match(/set_draft_id\(\s*["'](\d+)["']/) || [])[1] ?? null;
+  if (!uid) {                                   // numara yanıtta yoksa Taslaklar'ın en yenisi aynı konuluysa o
+    const last = await latestDraft().catch(() => null);
+    if (last && (last.subject || '') === (subject || '')) uid = last.uid;
+  }
+  return { ok: true, uid, mbox: draftsFolder() };
+}
+
+// Taslaklar klasörünün en yeni (eşitleme taslağı dışında) e-postası; yoksa null.
+export async function latestDraft() {
+  if (!folders.length) await freshToken();
+  const mb = draftsFolder();
+  if (!mb) return null;
+  const j = await remote(`_task=mail&_action=list&_mbox=${encodeURIComponent(mb)}&_page=1&_sort=date_DESC`);
+  const m = rows(j.exec || '', mb).filter(x => !isSync(x))[0];
+  return m ? { uid: m.uid, subject: m.subject, mbox: mb } : null;
 }
 
 // ---------- Gönderim kuyruğu (gönderimi geri alma) ----------
@@ -342,7 +379,7 @@ export async function queueSend(b) {
   if (!c) throw new Error('Yazma oturumu bulunamadı; postayı yeniden açın');
   if (!String(b.to ?? '').trim()) throw new Error('Alıcı (Kime) gerekli');
   const delay = DELAY_CHOICES.includes(auto.sendDelay) ? auto.sendDelay : 15;
-  const mail = { id: b.id, from: b.from ?? '', to: String(b.to), cc: b.cc ?? '', bcc: b.bcc ?? '', subject: b.subject ?? '', text: b.text ?? '', includeQuote: b.includeQuote !== false };
+  const mail = { id: b.id, draftUid: b.draftUid ?? null, from: b.from ?? '', to: String(b.to), cc: b.cc ?? '', bcc: b.bcc ?? '', subject: b.subject ?? '', text: b.text ?? '', includeQuote: b.includeQuote !== false };
   if (!delay) { await send(mail); return { ok: true, sent: true }; }
   await loadQueue();
   const item = { qid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), at: Date.now() + delay * 1000, created: Date.now(),
@@ -382,7 +419,7 @@ export async function unsend(qid) {
   if (!item) throw new Error('E-posta zaten gönderildi');
   composes.set(item.mail.id, item.compose);
   scheduleQueue();
-  return { ok: true, view: item.view, values: { to: item.mail.to, cc: item.mail.cc, bcc: item.mail.bcc, subject: item.mail.subject, text: item.mail.text }, files: item.files };
+  return { ok: true, view: item.view, values: { to: item.mail.to, cc: item.mail.cc, bcc: item.mail.bcc, subject: item.mail.subject, text: item.mail.text }, draftUid: item.mail.draftUid ?? null, files: item.files };
 }
 export async function sendNow(qid) {
   const item = await claim(qid);

@@ -163,6 +163,8 @@ const WEBMAIL_ACTIONS = {
   move: b => webmail.move(b.uids, b.mbox, b.target),
   delete: b => webmail.remove(b.uids, b.mbox),
   compose: b => webmail.compose(b),
+  'save-draft': b => webmail.saveDraft(b),
+  'latest-draft': () => webmail.latestDraft(),
   send: b => webmail.queueSend(b),                 // kuyruğa girer (ayardaki süre kadar geri alınabilir)
   queue: () => webmail.queueList(),
   unsend: b => webmail.unsend(String(b.qid || '')),
@@ -174,7 +176,7 @@ const WEBMAIL_ACTIONS = {
   'auto-exempt': b => webmail.setExempt(b.uid, !!b.exempt),
   'auto-dryrun': () => webmail.runAuto({ dryRun: true }),
 };
-const CHANGES_MAIL = new Set(['mark', 'move', 'delete', 'send', 'send-now', 'auto-settings', 'auto-exempt']);
+const CHANGES_MAIL = new Set(['mark', 'move', 'delete', 'save-draft', 'send', 'send-now', 'auto-settings', 'auto-exempt']);
 
 // fast: siteye hiç istek atılmaz, durumu bilinmeyen oturum null döner (arayüz sonra tam durumu ister).
 async function accountStatus(fast = false) {

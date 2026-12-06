@@ -2200,6 +2200,7 @@ async function viewWebmail(r) {
 // Açık e-postanın sağ üstü: yanıt düğmeleri. Sağ altı: otomatik silme korumasını açıp kapatan düğme (Çöp'te geri alma).
 const mailTools = e => {
   const at = `${encodeURIComponent(e.uid)}/${encodeURIComponent(mboxOf(e.uid))}`;
+  if (/^(INBOX[./])?Drafts$/i.test(mboxOf(e.uid))) return `<div class="mtools"><a class="btn primary" href="#/webmail/taslak/${at}">${icon('pencil')}<span>Taslağı düzenle</span></a></div>`;
   return `<div class="mtools">
     <a class="btn" href="#/webmail/yanit/${at}">${icon('reply')}<span>Yanıtla</span></a><a class="btn" href="#/webmail/tumu/${at}">${icon('reply-all')}<span>Tümünü yanıtla</span></a>
     <a class="btn" href="#/webmail/ilet/${at}">${icon('forward')}<span>İlet</span></a></div>`;
@@ -2244,24 +2245,31 @@ async function mailAction(btn) {
 
 // ---------- Posta yazma ----------
 let draft = null;                // { key, data, values } — yazılanlar yeniden çizimde kaybolmasın
-const COMPOSE = { yeni: ['new', 'Yeni posta'], yanit: ['reply', 'Yanıtla'], tumu: ['replyall', 'Tümünü yanıtla'], ilet: ['forward', 'İlet'] };
+const COMPOSE = { yeni: ['new', 'Yeni posta'], yanit: ['reply', 'Yanıtla'], tumu: ['replyall', 'Tümünü yanıtla'], ilet: ['forward', 'İlet'], taslak: ['draft', 'Taslak'] };
 
 async function viewCompose(r) {
   const [kind, uid, ...rest] = r.param.split('/');
   const [mode, title] = COMPOSE[kind] ?? COMPOSE.yeni;
   const back = '<p><a href="#/webmail">← Webmail</a></p>';
   if (draft?.key !== r.param) {
-    const res = await post('/api/webmail/compose', { mode, uid, mbox: rest.join('/') || 'INBOX' });
+    // Yeni posta: Taslaklar'daki en son kaydedilen taslak açılır ("Boş posta" bağlantısı #/webmail/yeni/bos boş sayfa verir)
+    let open = { mode, uid, mbox: rest.join('/') || 'INBOX' };
+    if (kind === 'yeni' && uid !== 'bos') {
+      const last = await post('/api/webmail/latest-draft').then(x => (x.ok ? x.json() : null)).catch(() => null);
+      if (last?.uid) open = { mode: 'draft', uid: last.uid, mbox: last.mbox };
+    }
+    const res = await post('/api/webmail/compose', open);
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(j.error || 'Yazma sayfası açılamadı'), res.status === 401 ? { login: j.site, siteName: j.siteName } : {});
-    draft = { key: r.param, data: j, values: { to: j.to, cc: j.cc, bcc: j.bcc, subject: j.subject, text: '' }, files: j.attachments };
+    const values = { to: j.to, cc: j.cc, bcc: j.bcc, subject: j.subject, text: j.text || '' };
+    draft = { key: r.param, data: j, values, files: j.attachments, draftUid: j.draftUid ?? null, savedSig: JSON.stringify(values) };
   }
   const d = draft.data, v = draft.values;
   const from = d.from.length > 1 ? `<label>Gönderen<select name="from">${d.from.map(f => `<option value="${esc(f.id)}" ${f.selected ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}</select></label>`
     : `<input type="hidden" name="from" value="${esc(d.from[0]?.id ?? '')}">`;
   const quote = d.quote ? `<label class="check"><input type="checkbox" name="includeQuote" checked> ${mode === 'forward' ? 'İletilen e-postayı ekle' : 'Önceki e-postayı alıntıla'}</label>
     <details class="quote"><summary class="muted">Alıntıyı göster</summary><div class="rich">${d.quoteIsHtml ? d.quote : `<pre>${esc(d.quote)}</pre>`}</div></details>` : '';
-  return back + header(title) + `<form id="compose" class="card acct compose">${from}
+  return back + header(title) + `<form id="compose" class="card acct compose" data-key="${esc(draft.key)}">${from}
     <label>Kime<input name="to" value="${esc(v.to)}" placeholder="isim@etu.edu.tr, …" autocomplete="off"></label>
     <details class="ccbcc" ${v.cc || v.bcc ? 'open' : ''}><summary class="muted">Bilgi / Gizli alıcı</summary>
       <label>Bilgi (Cc)<input name="cc" value="${esc(v.cc)}" autocomplete="off"></label><label>Gizli (Bcc)<input name="bcc" value="${esc(v.bcc)}" autocomplete="off"></label></details>
@@ -2270,8 +2278,57 @@ async function viewCompose(r) {
     <div class="atts" id="catts">${draft.files.map(attChip).join('')}</div>
     <label class="btn filebtn">${icon('paperclip')}Dosya ekle<input type="file" name="files" multiple hidden></label>
     ${quote}
-    <div class="row"><button type="submit">Gönder</button><a class="muted" href="#/webmail">Vazgeç</a></div></form>`;
+    <div class="row"><button type="submit">Gönder</button><button type="button" class="btn" data-save-draft>Taslak kaydet</button><a class="muted" href="#/webmail">Kapat</a>
+      ${draft.draftUid ? '<button type="button" class="btn ghost" data-del-draft>Taslağı sil</button><a class="muted" href="#/webmail/yeni/bos">Boş posta</a>' : ''}</div>
+    <p class="muted small" id="draft-st">${draft.draftUid ? 'Taslak kayıtlı.' : 'Yazdıkların kendiliğinden Taslaklar klasörüne kaydedilir.'}</p></form>`;
 }
+// Taslak kaydı: Roundcube'un Taslaklar klasörüne. Elle (düğme), 20 saniyede bir, sayfadan ayrılırken ve uygulama arka plana giderken
+// kendiliğinden. Boş ya da son kayıttan beri değişmemiş yazı kaydedilmez; kayıtlar sırayla gider (aynı taslağın yerine geçer).
+let draftChain = Promise.resolve();
+function saveDraft(manual = false) {
+  const dr = draft;
+  if (!dr || dr.sending) return Promise.resolve();
+  const f = document.getElementById('compose');
+  if (f && f.dataset.key === dr.key) {
+    for (const k of ['to', 'cc', 'bcc', 'subject', 'text']) if (f.elements[k]) dr.values[k] = f.elements[k].value;
+    dr.from = f.elements.from?.value ?? dr.from;
+    dr.includeQuote = f.elements.includeQuote ? f.elements.includeQuote.checked : dr.includeQuote;
+  }
+  const v = dr.values, sig = JSON.stringify(v);
+  const st = t => { const el = document.getElementById('draft-st'); if (el && draft === dr) el.textContent = t; };
+  if (![v.to, v.cc, v.bcc, v.subject, v.text].some(x => String(x ?? '').trim())) { if (manual) toast('Kaydedilecek bir şey yok'); return Promise.resolve(); }
+  if (sig === dr.savedSig) { if (manual) toast('Taslak zaten kayıtlı'); return Promise.resolve(); }
+  draftChain = draftChain.then(async () => {
+    st('Taslak kaydediliyor…');
+    const from = dr.from ?? dr.data.from.find(x => x.selected)?.id ?? dr.data.from[0]?.id ?? '';
+    const r = await post('/api/webmail/save-draft', { id: dr.data.id, from, to: v.to || '', cc: v.cc || '', bcc: v.bcc || '', subject: v.subject || '',
+      text: v.text || '', includeQuote: dr.includeQuote !== false, draftUid: dr.draftUid }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r?.ok) { st('Taslak kaydedilemedi: ' + (j.error || 'bağlantı yok')); if (manual) toast(j.error || 'Taslak kaydedilemedi'); return; }
+    dr.draftUid = j.uid ?? dr.draftUid;
+    dr.savedSig = sig;
+    st('Taslak kaydedildi ' + new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }));
+    if (manual) toast('Taslak kaydedildi');
+  }).catch(() => {});
+  return draftChain;
+}
+const onCompose = h => /^#\/webmail\/(yeni|yanit|tumu|ilet|taslak)/.test(h || '');
+window.addEventListener('hashchange', e => { if (onCompose(new URL(e.oldURL).hash)) saveDraft(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && onCompose(location.hash)) saveDraft(); });
+window.addEventListener('pagehide', () => { if (onCompose(location.hash)) saveDraft(); });
+setInterval(() => { if (onCompose(location.hash) && document.getElementById('compose')) saveDraft(); }, 20_000);
+document.addEventListener('click', async e => {
+  if (e.target.closest('[data-save-draft]')) return saveDraft(true);
+  const del = e.target.closest('[data-del-draft]');
+  if (del && draft?.draftUid) {
+    if (!del.classList.contains('armed')) { del.classList.add('armed'); del.textContent = 'Emin misin? Tekrar bas'; return; }
+    const r = await post('/api/webmail/delete', { uids: [draft.draftUid], mbox: draft.data.draftMbox }).catch(() => null);
+    if (!r?.ok) return toast('Taslak silinemedi');
+    draft = null;
+    toast('Taslak silindi (Çöp kutusunda)');
+    location.hash = '#/webmail';
+  }
+});
 const attChip = f => `<span class="att" data-ratt="${esc(f.id)}">${icon('paperclip')}${esc(f.name)} <button type="button" class="x" title="Kaldır" aria-label="Kaldır">×</button></span>`;
 
 async function uploadFiles(input) {
@@ -2302,10 +2359,11 @@ async function sendMail(f) {
   if (!String(d.get('to') || '').trim()) return toast('Alıcı (Kime) gerekli');
   btn.disabled = true;
   btn.textContent = 'Gönderiliyor…';
-  const r = await post('/api/webmail/send', { id: draft.data.id, from: d.get('from'), to: d.get('to'), cc: d.get('cc') || '', bcc: d.get('bcc') || '',
+  draft.sending = true;
+  const r = await post('/api/webmail/send', { id: draft.data.id, draftUid: draft.draftUid, from: d.get('from'), to: d.get('to'), cc: d.get('cc') || '', bcc: d.get('bcc') || '',
     subject: d.get('subject') || '', text: d.get('text') || '', includeQuote: d.get('includeQuote') === 'on', view: draft.data, files: draft.files });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { btn.disabled = false; btn.textContent = 'Gönder'; return toast(j.error || 'Posta gönderilemedi'); }
+  if (!r.ok) { draft.sending = false; btn.disabled = false; btn.textContent = 'Gönder'; return toast(j.error || 'Posta gönderilemedi'); }
   draft = null;
   if (j.queued) sendBar({ qid: j.qid, at: j.at - ((j.now ?? Date.now()) - Date.now()) }); else toast('Posta gönderildi');
   location.hash = '#/webmail';
@@ -2347,7 +2405,7 @@ document.addEventListener('click', async e => {
   if (undo) {
     clearTimeout(sendBarTimer);
     document.getElementById('sendbar')?.remove();
-    if (j.view) { draft = { key: 'yeni', data: j.view, values: j.values, files: j.files || [] }; location.hash = '#/webmail/yeni'; }
+    if (j.view) { draft = { key: 'yeni', data: j.view, values: j.values, files: j.files || [], draftUid: j.draftUid ?? null, savedSig: JSON.stringify(j.values) }; location.hash = '#/webmail/yeni'; }
     toast('Gönderim geri alındı');
     return render(true);
   }
