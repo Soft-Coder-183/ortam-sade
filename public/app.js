@@ -1248,7 +1248,7 @@ async function viewAcilan() {
   return header('Açılan Dersler', `${d.term} · ${d.courses.length} ders, ${d.hocas.size} ders hocası`) +
     `<p class="pl-note">${icon('clock')}<span>Son güncelleme: <b>${fmtDay(d.updated)}</b>. Bilgiler güncel olmayabilir; ders, şube, saat ve derslik değişebilir. Çakışmasız görünen plan, sonradan yapılan değişikliklerde geçerli olmayabilir. Kayıttan önce okulun kendi programına bak: <a href="https://ubs.etu.edu.tr" target="_blank" rel="noopener">UBS</a>.</span></p>
     <div class="card ac-search"><div class="ac-top"><div class="tabs ac-modes">${modes.map(([id, label]) => `<button type="button" data-ac-mode="${id}" class="${id === acilanMode ? 'on' : ''}">${label}</button>`).join('')}</div>
-        <button type="button" class="btn ghost" data-muf-open>${icon('book')}Müfredattan getir</button></div>
+        ${isGuest() ? '' : `<button type="button" class="btn ghost" data-muf-open>${icon('book')}Müfredattan getir</button>`}</div>
       <div id="ac-muf">${mufBox()}</div>
       <label class="ac-field"><span id="ac-chips">${acChips()}</span><input type="search" data-ac-q placeholder="${acilanMode === 'hoca' ? 'Ders hocası adı ara (ör. Yılmaz)' : 'Ders kodu ya da adı ara (ör. BİL 214, Olasılık)'}" value="${esc(acilanQ)}" autocomplete="off"></label>
       <div id="ac-list">${acilanList()}</div></div>
@@ -2578,6 +2578,7 @@ async function loadYdbExtra() {
 }
 
 async function viewHome(r, ctx) {
+  if (isGuest()) return viewGuestHome();
   const now = new Date();
   const h = now.getHours();
   const greet = h < 5 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar';
@@ -2588,6 +2589,15 @@ async function viewHome(r, ctx) {
       <div class="hc-b">${homeData[c.id] ? c.body(homeData[c.id]) : '<p class="muted">Yükleniyor…</p>'}</div></section>`).join('')}</div>` +
     `<h2>Son kullanılanlar</h2><div class="chips">${shortcuts().map(([href, label]) => `<a class="chip" href="${esc(href)}">${esc(label)}</a>`).join('')}</div>` +
     `<p class="muted small home-more">Diğer bölümler: <a href="#/ekstra/acilan">Ekstralar</a> · <a href="#/ekstra/mevzuat">Mevzuat</a> · <a href="#/ekstra/cap">ÇAP/YAP - Başvurular</a> · <a href="#/hakkinda/hakkimizda">Hakkında ve SSS</a></p>`;
+}
+
+function viewGuestHome() {
+  const links = [['#/ekstra/acilan', 'Açılan Dersler', 'book'], ['#/ekstra/takvim', 'Akademik Takvim', 'calendar'], ['#/ekstra/kadro', 'Akademik Kadro', 'users'],
+    ['#/ekstra/mevzuat', 'Mevzuat', 'scale'], ['#/ekstra/duyurular', 'Duyurular', 'megaphone'], ['#/ekstra/yabanci-diller', 'Yabancı Diller', 'languages']];
+  return header('Hoş geldin', 'Misafir olarak bakıyorsun') +
+    `<div class="card guest-card"><p style="margin-top:0">Giriş yapmadan okulun herkese açık bilgilerine bakabilirsin. Giriş yapınca notların, derslerin, sınavların, e-postaların ve bildirimlerin de burada olur.</p>
+      <button type="button" class="btn primary" data-guest-login>${icon('login')}Giriş yap</button></div>
+    <h2>Kullanabileceklerin</h2><div class="chips guest-links">${links.map(([h, l, ic]) => `<a class="chip" href="${h}">${icon(ic, 'sm')}${esc(l)}</a>`).join('')}</div>`;
 }
 
 // Kart birden çok uçtan besleniyorsa (api dizi) gövde her ucun sonucunu alır: { site, data | login, siteName }.
@@ -2976,12 +2986,12 @@ const viewSorumluluk = () => header('Sorumluluk Reddi') + aboutCard('Lütfen oku
 // ---------- İlk açılışta koşulların onayı ----------
 // Kabul (sürüm, zaman, metnin SHA-256 özeti) bu cihazda ayar dosyasında tutulur; hiçbir yere gönderilmez. Metin ya da AGREE_VER değişince yeniden sorulur.
 let agreeInfo = null;
-async function checkAgreement() {
+async function checkAgreement(force = false) {
   const r = await fetch('/api/agreement').catch(() => null);
   if (!r?.ok) return;
   const j = await r.json();
   agreeInfo = j.accepted?.ver === AGREE_VER ? j.accepted : null;
-  if (!agreeInfo && !document.getElementById('agree')) showAgreement();
+  if (!agreeInfo && (hasAccount || force) && !document.getElementById('agree')) showAgreement();   // girişsiz (misafir) kullanımda sorulmaz; giriş ekranına gelince sorulur
 }
 function showAgreement() {
   const d = document.createElement('div');
@@ -3419,6 +3429,18 @@ const views = {
   'hakkinda/hakkimizda': viewHakkimizda, 'hakkinda/siteler': viewSiteler, 'hakkinda/sss': viewSss, 'hakkinda/sorumluluk': viewSorumluluk, 'hakkinda/geri-bildirim': viewGeriBildirim,
 };
 
+// Misafir: giriş yapmadan yalnızca kişisel olmayan bölümler (okulun herkese açık bilgileri ve uygulamayla gelen veri) kullanılır.
+const GUEST_EKSTRA = ['acilan', 'takvim', 'kadro', 'yabanci-diller', 'mevzuat', 'duyurular'];
+const GUEST_HAKKINDA = ['hakkimizda', 'siteler', 'sss', 'sorumluluk'];
+const isGuest = () => hasAccount === false && stored('misafir', false) === true;
+function navNow() {
+  if (!isGuest()) return NAV;
+  return NAV.filter(n => ['anasayfa', 'ekstra', 'hakkinda', 'hesap'].includes(n.id)).map(n =>
+    n.id === 'ekstra' ? { ...n, side: false, items: n.items.filter(i => GUEST_EKSTRA.includes(i[0])) }
+    : n.id === 'hakkinda' ? { ...n, items: n.items.filter(i => GUEST_HAKKINDA.includes(i[0])) }
+    : n.id === 'hesap' ? { ...n, label: 'Giriş yap', short: 'Giriş', icon: 'login', side: false } : n);
+}
+
 // #/grup[/alt][/parametre…]: alt menüsü olan gruplarda alt sayfadan sonrası (ör. #/donem/derslerim/BIL214/uzak),
 // olmayanlarda gruptan sonrası (ör. #/ubs/<kodlanmış yol>) görünüme parametre olarak gider.
 function route() {
@@ -3439,7 +3461,8 @@ function route() {
   const cap = location.hash.match(/^#\/cap(?:\/(capyap|staj|ogrenim|mezun))?/);
   if (cap) location.replace(`#/ekstra/cap${cap[1] && cap[1] !== 'capyap' ? '/' + cap[1] : ''}`);
   const [g, s, ...rest] = location.hash.replace(/^#\/?/, '').split('/');
-  const group = NAV.find(n => n.id === g) || NAV.find(n => n.id === 'anasayfa');
+  const nav = navNow();
+  const group = nav.find(n => n.id === g) || nav.find(n => n.id === 'anasayfa');
   const item = group.items && (group.items.find(i => i[0] === s) || group.items[0]);
   const segs = group.items ? (item[0] === s ? rest : []) : (s ? [s, ...rest] : []);
   let param = null;
@@ -3461,22 +3484,23 @@ const GLOW_DEFS = '<svg class="glow-defs" aria-hidden="true" width="0" height="0
   '<stop offset="0" style="stop-color:var(--accent)"/><stop offset=".5" style="stop-color:var(--red)"/><stop offset="1" style="stop-color:var(--yellow)"/>' +
   '<animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="8s" repeatCount="indefinite"/></linearGradient></defs></svg>';
 function renderNav({ group, sub }) {
-  const firstBottom = NAV.find(n => n.bottom);
+  const NV = navNow();
+  const firstBottom = NV.find(n => n.bottom);
   // Marka: TOBB ETÜ logosundaki üç renk (mavi, kırmızı, turuncu) küçük bir işaret olarak
-  $nav.innerHTML = `<a class="brand" href="#/anasayfa"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>ETÜ Ortam<small class="beta-tag" title="Beta sürüm: hata olabilir">Beta</small></a>` + NAV.map(n => {
+  $nav.innerHTML = `<a class="brand" href="#/anasayfa"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>ETÜ Ortam<small class="beta-tag" title="Beta sürüm: hata olabilir">Beta</small></a>` + NV.map(n => {
     const href = '#/' + n.id + (n.items ? '/' + n.items[0][0] : '');
-    const subs = n === group && n.items ? `<div class="subs">${n.items.map(([id, label, ic]) =>
+    const subs = n.id === group.id && n.items ? `<div class="subs">${n.items.map(([id, label, ic]) =>
       `<a href="#/${n.id}/${id}" class="${[id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}${n.id === 'donem' && id === 'derslerim' ? srcDots(notif.bySource, true) : ''}</a>`).join('')}</div>` : '';
-    const cls = ['grp', n === firstBottom && 'push', n.side && 'side', n === group && 'on', n.glow && 'glow'].filter(Boolean).join(' ');
-    return `<a href="${href}" class="${cls}"${n === group ? ' aria-current="page"' : ''}>${icon(n.icon)}<span class="full">${esc(n.label)}</span><span class="short">${esc(n.short)}</span>${n.id === 'donem' ? srcDots(notif.bySource, true) : ''}</a>${subs}`;
+    const cls = ['grp', n.id === firstBottom.id && 'push', n.side && 'side', n.id === group.id && 'on', n.glow && 'glow'].filter(Boolean).join(' ');
+    return `<a href="${href}" class="${cls}"${n.id === group.id ? ' aria-current="page"' : ''}>${icon(n.icon)}<span class="full">${esc(n.label)}</span><span class="short">${esc(n.short)}</span>${n.id === 'donem' ? srcDots(notif.bySource, true) : ''}</a>${subs}`;
   }).join('') + srvStateHtml() + GLOW_DEFS +
     // Telefon: alt çubuğa sığmayan bölümler yan çekmecede
     `<button type="button" class="grp menu-btn${group.side ? ' on' : ''}" data-drawer>${icon('menu')}<span class="short">Menü</span></button>
-    <div id="drawer-bg" data-drawer-close></div><div id="drawer" role="dialog" aria-label="Menü">${NAV.filter(n => n.side).map(n => n.items
+    <div id="drawer-bg" data-drawer-close></div><div id="drawer" role="dialog" aria-label="Menü">${NV.filter(n => n.side).map(n => n.items
       // Alt sayfası olan bölüm masaüstündeki gibi açılır; alt sayfaya basınca gidilir
-      ? `<div class="dr-sec${n === group ? ' on open' : ''}"><button type="button" class="dr-grp${n.glow ? ' glow' : ''}" data-dr-toggle aria-expanded="${n === group}">${icon(n.icon)}<span>${esc(n.label)}</span><span class="chev">›</span></button>
-        <div class="dr-subs">${n.items.map(([id, label, ic]) => `<a href="#/${n.id}/${id}" class="${[n === group && id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}</a>`).join('')}</div></div>`
-      : `<a href="#/${n.id}" class="${n === group ? 'on' : ''}">${icon(n.icon)}<span>${esc(n.label)}</span></a>`).join('')}</div>`;
+      ? `<div class="dr-sec${n.id === group.id ? ' on open' : ''}"><button type="button" class="dr-grp${n.glow ? ' glow' : ''}" data-dr-toggle aria-expanded="${n.id === group.id}">${icon(n.icon)}<span>${esc(n.label)}</span><span class="chev">›</span></button>
+        <div class="dr-subs">${n.items.map(([id, label, ic]) => `<a href="#/${n.id}/${id}" class="${[n.id === group.id && id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}</a>`).join('')}</div></div>`
+      : `<a href="#/${n.id}" class="${n.id === group.id ? 'on' : ''}">${icon(n.icon)}<span>${esc(n.label)}</span></a>`).join('')}</div>`;
 }
 const closeDrawer = () => document.body.classList.remove('drawer-open');
 document.addEventListener('click', e => {
@@ -3524,6 +3548,7 @@ async function render(quiet = false) {
   if (/^#\/(hos-geldin|giris)/.test(location.hash)) return renderWelcome();
   document.body.classList.remove('welcome', 'lgs');
   const r = route();
+  if (isGuest() && r.key === 'hesap') return openLoginScreen('');
   const my = ++seq;
   if (!quiet) renderNav(r);
   const loading = quiet ? null : setTimeout(() => { if (my === seq) $view.innerHTML = subnav(r) + '<div class="msg">Yükleniyor…</div>'; }, 200);
@@ -3662,7 +3687,32 @@ const phoneNotif = () => {
     ${N.batteryFree() ? ''
       : `<p class="small">Bildirimler gecikmesin diye pil kısıtlamasını kapat. <button type="button" class="btn" data-phone-battery>Pil kısıtlamasını kapat</button></p>`}</div>`;
 };
+// Bildirim izni açılışta kendiliğinden istenmez: giriş ya da misafir girişinden sonra kısa bir açıklama gelir, izin "Bildirimleri aç"a basınca istenir (bir kez).
+function maybeAskNotif(tries = 0) {
+  const N = window.Native;
+  if (!N?.askNotifications || stored('bildirim-sordu', false) || document.getElementById('notifask') || N.notificationsAllowed()) return;
+  if (!(hasAccount || isGuest())) return;
+  if (document.body.classList.contains('locked') || /^#\/(giris|hos-geldin)/.test(location.hash)) { if (tries < 40) setTimeout(() => maybeAskNotif(tries + 1), 3000); return; }
+  const d = document.createElement('div');
+  d.id = 'notifask';
+  d.innerHTML = `<div class="agree-box"><h2>Bildirimleri aç</h2>
+    <div class="agree-text"><p>Yeni bir Piazza gönderisini, Uzak'a eklenen bir içeriği ya da yaklaşan bir sınavı uygulamayı açmadan öğrenmek ister misin? Bildirimler bunun için.</p>
+    <ul><li>Piazza, Uzak ve Ortam'daki yeniliklerden hemen haberin olur.</li><li>Sınavlar ve ders son günleri önceden hatırlatılır.</li>
+    <li>Bildirimleri uygulama telefonunda kendisi üretir; araya başka bir sunucu girmez. İstediğin zaman telefon ayarlarından kapatabilirsin.</li></ul>
+    ${isGuest() ? '<p class="muted">Misafirken kişisel bildirim gelmez; giriş yapınca hepsi çalışmaya başlar.</p>' : ''}</div>
+    <button type="button" class="btn primary" data-notif-yes>${icon('bell')}Bildirimleri aç</button>
+    <button type="button" class="btn ghost" data-notif-no>Şimdi değil</button></div>`;
+  document.body.appendChild(d);
+}
 document.addEventListener('click', e => {
+  if (e.target.closest('[data-guest-login]')) return openLoginScreen('');
+  const yes = e.target.closest('[data-notif-yes]');
+  if (yes || e.target.closest('[data-notif-no]')) {
+    store('bildirim-sordu', true);
+    document.getElementById('notifask')?.remove();
+    if (yes) window.Native.askNotifications();
+    return;
+  }
   if (e.target.closest('[data-phone-notif]')) window.Native.askNotifications();
   if (e.target.closest('[data-phone-battery]')) window.Native.askBattery();
 });
@@ -3772,12 +3822,27 @@ let welcomeStep = 1;
 let hasAccount = null;       // kayıtlı giriş bilgisi var mı (firstRun öğrenir; giriş ve "Kayıtlı bilgileri sil" günceller)
 let loginReturn = null;      // giriş ekranına bir "Giriş yap" düğmesinden gelindiyse giriş bitince dönülecek sayfa
 function openLoginScreen(from = null) {
-  loginReturn = from && !/^#\/(giris|hos-geldin)/.test(from) ? from : null;
+  loginReturn = from && !/^#\/(giris|hos-geldin|hesap)/.test(from) ? from : null;
   welcomeStep = 2;
   location.hash = '#/giris';
 }
 const wcMark = '<span class="wc-mark" aria-hidden="true"><i></i><i></i><i></i></span>';
-const loginScreen = () => `<section class="lg">
+// Ortak adım içerikleri: 1 = karşılama (giriş ya da misafir), 2 = giriş formu, 3 = misafir notu
+const welcomeChoose = `<h1>Hoş geldin</h1>
+  <p class="lg-lead">ETÜ Ortam, okulun Ortam, UBS, Uzak, UZAKYDB, Webmail ve Piazza sitelerini tek ve sade bir arayüzde toplar. Dersler, notlar, sınavlar, e-postalar, duyurular ve mevzuat aynı yerde; yeni gönderiler ve yaklaşan sınavlar için bildirim gelir.</p>
+  <p class="lg-lead">Giriş yaparsan kişisel bilgilerine ulaşırsın. Misafir olarak yalnızca herkese açık bölümleri kullanırsın.</p>
+  <button type="button" class="btn primary wc-btn" data-wc-login>${icon('login')}Giriş yap</button>
+  <button type="button" class="btn wc-btn" data-wc-guest>Misafir olarak gir</button>`;
+const welcomeGuest = `<h1>Misafir olarak</h1>
+  <p class="lg-lead">Giriş yapmadan kullanabileceklerin ve sınırlar:</p>
+  <ul class="wc-list">
+    <li>${icon('book')}<span><b>Kullanabileceklerin:</b> Açılan Dersler (Müfredattan getir hariç), Akademik Takvim, Akademik Kadro, Mevzuat, Duyurular ve Yabancı Diller.</span></li>
+    <li>${icon('lock')}<span><b>Giriş gerektirenler:</b> notlar, dersler ve program, sınavlar, Webmail, Piazza, UBS, UZAKYDB, başvurular ve bildirimler.</span></li>
+    <li>${icon('help')}<span>Bilgiler bilgi amaçlıdır; resmî konularda okulun kendi sistemleri esastır. İstediğin zaman menüden giriş yapabilirsin.</span></li></ul>
+  <button type="button" class="btn primary wc-btn" data-wc-guest-ok>Anladım, devam et</button>
+  <a href="#/hos-geldin" class="muted small wc-skip" data-wc-back>Geri</a>`;
+const welcomeBack = '<a href="#/hos-geldin" class="muted small wc-skip" data-wc-back>Geri</a>';
+const loginScreen = step => `<section class="lg">
   <aside class="lg-brand">
     <span class="lg-deco" aria-hidden="true"><i></i><i></i><i></i></span>
     <div class="lg-logo">${wcMark}<span>ETÜ Ortam</span></div>
@@ -3794,6 +3859,7 @@ const loginScreen = () => `<section class="lg">
     <p class="lg-foot">Bağımsız, açık kaynaklı bir öğrenci projesidir; TOBB ETÜ'nün resmî uygulaması değildir.</p>
   </aside>
   <div class="lg-main">
+    ${step === 1 ? `<div class="lg-form">${welcomeChoose}</div>` : step === 3 ? `<div class="lg-form">${welcomeGuest}</div>` : `
     <form id="ilk-giris" class="lg-form">
       <h1>Giriş yap</h1>
       <p class="lg-lead">Okul e-postan ve şifren. Bir kez girmen yeter; uygulama altı siteye kendisi girer.</p>
@@ -3804,25 +3870,18 @@ const loginScreen = () => `<section class="lg">
       <button type="submit" class="btn primary wc-btn">${icon('login')}Giriş yap</button>
       <div id="ig-out" aria-live="polite"></div>
     </form>
-    <a href="#/anasayfa" class="muted small wc-skip" data-wc-skip>Şimdilik geç (sonra Hesap'tan girebilirsin)</a>
+    ${welcomeBack}`}
   </div></section>`;
 function renderWelcome() {
   const phone = !!window.Native;
-  if (!phone || /^#\/giris/.test(location.hash)) welcomeStep = 2;
+  if (/^#\/giris/.test(location.hash)) { welcomeStep = 2; checkAgreement(true); }   // giriş seçilince kullanım koşulları sorulur
+  else if (welcomeStep === 2) welcomeStep = 1;
   document.body.classList.add('welcome');
   document.body.classList.toggle('lgs', !phone);
   seq++;                                 // yüklenmekte olan bir ekran giriş ekranının üzerine yazmasın
   lastHtml = '';
-  $view.innerHTML = !phone ? loginScreen() : welcomeStep === 1 ? `<section class="wc">${wcMark}
-      <h1>Hoş geldin</h1>
-      <p class="wc-lead">Ortam, UBS, Uzak, UZAKYDB, Webmail ve Piazza tek uygulamada. Okul e-postan ve şifrenle bir kez giriş yaparsın; uygulama bütün sitelere kendisi girer.</p>
-      <ul class="wc-list">
-        <li>${icon('lock')}<span>Şifren yalnızca bu telefonda, şifreli olarak saklanır. Bilgilerin yalnızca okulun sitelerine ve Piazza'ya gider; arada başka bir sunucu yoktur.</span></li>
-        <li>${icon('bell')}<span>Piazza'daki yeni gönderiler, Uzak'a eklenenler ve yaklaşan sınavlar için bildirim gelir.</span></li>
-        <li>${icon('help')}<span>Bağımsız bir öğrenci projesidir; TOBB ETÜ'nün resmî uygulaması değildir.</span></li>
-      </ul>
-      <button type="button" class="btn primary wc-btn" data-wc-next>Tamam</button></section>`
-    : `<section class="wc">${wcMark}<h1>Giriş</h1>
+  $view.innerHTML = !phone ? loginScreen(welcomeStep) : `<section class="wc">${wcMark}` + (welcomeStep === 1 ? welcomeChoose : welcomeStep === 3 ? welcomeGuest
+    : `<h1>Giriş</h1>
       <p class="wc-lead">Okul e-postan ve şifren. Bir kez girmen yeter; uygulama Ortam, UBS, Uzak, UZAKYDB, Webmail ve Piazza'ya kendisi girer.</p>
       <form id="ilk-giris" class="acct wc-form">
         <label>E-posta<input name="email" type="email" autocomplete="username" placeholder="isim@etu.edu.tr" required></label>
@@ -3830,12 +3889,14 @@ function renderWelcome() {
         <button type="submit" class="btn primary wc-btn">Giriş yap</button>
         <div id="ig-out"></div>
       </form>
-      <a href="#/anasayfa" class="muted small wc-skip" data-wc-skip>Şimdilik geç (sonra Hesap'tan girebilirsin)</a></section>`;
+      ${welcomeBack}`) + `</section>`;
   if (welcomeStep === 2) document.querySelector('#ilk-giris input[name=email]')?.focus();
 }
 $view.addEventListener('click', e => {
-  if (e.target.closest('[data-wc-next]')) { welcomeStep = 2; return renderWelcome(); }
-  if (e.target.closest('[data-wc-skip]')) store('ilk-giris', true);
+  if (e.target.closest('[data-wc-login]')) return openLoginScreen('');
+  if (e.target.closest('[data-wc-guest]')) { welcomeStep = 3; return renderWelcome(); }
+  if (e.target.closest('[data-wc-back]')) { e.preventDefault(); welcomeStep = 1; if (location.hash === '#/hos-geldin') return renderWelcome(); location.hash = '#/hos-geldin'; return; }
+  if (e.target.closest('[data-wc-guest-ok]')) { store('misafir', true); location.hash = '#/anasayfa'; setTimeout(maybeAskNotif, 800); return; }
   const eye = e.target.closest('[data-pw-toggle]');
   if (eye) {
     const inp = eye.parentElement.querySelector('input'), show = inp.type === 'password';
@@ -3875,6 +3936,8 @@ $view.addEventListener('submit', async e => {
   lastLogin = j;
   hasAccount = true;
   store('ilk-giris', true);
+  store('misafir', false);
+  setTimeout(maybeAskNotif, 2500);
   const dest = loginReturn || '#/anasayfa';
   loginReturn = null;
   // Ortam yalnızca sitenin kendi giriş sayfasıyla girilir: sayfa açılır, bilgiler doldurulur (doğrulama sorusu çıkarsa sen yanıtlarsın)
@@ -3890,9 +3953,8 @@ async function firstRun() {
   const a = await fetch('/api/account').then(r => (r.ok ? r.json() : null)).catch(() => null);
   if (!a) return;
   hasAccount = !!a.email;
-  if (a.email) return;
-  if (window.Native && !stored('ilk-giris', false)) { location.replace('#/hos-geldin'); return; }
-  if (!location.hash || /^#\/?(anasayfa)?$/.test(location.hash)) location.replace('#/giris');
+  if (a.email || stored('misafir', false)) return;
+  if (!/^#\/(giris|hos-geldin)/.test(location.hash)) location.replace('#/hos-geldin');   // ilk açılış: giriş yap ya da misafir olarak gir
 }
 
 // Webmail her açılışta Gelen kutusuyla başlar (yazma ekranından dönünce klasör korunur)
@@ -3915,3 +3977,4 @@ checkLock();
 await firstRun();
 render();
 checkAgreement();
+maybeAskNotif();

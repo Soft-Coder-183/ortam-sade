@@ -59,7 +59,6 @@ class MainActivity : Activity() {
             }
         }
         web.loadUrl(WebHost.ORIGIN + "/index.html" + linkOf(intent))
-        Notifications.ask(this)
         if (Build.VERSION.SDK_INT >= 33)
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
     }
