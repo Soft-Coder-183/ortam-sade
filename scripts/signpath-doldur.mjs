@@ -7,7 +7,7 @@ const Y = {
   name: 'ETÜ Ortam',
   repository_url: 'https://github.com/Soft-Coder-183/ortam-sade',
   homepage_url: 'https://soft-coder-183.github.io/ortam-sade/',
-  // Download URL sayfası SignPath Foundation'dan söz etmeli: onaydan sonra eklenir (şimdilik boş)
+  download_url: 'https://soft-coder-183.github.io/ortam-sade/',   // sayfada SignPath Foundation başvurusu belirtilir
   privacy_policy_url: 'https://github.com/Soft-Coder-183/ortam-sade#privacy-policy',
   tagline: 'A free, open-source app that brings the student websites of TOBB University of Economics and Technology into one simple interface.',
   category: ['Education', 'Productivity', 'Utilities'],     // listede ilk bulunan seçilir
@@ -20,6 +20,9 @@ const Y = {
   lastname: 'Akyurt',
 };
 
+// reCAPTCHA otomatik kontrol edilen tarayıcıyı reddedebilir; atlatmaya çalışmıyoruz. Bu durumda yanıtları kendi Chrome'una elle yapıştır:
+// node scripts/signpath-doldur.mjs --metin
+if (process.argv.includes('--metin')) { for (const [k, v] of Object.entries(Y)) console.log(`## ${k}\n${[].concat(v).join(' / ')}\n`); process.exit(0); }
 const b = await chromium.launch({ ...(process.env.SP_TEST ? { executablePath: '/opt/pw-browsers/chromium' } : { channel: 'chrome' }), headless: !!process.env.SP_TEST });
 const p = await (await b.newContext({ viewport: null })).newPage();
 await p.goto('https://signpath.org/apply');
@@ -28,7 +31,7 @@ const fr = await (async () => {
   throw new Error('Form yüklenmedi');
 })();
 const fill = async (name, v) => { const el = await fr.$(`[name$="/${name}"]`); if (el) await el.fill(v); else console.log('alan yok:', name); };
-for (const k of ['name', 'repository_url', 'homepage_url', 'privacy_policy_url', 'tagline', 'description', 'firstname', 'lastname'])
+for (const k of ['name', 'repository_url', 'homepage_url', 'download_url', 'privacy_policy_url', 'tagline', 'description', 'firstname', 'lastname'])
   await fill(k, Y[k]);
 await fill('reputation', Y.reputation);
 // Açılır listeler: kutuya tıkla, seçeneklerden istenen ilk metni seç; bulunmazsa kullanıcı seçer
