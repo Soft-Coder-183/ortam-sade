@@ -183,7 +183,7 @@ The program runs entirely on the user's device; it has no server of its own and 
   is sent only to these sites' login pages and is stored, if the user chooses "remember me", encrypted on the device
   (Windows DPAPI / Android Keystore).
 - **Legislation sources** (`mevzuat.gov.tr`, Resmî Gazete), only when the user opens the legislation screen.
-- **GitHub** (`api.github.com`, `github.com`), to check for a new release every 6 hours. No personal data is sent. Updates are
+- **GitHub** (`api.github.com`, `github.com`), to check for a new release (every 2 hours on Windows, every 6 hours on Android). No personal data is sent. Updates are
   downloaded and installed only when the user clicks "Update".
 - **The user's own school e-mail account**: optional notification summaries are sent from the user's address to the same address
   (can be turned off in settings); the feedback form sends a message to the developer only when the user clicks "Send". To keep notifications read on all of the
