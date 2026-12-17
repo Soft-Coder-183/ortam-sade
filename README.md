@@ -3,6 +3,8 @@
 TOBB ETÜ'nün okul sitelerini (**Ortam, UBS, Uzak, UZAKYDB, Webmail, Piazza**) tek, sade bir uygulamada toplar.
 Bilgisayarda **ETÜ Ortam** (Windows), telefonda **ETÜ Cep'te** (Android) adıyla çalışır. Ücretsiz ve açık kaynaklı bir öğrenci projesidir.
 
+*English summary:* ETÜ Ortam is a free, open-source (MIT) Windows and Android app that brings the student websites of TOBB University of Economics and Technology (Ortam, UBS, Uzak/Moodle, UZAKYDB, Webmail, Piazza) into one simple interface. It runs entirely on the student's own device with no server of its own and no telemetry. It is an independent student project, not an official university app, and is currently in beta. See [Code signing policy](#code-signing-policy) and [Privacy policy](#privacy-policy) below.
+
 **[Tanıtım ve indirme sayfası](https://soft-coder-183.github.io/ortam-sade/) · [İndir: Windows](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-kurulum.exe) · [İndir: Android](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/EtuCep.apk) · [Ekran görüntüleri](#ekran-görüntüleri)**
 
 > **Beta sürümdür.** Uygulama geliştirilmeye devam ediyor; hata ve eksik olabilir, yeni özellikler gerçek hesaplarda yeterince denenmemiş olabilir.
