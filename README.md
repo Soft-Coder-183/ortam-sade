@@ -84,17 +84,16 @@ Bağlantılar her zaman en son sürümü indirir. Hangisini seçeceğini bilmiyo
 | | Dosya | Kimin için |
 |---|---|---|
 | **Windows (önerilen)** | **[OrtamSade-kurulum.exe](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-kurulum.exe)** | Çoğu kişi. Çift tıkla, kurulsun. Yönetici izni istemez; Başlat menüsüne kısayol koyar, bilgisayar açılınca bildirimler için arka planda başlar (istersen kurulumda kaldırırsın). |
-| **Windows (kurulumsuz)** | **[OrtamSade-win-x64.zip](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-win-x64.zip)** | Bilgisayarına bir şey kurmak istemeyenler. Zip'i bir klasöre çıkar, içindeki `OrtamSade.exe`'ye çift tıkla. Silmek için klasörü silmen yeter. |
+| **Windows, taşınabilir sürüm (kurulum gerektirmez)** | **[OrtamSade-win-x64.zip](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-win-x64.zip)** | Bilgisayarına bir şey kurmak istemeyenler. Zip'i istediğin klasöre çıkar, içindeki `OrtamSade.exe`'ye çift tıkla. Başlat menüsü kısayolu ve açılışta başlatma yoktur; silmek için klasörü silmen yeter. Güncelleme yine uygulamanın içinden yapılır. Aşağıdaki "Engellemeyi kaldır" adımını unutma. |
 | **Android (ETÜ Cep'te)** | **[EtuCep.apk](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/EtuCep.apk)** | Telefon (Android 10 ve üzeri). Telefonda bu bağlantıya bas, inen dosyayı aç, kur. |
 
 Bütün sürümler ve sürüm notları: [Sürümler sayfası](https://github.com/Soft-Coder-183/ortam-sade/releases).
 
-**Uyarı çıkarsa:**
-- **Windows "Windows bilgisayarınızı korudu" derse:** *Ek bilgi → Yine de çalıştır.* Dosya imzasızdır: Windows'un tanıdığı bir
-  kod imzalama sertifikası yıllık ücretlidir. Dosyanın bu koddan çıktığını yukarıdaki kanıtla doğrulayabilirsin.
-- **Android "bilinmeyen kaynak" izni isterse:** tarayıcına bu dosya için izin ver. **Play Protect** uygulamayı taramak isterse (güncellemede de)
-  "Taramadan yükle"ye, uyarırsa "Yine de yükle"ye bas;
-  seçenek çıkmazsa Play Store → Play Protect → Ayarlar'dan taramayı kurulum süresince kapatabilirsin.
+**Uyarı çıkarsa:** Dosyalar henüz bir kod imzası sertifikasıyla imzalı değil (SignPath Foundation'a başvuru sürüyor; ayrıntı: [Code signing policy](#code-signing-policy)). Windows ve Android yeni, az indirilmiş, imzasız dosyaları tanımadığı için uyarır. Uygulamanın kodu açıktır ve her sürüm GitHub Actions'ta üretilir; dosyanın bu koddan çıktığını yukarıdaki kaynak kanıtıyla doğrulayabilirsin.
+- **Windows "Windows bilgisayarınızı korudu / Microsoft Defender SmartScreen tanınmayan bir uygulamanın başlamasını engelledi / Yayımcı: Bilinmeyen yayımcı" derse:** Yalnızca "Çalıştırma" düğmesi görünür. Pencerede *Ek bilgi*'ye bas, sonra çıkan *Yine de çalıştır*'a bas.
+- **Taşınabilir zip için:** İnternetten inen dosyalar işaretlenir, içindeki `OrtamSade.exe` de aynı uyarıyı verebilir. Önlemek için zip'i açmadan önce zip'e sağ tıkla → *Özellikler* → altta *Engellemeyi kaldır*'ı işaretle → *Tamam*; sonra klasöre çıkar.
+- **Android "Zararlı uygulama engellendi / Bu uygulama zararlı olabilir" (Google Play Protect) derse:** Uygulama Play Store dışından geliyor ve imzası Google'ca tanınmıyor. Google'a inceleme başvurusu yapılacak. Uyarıda küçük yazılı *Yine de yükleyin*'e bas. Çıkmazsa Play Store → profil simgen → Play Protect → dişli simgesi → *Uygulamaları Play Protect ile tara*'yı kurulum süresince kapat, kurulunca yeniden aç.
+- **Android "bilinmeyen kaynak" izni isterse:** tarayıcına bu dosya için izin ver. Play Protect güncellemede de uyarabilir: "Taramadan yükle"ye ya da "Yine de yükle"ye bas.
 - Windows'ta Google Chrome ya da Microsoft Edge kurulu olmalıdır (Ortam girişi ve PDF için). Node.js kurmana gerek yok.
 
 ## Neden böyle?

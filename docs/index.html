@@ -63,7 +63,7 @@
     <a id="dl-apk" href="https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/EtuCep.apk">
       <b>Android için indir</b><span>ETÜ Cep'te · Android 10 ve üzeri</span></a>
     <a href="https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-win-x64.zip">
-      <b>Windows, kurulumsuz</b><span>Zip'i aç, OrtamSade.exe'ye çift tıkla</span></a>
+      <b>Windows, taşınabilir sürüm</b><span>Kurulum gerektirmez · zip'i çıkar, OrtamSade.exe'ye çift tıkla</span></a>
   </div>
   <p class="note"><b>Kurmadan dene:</b> <a href="demo/">tarayıcıda tanıtım sürümü</a> (uydurma bir öğrencinin verisiyle; okula bağlanmaz).<br>
     Bağlantılar her zaman son sürümü indirir. Uyarı çıkarsa ne yapacağın <a href="#uyari">aşağıda</a>.
@@ -113,8 +113,8 @@
   <section id="uyari">
     <h2>Uyarı çıkarsa</h2>
     <div class="grid3">
-      <div class="card"><h3>Windows: "bilgisayarınızı korudu"</h3><p><b>Ek bilgi → Yine de çalıştır.</b> Dosya imzasız: Windows'un tanıdığı kod imzalama sertifikası yıllık ücretli. Dosyanın bu koddan çıktığını kaynak kanıtıyla doğrulayabilirsin.</p><p class="small"><i lang="en">Code signing: this project has applied for free code signing by <a href="https://signpath.org">SignPath Foundation</a>; the application is pending. Once approved, the Windows files will be signed with it.</i></p></div>
-      <div class="card"><h3>Android: bilinmeyen kaynak</h3><p>Tarayıcına bu dosya için izin ver. Play Protect uygulamayı taramak isterse (güncellemede de) "Taramadan yükle"ye, uyarırsa "Yine de yükle"ye bas; çıkmazsa Play Store → Play Protect → Ayarlar'dan taramayı kurulum süresince kapat.</p></div>
+      <div class="card"><h3>Windows: "bilgisayarınızı korudu"</h3><p>Dosya henüz kod imzasıyla imzalı değil, Windows da yeni dosyaları tanımıyor. "Çalıştırma" dışında düğme görünmezse <b>Ek bilgi → Yine de çalıştır</b>'a bas. Kodu açık, her sürüm GitHub Actions'ta üretilir; kaynak kanıtıyla doğrulayabilirsin.</p><p><b>Taşınabilir zip:</b> açmadan önce zip'e sağ tıkla → Özellikler → <b>Engellemeyi kaldır</b>'ı işaretle → Tamam, sonra klasöre çıkar. Kısayol ve açılışta başlatma yoktur; güncelleme uygulamadan yapılır.</p><p class="small"><i lang="en">Code signing: this project has applied for free code signing by <a href="https://signpath.org">SignPath Foundation</a>; the application is pending. Once approved, the Windows files will be signed with it.</i></p></div>
+      <div class="card"><h3>Android: "zararlı olabilir"</h3><p>Uygulama Play Store dışından geliyor ve imzası Google'ca tanınmıyor; Google'a inceleme başvurusu yapılacak. Play Protect uyarırsa küçük yazılı <b>Yine de yükleyin</b>'e bas. Çıkmazsa Play Store → profil → Play Protect → dişli → "Uygulamaları Play Protect ile tara"yı kurulum süresince kapat, sonra aç. "Bilinmeyen kaynak" izni isterse tarayıcına bu dosya için izin ver.</p></div>
       <div class="card"><h3>Kendin doğrula</h3><p><a href="https://cli.github.com/">GitHub CLI</a> ile, dosyanın indiği klasörde:</p>
         <pre>gh attestation verify OrtamSade-kurulum.exe --repo Soft-Coder-183/ortam-sade</pre></div>
     </div>

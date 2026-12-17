@@ -46,9 +46,9 @@ class LoginActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var cfg: JSONObject
     private var filled = false
+    private var pressed = false                     // giriş düğmesine en çok bir kez otomatik basılır (yanlış şifreyle hesap kilitlenmesin)
     private var streak = 0
     private var finished = false
-    private var typed: JSONObject? = null           // kullanıcının forma yazdığı e-posta ve şifre (diğer sitelere de girilebilsin diye)
     private val until = System.currentTimeMillis() + 10 * 60_000
     private val stay by lazy { cfg.optBoolean("stay") }
 
@@ -62,15 +62,15 @@ class LoginActivity : Activity() {
             // Giriş bitti: şifre alanı kalmadı ya da adres artık giriş sayfasının adresi değil (Ortam'ın giriş sonrası sayfasında
             // başka bir şifre alanı olabiliyordu; bu yüzden pencere "Kapat"a basılana kadar kapanmıyordu).
             val redir = if (cfg.isNull("loginRedirect")) "null" else JSONObject.quote(cfg.getString("loginRedirect"))
+            // Alan değerleri uygulamaya döndürülmez; yalnızca sayfa içinde "kullanıcı yazıyor mu" diye bakılır.
             val js = "(function(){var p=document.querySelector($pass),u=$user&&document.querySelector($user),r=$redir;" +
                 "var off=!!r&&!new RegExp(r,'i').test(location.pathname+location.search)&&!(u&&u.value);" +
-                "return JSON.stringify({done:document.readyState==='complete'&&(!p||off),user:u?u.value:'',password:p?p.value:''})})()"
+                "var f=!!document.querySelector('#login_form');" +
+                "return JSON.stringify({done:document.readyState!=='loading'&&(!p||off)&&!(f&&r&&new RegExp(r,'i').test(location.pathname)&&p)})})()"
             web.evaluateJavascript(js) { raw ->
                 val v = runCatching { JSONObject(JSONObject("{\"v\":$raw}").getString("v")) }.getOrNull()
-                if (v != null && v.optString("user").isNotEmpty() && v.optString("password").isNotEmpty())
-                    typed = JSONObject().put("user", v.getString("user")).put("password", v.getString("password"))
                 streak = if (onSite && v?.optBoolean("done") == true) streak + 1 else 0
-                if (streak >= 2) end(Result.success(LoginBroker.cookies(cfg.getString("base")) to typed)) else main.postDelayed(this, 1000) }
+                if (streak >= 2) end(Result.success(LoginBroker.cookies(cfg.getString("base")) to null)) else main.postDelayed(this, 1000) }
         }
     }
 
@@ -108,21 +108,32 @@ class LoginActivity : Activity() {
         main.postDelayed(poll, 1500)
     }
 
-    /** Kayıtlı bilgiler bir kez forma yazılır; şifre yalnızca sitenin kendi sayfasına gider. */
+    /**
+     * Giriş sayfası her yüklendiğinde boş alanlar kayıtlı bilgilerle doldurulur (kullanıcının yazdığı alana dokunulmaz).
+     * Düğmeye en çok bir kez basılır; düğme reCAPTCHA'lıysa önce reCAPTCHA'nın hazır olması beklenir (en çok ~10 sn), olmazsa basılmaz.
+     * Doğrulama sorusu çıkarsa kullanıcı yanıtlar (atlatılmaz, çözülmez). Şifre yalnızca sitenin kendi sayfasına gider.
+     */
     private fun fill() {
-        if (filled || cfg.isNull("fill") || cfg.isNull("userField")) return
+        if (finished || cfg.isNull("fill") || cfg.isNull("userField")) return
         if (web.url?.startsWith(cfg.getString("base")) != true) return
         val f = cfg.getJSONObject("fill")
         val args = JSONObject().put("u", cfg.getString("userField")).put("p", cfg.getString("passwordField")).put("s", cfg.opt("submit")).put("c", cfg.opt("captchaField"))
-            .put("user", f.getString("user")).put("password", f.getString("password"))
+            .put("user", f.getString("user")).put("password", f.getString("password")).put("press", !pressed)
         web.evaluateJavascript("""(function(a){
             var q=function(s){return s?document.querySelector(s):null}, u=q(a.u), p=q(a.p);
-            if(!u||!p) return false;
+            if(!u||!p) return 0;
             var set=function(el,v){var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(el,v);
               el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};
-            set(u,a.user);set(p,a.password);
-            var b=q(a.s); if(b&&!(a.c&&q(a.c))) b.click();
-            return true;})($args)""") { if (it == "true") filled = true }
+            if(u.value) return 1;
+            set(u,a.user); if(!p.value) set(p,a.password);
+            var b=q(a.s);
+            if(!a.press||!b||(a.c&&q(a.c))) return 1;
+            var n=0, t=setInterval(function(){
+              n++;
+              var ok=!b.classList.contains('g-recaptcha')||(window.grecaptcha&&window.___grecaptcha_cfg&&Object.keys(window.___grecaptcha_cfg.clients||{}).length>0);
+              if(ok){clearInterval(t);b.click();} else if(n>=34){clearInterval(t);}
+            },300);
+            return 2;})($args)""") { if (it == "1" || it == "2") filled = true; if (it == "2") pressed = true }
     }
 
     private fun end(r: Result<Pair<JSONArray, JSONObject?>>) {

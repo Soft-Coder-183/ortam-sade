@@ -264,14 +264,19 @@ export const sessionInfo = () => Object.fromEntries(Object.keys(SITES).map(s => 
 
 // Verilen çerez kutusuyla sitenin oturumu açık mı? (giriş doğrulaması ve canlı tutma ortak kullanır)
 export const markAlive = site => { state[site].alive = { ok: true, t: Date.now() }; };
-export async function isAlive(site, jar = state[site].jar) {
+// aliveState: 'ok' (oturum açık), 'login' (site giriş sayfasına döndü: oturum yok / şifre kabul edilmedi) ya da
+// 'other' (beklenmedik yanıt: 403, 5xx…; şifre hatası sayılmaz, yoksa giriş "şifre kabul edilmedi" diye yanlış bloklanıyordu).
+export async function aliveState(site, jar = state[site].jar) {
   const s = SITES[site];
   const { method = 'GET', path = s.home } = s.ping;
   const res = await rawFetch(site, path, { method }, jar);
-  const ok = res.status >= 300 && res.status < 400 ? !s.loginRedirect.test(res.location || '') : res.status === 200 && !s.loginPage.test(res.text);
-  if (jar === state[site].jar) state[site].alive = { ok, t: Date.now() };
-  return ok;
+  const state_ = res.status >= 300 && res.status < 400 ? (s.loginRedirect.test(res.location || '') ? 'login' : 'ok')
+    : res.status === 200 ? (s.loginPage.test(res.text) ? 'login' : 'ok')
+    : res.status === 401 ? 'login' : 'other';
+  if (jar === state[site].jar) state[site].alive = { ok: state_ === 'ok', t: Date.now() };
+  return { state: state_, status: res.status };
 }
+export const isAlive = async (site, jar = state[site].jar) => (await aliveState(site, jar)).state === 'ok';
 
 // Oturumun bilinen durumu, siteye istek atmadan: çerez yoksa ya da çıkış yapıldıysa kapalı; son 10 dakikada gerçek bir istek
 // başarılıysa açık; son 5 dakikadaki denetimin ya da başarısız isteğin sonucu; bilinmiyorsa null (Hesap ekranı hızlı açılsın diye).

@@ -100,6 +100,7 @@ class Native(private val context: Context, private val onBackgroundDone: () -> U
     // ---------- bildirim ve sistem ----------
     @JavascriptInterface fun notify(title: String, body: String, link: String) = Notifications.show(context, title, body, link)
     @JavascriptInterface fun notificationsAllowed(): Boolean = Notifications.allowed(context)
+    @JavascriptInterface fun notifAskMode(): String = (context as? Activity)?.let { Notifications.askMode(it) } ?: "granted"
     @JavascriptInterface fun askNotifications() { (context as? Activity)?.let { Notifications.ask(it) } }
     @JavascriptInterface fun batteryFree(): Boolean = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
     @SuppressLint("BatteryLife")

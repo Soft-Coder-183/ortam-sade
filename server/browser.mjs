@@ -86,7 +86,16 @@ async function autofill(page, s, { user, password }) {
   await page.waitForSelector(s.passwordField, { timeout: 15_000 });
   await page.fill(s.userField, user);
   await page.fill(s.passwordField, password);
-  if (s.submit && !(s.captchaField && (await page.$(s.captchaField)))) await page.click(s.submit);
+  if (s.submit && !(s.captchaField && (await page.$(s.captchaField)))) {
+    // Düğme görünmez reCAPTCHA'lıysa, reCAPTCHA düğmeye bağlanana kadar beklenir (yoksa form belirteçsiz gönderilir)
+    const captcha = await page.$eval(s.submit, b => b.classList.contains('g-recaptcha')).catch(() => false);
+    if (captcha) {
+      const hazir = () => !!(window.grecaptcha && window.___grecaptcha_cfg && Object.keys(window.___grecaptcha_cfg.clients || {}).length > 0);
+      await page.waitForFunction(hazir, null, { timeout: 10_000, polling: 300 }).catch(() => null);
+      if (!(await page.evaluate(hazir).catch(() => false))) return;
+    }
+    await page.click(s.submit);
+  }
 }
 
 // Sitenin giriş sayfasını görünür pencerede açar (fill varsa bilgileri doldurur); gerisini kullanıcı tamamlar.

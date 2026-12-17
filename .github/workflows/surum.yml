@@ -101,6 +101,7 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           # Her sürümün notuna doğrulama komutu eklenir
           { printf '**Beta sürümdür:** hata ve eksik olabilir. Sorun görürsen uygulamada Hakkında > Geri Bildirim'"'"'den yaz; eski bir sürümü indirdiysen bu sürüme güncelle.\n\n'
+            printf '**Kurulum uyarıları:** Dosyalar henüz kod imzasıyla imzalı değil. Windows SmartScreen "bilgisayarınızı korudu" derse Ek bilgi, sonra Yine de çalıştır düğmesine bas; zip ise açmadan önce sağ tık, Özellikler, Engellemeyi kaldır işaretle. Android Play Protect "zararlı olabilir" derse Yine de yükleyin yazısına bas.\n\n'
             cat "notlar/$GITHUB_REF_NAME.md"
             printf '\n## Doğrulama\n\nBu paket GitHub Actions'"'"'ta bu depodaki koddan üretildi. Kendin doğrulamak için:\n\n'
             printf '```\n'

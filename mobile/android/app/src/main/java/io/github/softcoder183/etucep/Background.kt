@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.webkit.WebView
 import androidx.core.app.NotificationCompat
 import androidx.work.Constraints
@@ -58,9 +59,25 @@ object Notifications {
         m.createNotificationChannel(NotificationChannel(QUIET, "Arka plan kontrolü", NotificationManager.IMPORTANCE_MIN))
     }
     fun allowed(c: Context) = c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+    private fun prefs(c: Context) = c.getSharedPreferences("bildirim", Context.MODE_PRIVATE)
+    private fun granted(c: Context) = Build.VERSION.SDK_INT < 33 || c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    /** "granted": bildirimler açık; "dialog": sistem penceresi açılabilir; "settings": sistem artık sormaz, ayarlar açılmalı. */
+    fun askMode(a: Activity): String {
+        if (granted(a) && allowed(a)) return "granted"
+        if (Build.VERSION.SDK_INT < 33) return "settings"
+        if (!granted(a) && (!prefs(a).getBoolean("asked", false) || a.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) return "dialog"
+        return "settings"
+    }
     fun ask(a: Activity) {
-        if (Build.VERSION.SDK_INT >= 33 && a.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            a.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), ASK)
+        when (askMode(a)) {
+            "dialog" -> {
+                prefs(a).edit().putBoolean("asked", true).apply()
+                a.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), ASK)
+            }
+            "settings" -> runCatching {
+                a.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.packageName))
+            }
+        }
     }
     fun show(c: Context, title: String, body: String, link: String) {
         val id = nextId.incrementAndGet()

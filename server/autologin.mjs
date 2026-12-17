@@ -3,7 +3,7 @@
 // yalnızca başarılıysa sitenin oturumunun yerine geçer (başarısız deneme mevcut oturumu bozmaz).
 // Hesap kilitlenmesin diye: şifresi reddedilen site, kullanıcı bilgileri yeniden girene kadar otomatik denenmez.
 import * as cheerio from 'cheerio';
-import { SITES, rawFetch, newJar, commitJar, isAlive, markAlive, setRelogin } from './session.mjs';
+import { SITES, rawFetch, newJar, commitJar, aliveState, markAlive, setRelogin } from './session.mjs';
 import * as credentials from './credentials.mjs';
 
 const FORM = { 'Content-Type': 'application/x-www-form-urlencoded' };
@@ -73,26 +73,34 @@ let afterLogin = () => {};
 export const setAfterLogin = fn => { afterLogin = fn; };
 
 // Sonuç: { ok: true } | { ok: false, rejected: true } (şifre kabul edilmedi) | { ok: false, error, captcha? }
+// Aynı siteye süren bir giriş varsa (ör. arka planda eski kayıtlı şifreyle yeniden giriş) ve bu çağrı başka bir şifre
+// taşıyorsa eskisinin sonucu kullanılmaz: o bitince yeni şifreyle denenir. Eskiden yeni şifre, eski denemenin
+// "şifre kabul edilmedi" sonucunu alıyordu.
 export function loginSite(site, creds) {
-  if (!pending.has(site)) {
-    pending.set(site, (async () => {
-      const user = SITES[site].user === 'local' ? creds.email.split('@')[0] : creds.email;
-      const password = credentials.passwordFor(creds, site);
-      const jar = newJar();
-      try {
-        await ADAPTERS[site](user, password, jar);
-        if (!(await isAlive(site, jar))) { blocked.add(site); return { ok: false, rejected: true }; }
-        commitJar(site, jar);
-        markAlive(site);                  // az önce doğrulandı: Hesap ekranı hemen "açık" gösterir
-        blocked.delete(site);
-        try { afterLogin(site); } catch {}
-        return { ok: true };
-      } catch (e) {
-        return { ok: false, error: e.message, ...(e.captcha ? { captcha: true } : {}) };
-      }
-    })().finally(() => pending.delete(site)));
-  }
-  return pending.get(site);
+  const user = SITES[site].user === 'local' ? creds.email.split('@')[0] : creds.email;
+  const password = credentials.passwordFor(creds, site);
+  const key = user + '\n' + password;
+  const cur = pending.get(site);
+  if (cur?.key === key) return cur.promise;
+  const promise = (async () => {
+    if (cur) await cur.promise.catch(() => {});
+    const jar = newJar();
+    try {
+      await ADAPTERS[site](user, password, jar);
+      const { state, status } = await aliveState(site, jar);
+      if (state === 'login') { blocked.add(site); return { ok: false, rejected: true }; }
+      if (state !== 'ok') return { ok: false, error: `${SITES[site].name} beklenmedik bir yanıt verdi (HTTP ${status}), sonra yeniden dene` };
+      commitJar(site, jar);
+      markAlive(site);                  // az önce doğrulandı: Hesap ekranı hemen "açık" gösterir
+      blocked.delete(site);
+      try { afterLogin(site); } catch {}
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e.message, ...(e.captcha ? { captcha: true } : {}) };
+    }
+  })().finally(() => { if (pending.get(site)?.promise === promise) pending.delete(site); });
+  pending.set(site, { key, promise });
+  return promise;
 }
 
 // Giriş ekranından: doğrudan girilebilen tüm sitelere paralel giriş. Bilgiler en az bir sitede

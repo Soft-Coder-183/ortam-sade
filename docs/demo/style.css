@@ -1291,15 +1291,15 @@ body.lgs main { padding: 0; max-width: none; }
 
 /* Ekstralar (ve okul açılmadan önceki hafta Açılan Dersler): sınav takvimindeki gibi dönen mavi–kırmızı–sarı çerçeve ve renkli simge */
 .glow-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
-#nav a.glow, #drawer .glow { position: relative; isolation: isolate; }
-#nav a.glow::after, #drawer .glow::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1.5px; pointer-events: none;
+#nav a.glow, #drawer .glow, .ex-item.glow { position: relative; isolation: isolate; }
+#nav a.glow::after, #drawer .glow::after, .ex-item.glow::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1.5px; pointer-events: none;
   background: conic-gradient(from var(--exam-ang), var(--accent), var(--red), var(--yellow), var(--accent));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
   animation: exam-spin 8s linear infinite; }
-#nav a.glow .ic, #drawer .glow .ic { stroke: url(#etu-grad); }
+#nav a.glow .ic, #drawer .glow .ic, .ex-item.glow .ic { stroke: url(#etu-grad); }
 #nav .subs a.glow, #drawer .dr-subs a.glow { border-radius: 8px; }
 @media (max-width: 800px) { #nav a.grp.glow::after { display: none; } }
-@media (prefers-reduced-motion: reduce) { #nav a.glow::after, #drawer .glow::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #nav a.glow::after, #drawer .glow::after, .ex-item.glow::after { animation: none; } }
 /* Bildirimden açılan öğe: kullanıcı bir yere basana kadar turuncu vurgulu */
 .nt-hl { border-radius: 8px; background: var(--hi-soft); box-shadow: 0 0 0 6px var(--hi-soft); animation: nt-pulse 2.4s ease-in-out infinite; }
 @keyframes nt-pulse { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--hi-soft) 60%, transparent); } }
@@ -1408,3 +1408,27 @@ table.t.sess .btn { margin: 0; min-height: 30px; padding: 3px 10px; font-size: .
 .guest-links .chip { display: inline-flex; align-items: center; gap: 6px; }
 .guest-card { max-width: 640px; }
 .lg-form .wc-list, .wc-list { text-align: left; }
+
+/* Geri düğmeleri (giriş, misafir, kullanım koşulları): gri kutu içinde, kolay görünür */
+.btn.wc-back { align-self: center; justify-self: center; min-width: 120px; background: var(--gray-soft); border-color: var(--line-2); color: var(--gray-ink); font-weight: 600; }
+.btn.wc-back:hover { background: var(--line); color: var(--ink); border-color: var(--line-2); }
+.agree-box .btn.wc-back { align-self: stretch; margin: 0; }
+.btn.sub-back { margin: 0 0 12px; min-width: 0; }
+
+/* Siteye özel şifre kayıtlıysa alan noktalarla dolu görünür */
+input.pw-set::placeholder { color: var(--ink); opacity: 1; letter-spacing: .12em; }
+.site-pw > p { margin: 0; }
+.lg-form details.site-pw, .wc-form details.site-pw { display: grid; gap: 8px; }
+.lg-form details.site-pw > summary, .wc-form details.site-pw > summary { cursor: pointer; font-weight: 600; font-size: .92rem; color: var(--accent); }
+.lg-form details.site-pw label, .wc-form details.site-pw label { display: grid; gap: 4px; font-weight: 500; font-size: .88rem; }
+.lg-form details.site-pw input, .wc-form details.site-pw input { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+
+/* Misafir: çekmecede bölüm yoksa Menü düğmesi gösterilmez */
+body.no-drawer #nav .menu-btn { display: none !important; }
+
+/* Misafirin Ekstralar listesi */
+.ex-list { display: grid; gap: 8px; max-width: 640px; }
+.ex-item { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin: 0; color: var(--ink); text-decoration: none; font-weight: 600; }
+.ex-item .ic { color: var(--accent); flex: none; }
+.ex-item .chev { margin-left: auto; color: var(--muted); font-size: 1.2rem; }
+.ex-item:hover { border-color: var(--accent); }
