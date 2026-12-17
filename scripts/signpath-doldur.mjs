@@ -12,7 +12,8 @@ const Y = {
   tagline: 'A free, open-source app that brings the student websites of TOBB University of Economics and Technology into one simple interface.',
   category: ['Education', 'Productivity', 'Utilities'],     // listede ilk bulunan seçilir
   description: 'ETÜ Ortam (formerly "Ortam Sade") is a free, open-source Windows and Android app that brings the student websites of TOBB University of Economics and Technology (Ortam, UBS, Uzak/Moodle, Webmail, Piazza) into one simple interface. It runs entirely on the student\'s own device with no server of its own: it signs in to the school\'s sites with the student\'s own account, shows a simplified view, and notifies the student about new course content. Passwords never leave the device except to the school\'s own login pages. Source: MIT-licensed; releases are built only by GitHub Actions with build provenance attestations.',
-  reputation: 'REPUTATION_BURAYA',   // gerçek bilgiyi sen yaz (aşağıdaki uyarıya bak)
+  // Gerçek durum: yeni proje, yaklaşık on kişiye gösterildi; rakamlar beklenti olarak yazıldı. Kanal açılınca bağlantısı eklenir.
+  reputation: 'The project is new (first public release in November 2026) and has not been widely announced yet. So far it has been shown to about ten TOBB ETÜ students, who use it on their own devices. We expect roughly 100 users among TOBB ETÜ students after the first campus-wide announcement, and we plan to open a public Instagram channel to share updates and to encourage other students to build open-source projects. The repository has 28 public releases, build provenance attestations on every release file, and a public privacy and code signing policy. We are applying early because the Windows "unknown publisher" warning is the main reason students hesitate to install it.',
   maintainer: ['Individual', 'Independent', 'Community'],
   build_system: ['GitHub Actions', 'GitHub'],
   firstname: 'Eren',
@@ -29,7 +30,7 @@ const fr = await (async () => {
 const fill = async (name, v) => { const el = await fr.$(`[name$="/${name}"]`); if (el) await el.fill(v); else console.log('alan yok:', name); };
 for (const k of ['name', 'repository_url', 'homepage_url', 'privacy_policy_url', 'tagline', 'description', 'firstname', 'lastname'])
   await fill(k, Y[k]);
-if (Y.reputation !== 'REPUTATION_BURAYA') await fill('reputation', Y.reputation);
+await fill('reputation', Y.reputation);
 // Açılır listeler: kutuya tıkla, seçeneklerden istenen ilk metni seç; bulunmazsa kullanıcı seçer
 async function pick(hidden, wanted) {
   const field = (await fr.evaluateHandle(n => document.querySelector(`input[name$="/${n}"]`)?.closest('.hsfc-DropdownInput'), hidden)).asElement();
@@ -42,5 +43,5 @@ async function pick(hidden, wanted) {
   await p.keyboard.press('Escape');
 }
 for (const k of ['category', 'maintainer', 'build_system']) await pick(k, Y[k]);
-console.log('\nDolduruldu. Şunları sen yap: e-posta, "Primary Discovery Channel" (SignPath’i nasıl bulduğun), "Reputation" (boşsa), listelerde seçilmeyenler, 3 onay kutusu, reCAPTCHA, Submit.\nBitince pencereyi kapat.');
+console.log('\nDolduruldu. Şunları sen yap: e-posta, "Primary Discovery Channel" (SignPath’i nasıl bulduğun), listelerde seçilmeyenler, 3 onay kutusu, reCAPTCHA, Submit.\nBitince pencereyi kapat.');
 if (process.env.SP_TEST) { console.log(JSON.stringify(await fr.evaluate(() => [...document.querySelectorAll('input[type=hidden]')].filter(e => e.name.startsWith('2-')).map(e => [e.name.split('/')[1], e.value])))); await b.close(); } else await new Promise(r => b.on('disconnected', r));
