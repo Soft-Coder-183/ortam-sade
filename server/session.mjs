@@ -33,8 +33,10 @@ export const SITES = {
     loginRedirect: /\/login\/index\.php/, loginPage: /<form[^>]+id="login"|"errorcode":"(servicerequireslogin|requireloginerror)"/,
     passwordField: 'input[name="password"]', user: 'local' },
   // Piazza: oturum yokken /class ana sayfaya ("/") yönlendirir; API "oturum yok" yanıtı loginPage ile tanınır.
-  piazza: { name: 'Piazza', base: 'https://piazza.com', home: '/class', ping: { path: '/class', every: 240 },
-    loginRedirect: /^(https:\/\/piazza\.com)?\/(\?.*)?$|\/account\/login/, loginPage: /id="login-form"|"error":"(Not logged in|Not authorized|Request not valid)/i,
+  // ping.api: oturum Piazza'nın kendi servisine (user.status) sorulur; /class sayfasındaki HTML'e bakmak yanıltıcıydı
+  // (giriş formu işareti oturum açıkken de sayfada olabilir: doğru şifre "kabul edilmedi" görünüyordu).
+  piazza: { name: 'Piazza', base: 'https://piazza.com', home: '/class', ping: { path: '/class', every: 240, api: 'user.status' },
+    loginRedirect: /^(https:\/\/piazza\.com)?\/(\?.*)?$|\/account\/login/, loginPage: /id="login-form"|"error":"(Not logged in|Not authorized|Request not valid|Please authenticate)/i,
     passwordField: 'input[name="password"]', user: 'email' },
 };
 
@@ -266,15 +268,30 @@ export const sessionInfo = () => Object.fromEntries(Object.keys(SITES).map(s => 
 export const markAlive = site => { state[site].alive = { ok: true, t: Date.now() }; };
 // aliveState: 'ok' (oturum açık), 'login' (site giriş sayfasına döndü: oturum yok / şifre kabul edilmedi) ya da
 // 'other' (beklenmedik yanıt: 403, 5xx…; şifre hatası sayılmaz, yoksa giriş "şifre kabul edilmedi" diye yanlış bloklanıyordu).
-export async function aliveState(site, jar = state[site].jar) {
+// verify: girişten hemen sonraki doğrulama; HEAD yerine GET kullanılır (HEAD'de gövde yok, giriş sayfası tanınamaz ve
+// yanlış şifre "girildi" görünebiliyordu).
+export async function aliveState(site, jar = state[site].jar, { verify = false } = {}) {
   const s = SITES[site];
-  const { method = 'GET', path = s.home } = s.ping;
-  const res = await rawFetch(site, path, { method }, jar);
-  const state_ = res.status >= 300 && res.status < 400 ? (s.loginRedirect.test(res.location || '') ? 'login' : 'ok')
-    : res.status === 200 ? (s.loginPage.test(res.text) ? 'login' : 'ok')
-    : res.status === 401 ? 'login' : 'other';
-  if (jar === state[site].jar) state[site].alive = { ok: state_ === 'ok', t: Date.now() };
-  return { state: state_, status: res.status };
+  let st, status;
+  if (s.ping.api) {
+    const res = await rawFetch(site, `/logic/api?method=${s.ping.api}`, { method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CSRF-Token': jar.get('session_id') || '' },
+      body: JSON.stringify({ method: s.ping.api, params: {} }) }, jar);
+    status = res.status;
+    let j = null;
+    try { j = JSON.parse(res.text); } catch {}
+    st = j?.result ? 'ok' : (j?.error && s.loginPage.test(JSON.stringify({ error: j.error }))) || res.status === 401 ? 'login' : 'other';
+  } else {
+    const { path = s.home } = s.ping;
+    const method = verify ? 'GET' : (s.ping.method || 'GET');
+    const res = await rawFetch(site, path, { method }, jar);
+    status = res.status;
+    st = res.status >= 300 && res.status < 400 ? (s.loginRedirect.test(res.location || '') ? 'login' : 'ok')
+      : res.status === 200 ? (s.loginPage.test(res.text) ? 'login' : 'ok')
+      : res.status === 401 ? 'login' : 'other';
+  }
+  if (jar === state[site].jar) state[site].alive = { ok: st === 'ok', t: Date.now() };
+  return { state: st, status };
 }
 export const isAlive = async (site, jar = state[site].jar) => (await aliveState(site, jar)).state === 'ok';
 

@@ -87,7 +87,7 @@ export function loginSite(site, creds) {
     const jar = newJar();
     try {
       await ADAPTERS[site](user, password, jar);
-      const { state, status } = await aliveState(site, jar);
+      const { state, status } = await aliveState(site, jar, { verify: true });
       if (state === 'login') { blocked.add(site); return { ok: false, rejected: true }; }
       if (state !== 'ok') return { ok: false, error: `${SITES[site].name} beklenmedik bir yanıt verdi (HTTP ${status}), sonra yeniden dene` };
       commitJar(site, jar);
