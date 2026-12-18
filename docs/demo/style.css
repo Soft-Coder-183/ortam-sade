@@ -977,6 +977,9 @@ a.seb { display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1p
   .x-room { white-space: normal; }
   .x-room span { overflow: visible; }
 }
+@media (max-width: 420px) {   /* dar telefonlar (360 px): saat sağda, yer ayrı satırda, ders adı ve kalan gün altta */
+  .exam.xrow { grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "date code time" "date room room" "date name rel"; }
+}
 @media (min-width: 561px) and (max-width: 900px) {
   .exam.xrow { grid-template-columns: 66px auto auto minmax(0, 1fr) auto; }
   .x-room { white-space: normal; } .x-room span { overflow: visible; }

@@ -178,14 +178,15 @@ there with the project's own Android key (kept as a GitHub secret); SignPath is 
 
 ### Privacy policy
 
-The program runs entirely on the user's device; it has no server of its own and collects no telemetry. It connects only to:
+The program runs entirely on the user's device; it has no server of its own and collects no telemetry (full policy in Turkish and English:
+[soft-coder-183.github.io/ortam-sade/gizlilik.html](https://soft-coder-183.github.io/ortam-sade/gizlilik.html)). It connects only to:
 
 - **The school's sites** (`*.etu.edu.tr`) and **piazza.com**, with the user's own account, after the user signs in. The password
   is sent only to these sites' login pages and is stored, if the user chooses "remember me", encrypted on the device
   (Windows DPAPI / Android Keystore).
 - **Legislation sources** (`mevzuat.gov.tr`, Resmî Gazete), only when the user opens the legislation screen.
 - **GitHub** (`api.github.com`, `github.com`), to check for a new release (every 2 hours on Windows, every 6 hours on Android). No personal data is sent. Updates are
-  downloaded and installed only when the user clicks "Update".
+  downloaded and installed only when the user clicks "Update". The Google Play version does not contact GitHub; Google Play updates it.
 - **The user's own school e-mail account**: optional notification summaries are sent from the user's address to the same address
   (can be turned off in settings); the feedback form sends a message to the developer only when the user clicks "Send". To keep notifications read on all of the
   user's devices, the app keeps one unsent draft ("[ETÜ Ortam · Eşitleme]") in the user's own Drafts folder holding only

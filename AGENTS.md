@@ -12,7 +12,9 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - **Derleme (hepsi):** `powershell -ExecutionPolicy Bypass -File .\build.ps1` → `dist\` (kurulum exe, zip, APK). Ayrıntı: `BUILD.md`
 - Parça parça: `npm run paketle` (zip + exe) · Inno Setup için PowerShell'de
   `& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /Q "/DSurum=X.Y.Z" kurulum\OrtamSade.iss` ·
-  `npm run mobil` + `mobile/android` içinde `gradlew :app:assembleRelease` (JAVA_HOME = Android Studio `jbr`)
+  `npm run mobil` + `mobile/android` içinde `gradlew :app:assembleGithubRelease` (Play paketi: `:app:bundlePlayRelease`;
+  JAVA_HOME = Android Studio `jbr`). İki dağıtım var: `github` (APK, uygulama içi güncelleyici) ve `play` (AAB, güncelleyici ve
+  `REQUEST_INSTALL_PACKAGES`/pil izni yok; `Native.dagitim()`, `IS_PLAY`). Ayrıntı `PLAY.md`
 - Sözdizimi: `node --check public/app.js` (ve değişen `.mjs`)
 - **Tanıtım videosu:** `npm run tanitim` → `dist\tanitim\OrtamSade-tanitim.mp4` (sahte veri, 3100 portu; ffmpeg ve uv gerekir).
   Tek sahne: `node tanitim/yap.mjs kayit 04-dersler`, sonra `node tanitim/yap.mjs birlestir`

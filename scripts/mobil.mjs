@@ -1,5 +1,5 @@
 // Android uygulamasının web içeriğini hazırlar: public/ + çekirdek paketi (mobile/core.mjs) + PDF görüntüleyici + ders verisi.
-// Çıktı mobile/android/app/src/main/assets altına yazılır (git'e girmez). Sonra: cd mobile/android && gradlew assembleRelease
+// Çıktı mobile/android/app/src/main/assets altına yazılır (git'e girmez). Sonra: cd mobile/android && gradlew assembleGithubRelease (Play için bundlePlayRelease)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

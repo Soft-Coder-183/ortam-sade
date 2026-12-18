@@ -70,9 +70,19 @@ jobs:
           node scripts/mobil.mjs
           echo "$ETUCEP_KEY_B64" | base64 -d > "$RUNNER_TEMP/etucep.keystore"
           export ETUCEP_KEYSTORE="$RUNNER_TEMP/etucep.keystore"
-          (cd mobile/android && sh ./gradlew :app:assembleRelease --console=plain)
-          cp mobile/android/app/build/outputs/apk/release/app-release.apk "dist/EtuCep-$v.apk"
+          # github: Releases'e giden APK · play: Google Play'e elle yüklenen AAB (yayına eklenmez, iş akışı çıktısıdır)
+          (cd mobile/android && sh ./gradlew :app:assembleGithubRelease :app:bundlePlayRelease --console=plain)
+          cp mobile/android/app/build/outputs/apk/github/release/app-github-release.apk "dist/EtuCep-$v.apk"
+          mkdir -p dist/play && cp mobile/android/app/build/outputs/bundle/playRelease/app-play-release.aab "dist/play/EtuCep-play-$v.aab"
           rm -f "$RUNNER_TEMP/etucep.keystore"
+
+      - name: Google Play paketi (AAB, iş akışı çıktısı)
+        uses: actions/upload-artifact@v4
+        with:
+          name: google-play-aab
+          path: dist/play/*.aab
+          retention-days: 30
+          if-no-files-found: error
 
       - name: Yayın dosyaları (sürüm numarasız adlar)
         shell: bash
@@ -89,6 +99,7 @@ jobs:
             dist/yayin/OrtamSade-kurulum.exe
             dist/yayin/OrtamSade-win-x64.zip
             dist/yayin/EtuCep.apk
+            dist/play/*.aab
 
       - name: Sürümü yayımla
         shell: bash

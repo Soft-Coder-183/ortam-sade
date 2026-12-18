@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play sürümü: güncellemeleri Play yapar. Uygulamanın kendini güncellemesi (APK kurma) ve pil kısıtlamasını
+     doğrudan kaldırma isteği Play kurallarınca kısıtlı olduğundan bu iki izin ana manifestten çıkarılır. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:node="remove" />
+</manifest>

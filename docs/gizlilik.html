@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gizlilik politikası · ETÜ Ortam ve ETÜ Cep'te</title>
+<meta name="description" content="ETÜ Ortam (Windows) ve ETÜ Cep'te (Android) gizlilik politikası. Uygulamanın kendi sunucusu yoktur; veriler kullanıcının cihazında kalır.">
+<style>
+  :root { --bg:#f4f5f7; --fg:#1c1f26; --mut:#5b6270; --card:#fff; --line:#e1e4ea; --acc:#1d4aa8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121418; --fg:#e8eaee; --mut:#9aa1ad; --card:#1b1e25; --line:#2b2f38; --acc:#7aa2ff; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.65 system-ui, "Segoe UI", Roboto, sans-serif; }
+  a { color:var(--acc); }
+  .wrap { max-width:820px; margin:0 auto; padding:32px 16px 56px; }
+  h1 { font-size:1.9rem; line-height:1.2; margin:0 0 6px; color:var(--acc); }
+  h2 { font-size:1.25rem; margin:28px 0 8px; }
+  .meta { color:var(--mut); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:6px 20px 14px; margin:18px 0; }
+  ul { padding-left:1.2em; }
+  li { margin:4px 0; }
+  hr { border:0; border-top:1px solid var(--line); margin:40px 0; }
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>Gizlilik politikası</h1>
+<p class="meta">ETÜ Ortam (Windows) ve ETÜ Cep'te (Android) · Son güncelleme: 18 Aralık 2026 · <a href="#english">English</a></p>
+
+<p>ETÜ Ortam ve telefon sürümü ETÜ Cep'te, TOBB ETÜ öğrencileri için bağımsız, açık kaynaklı bir öğrenci projesidir. TOBB ETÜ'nün resmî
+uygulaması değildir. Kodun tamamı herkese açıktır: <a href="https://github.com/Soft-Coder-183/ortam-sade">github.com/Soft-Coder-183/ortam-sade</a>.</p>
+
+<div class="card">
+<h2>Kısaca</h2>
+<ul>
+  <li>Uygulamanın kendi sunucusu yoktur. Geliştiriciye hiçbir veri gönderilmez (yalnızca sen Geri Bildirim'de "Gönder"e basarsan).</li>
+  <li>Reklam, analiz ya da izleme aracı yoktur.</li>
+  <li>Şifren yalnızca okulun kendi giriş sayfalarına gönderilir. "Beni hatırla" seçiliyse cihazında şifreli saklanır.</li>
+</ul>
+</div>
+
+<h2>Hangi bilgileri kullanır?</h2>
+<ul>
+  <li><b>Okul hesabın:</b> okul e-posta adresin ve şifren. Yalnızca okulun sitelerine giriş yapmak için kullanılır.</li>
+  <li><b>Okuldan gelen bilgiler:</b> derslerin, notların, ders programın, sınav takvimin, duyurular, Piazza gönderileri, okul e-postaların ve
+    profilindeki kişisel bilgiler. Bunlar okulun sitelerinden senin hesabınla alınır ve yalnızca sana gösterilir.</li>
+  <li><b>Ayarların:</b> bildirim tercihleri, seçtiğin dersler, siteye özel şifreler gibi uygulama ayarları.</li>
+</ul>
+
+<h2>Bilgiler nerede durur?</h2>
+<ul>
+  <li>Hepsi yalnızca senin cihazında, şifreli olarak durur (Android'de Android Keystore, Windows'ta Windows'un şifreli kasası ile korunan bir anahtarla).</li>
+  <li>Hiçbir bilgi geliştiriciye ya da başka bir şirkete gönderilmez, satılmaz, paylaşılmaz.</li>
+</ul>
+
+<h2>Uygulama nereye bağlanır?</h2>
+<ul>
+  <li><b>Okulun siteleri</b> (<code>*.etu.edu.tr</code>: Ortam, UBS, Uzak, UZAKYDB, Webmail) ve <b>piazza.com</b>: giriş yaptıktan sonra,
+    yalnızca açtığın ekranın bilgisini almak ve bildirimler için seyrek kontroller yapmak üzere.</li>
+  <li><b>Mevzuat kaynakları</b> (<code>mevzuat.gov.tr</code>, Resmî Gazete): yalnızca Mevzuat ekranını açınca.</li>
+  <li><b>GitHub</b> (<code>api.github.com</code>, <code>github.com</code>): yalnızca GitHub'dan indirilen sürümlerde, yeni sürüm olup olmadığını
+    denetlemek için. Kişisel bilgi gönderilmez. Google Play sürümü GitHub'a bağlanmaz; güncellemeleri Google Play yapar.</li>
+</ul>
+
+<h2>E-posta</h2>
+<ul>
+  <li>İstersen bildirim özetleri kendi okul e-posta adresinden yine kendine gönderilir. Ayarlardan kapatılabilir.</li>
+  <li>Geri Bildirim formu, yalnızca "Gönder"e basınca, kendi okul e-postandan geliştiriciye bir ileti gönderir.</li>
+  <li>Bildirimlerin cihazların arasında okundu kalması için kendi Taslaklar klasöründe alıcısız, hiç gönderilmeyen tek bir taslak tutulur.
+    İçinde yalnızca okunan bildirimlerin kısa özetleri ve zamanları vardır.</li>
+</ul>
+
+<h2>Android izinleri</h2>
+<ul>
+  <li><b>İnternet ve ağ durumu:</b> okulun sitelerine bağlanmak için.</li>
+  <li><b>Bildirim:</b> yeni Piazza ve Uzak içeriği ile yaklaşan tarihler için. İzin yalnızca sen istersen istenir.</li>
+  <li><b>Açılışta çalışma:</b> telefon yeniden başlayınca bildirim kontrollerinin sürmesi için.</li>
+</ul>
+
+<h2>Bilgilerini silmek</h2>
+<ul>
+  <li>Uygulamada Hesap ve Ayarlar &gt; "Kayıtlı bilgileri sil" bütün kayıtlı bilgileri siler.</li>
+  <li>Uygulamayı kaldırmak da cihazdaki bütün bilgilerini siler. Geliştiricide senin hakkında saklanan bir bilgi yoktur.</li>
+</ul>
+
+<h2>Çocuklar</h2>
+<p>Uygulama üniversite öğrencileri içindir ve 13 yaşından küçüklere yönelik değildir.</p>
+
+<h2>İletişim ve değişiklikler</h2>
+<p>Soruların için: <a href="https://github.com/Soft-Coder-183/ortam-sade/issues">GitHub'da konu aç</a> ya da uygulamada Hakkında &gt; Geri Bildirim.
+Bu politika değişirse bu sayfa güncellenir; değişiklikler depodaki geçmişte görünür.</p>
+
+<hr>
+
+<section id="english" lang="en">
+<h1>Privacy policy</h1>
+<p class="meta">ETÜ Ortam (Windows) and ETÜ Cep'te (Android) · Last updated: 18 December 2026</p>
+
+<p>ETÜ Ortam and its Android version ETÜ Cep'te are an independent, open-source student project for TOBB ETÜ students. It is not an official
+app of TOBB ETÜ. The full source code is public: <a href="https://github.com/Soft-Coder-183/ortam-sade">github.com/Soft-Coder-183/ortam-sade</a>.</p>
+
+<ul>
+  <li><b>No server, no tracking:</b> the app has no server of its own and contains no ads, analytics or tracking. No data is sent to the developer,
+    except a feedback message the user explicitly sends.</li>
+  <li><b>Account:</b> the user's school e-mail address and password are used only to sign in to the school's sites and are sent only to their
+    login pages. If the user chooses "remember me", they are stored encrypted on the device (Android Keystore / Windows DPAPI).</li>
+  <li><b>School data:</b> courses, grades, schedules, exams, announcements, Piazza posts, school e-mail and profile details are fetched from the
+    school's sites with the user's own account, shown only to the user and stored only on the device, encrypted. They are never sold or shared.</li>
+  <li><b>Connections:</b> the school's sites (<code>*.etu.edu.tr</code>) and <code>piazza.com</code>; legislation sources
+    (<code>mevzuat.gov.tr</code>, Resmî Gazete) only when the legislation screen is opened; GitHub only in versions downloaded from GitHub, to check
+    for updates (no personal data). The Google Play version does not contact GitHub.</li>
+  <li><b>E-mail:</b> optional notification summaries are sent from the user's own school address to the same address. To keep notifications read
+    across devices, one unsent draft holding only short hashes of read notifications is kept in the user's own Drafts folder.</li>
+  <li><b>Deletion:</b> "Kayıtlı bilgileri sil" in the app's settings, or uninstalling the app, deletes all data. The developer holds no user data.</li>
+  <li><b>Contact:</b> <a href="https://github.com/Soft-Coder-183/ortam-sade/issues">GitHub issues</a>.</li>
+</ul>
+</section>
+</main>
+</body>
+</html>

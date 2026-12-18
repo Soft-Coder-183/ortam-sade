@@ -111,7 +111,7 @@ function status() {
     jobs.push({ id: 'ping-' + site, label: `${x.name} oturumunu açık tutma`, every, on, last: lastPing[site] ?? null, next: on ? (lastPing[site] ?? STARTED) + every * 60_000 : null });
   }
   for (const [k, v] of Object.entries(n)) jobs.push({ id: 'notify-' + k, label: v.label, every: v.every, on: v.on, last: v.last, next: v.on ? Math.max(now, (v.last ?? STARTED) + v.every * 60_000) : null });
-  jobs.push({ id: 'update', label: 'Yeni sürüm denetimi (GitHub)', every: 120, on: true, last: u.checkedAt, next: (u.checkedAt ?? STARTED) + (u.checkedAt ? 120 : 1) * 60_000 });
+  if (!u.store) jobs.push({ id: 'update', label: 'Yeni sürüm denetimi (GitHub)', every: 120, on: true, last: u.checkedAt, next: (u.checkedAt ?? STARTED) + (u.checkedAt ? 120 : 1) * 60_000 });
   return { version: update.current, pid: process.pid, startedAt: STARTED, now, keepAlive: s.keepAlive, autoRelogin: s.autoRelogin,
     lock: !!s.lock, lockIdle: s.lockIdle, sessions: info, jobs, encrypted: true };
 }

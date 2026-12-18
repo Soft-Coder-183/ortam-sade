@@ -11,8 +11,13 @@ const newer = (a, b) => {
   return false;
 };
 
+// Google Play sürümünde güncellemeleri Play yapar: GitHub'a sorulmaz, uygulama kendini güncellemez.
+export const store = globalThis.Native.dagitim?.() === 'play' ? 'play' : null;
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=io.github.softcoder183.etucep';
+
 let info = null, checkedAt = 0, pending = null, applying = null;
 export function check(force = false) {
+  if (store) return Promise.resolve(status());
   if (!force && info && Date.now() - checkedAt < CHECK_EVERY) return Promise.resolve(status());
   pending ??= (async () => {
     const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'etu-cep-updater', Accept: 'application/vnd.github+json' } });
@@ -28,11 +33,13 @@ export function check(force = false) {
   return pending;
 }
 export function status() {
+  if (store) return { current, packaged: true, store, latest: null, newer: false, notes: '', url: PLAY_URL, published: null, size: null, checkedAt: null, applying: false };
   return { current, packaged: true, latest: info?.latest ?? null, newer: !!info?.asset && newer(info.latest, current), notes: info?.notes ?? '',
     url: info?.url ?? `https://github.com/${REPO}/releases`, published: info?.published ?? null, size: info?.asset?.size ?? null,
     checkedAt: checkedAt || null, applying: !!applying };
 }
 async function doApply() {
+  if (store) throw new Error('Güncellemeler Google Play\'den yapılır.');
   const s = await check(true);
   if (!s.newer) throw new Error('Zaten en güncel sürüm kullanılıyor.');
   const a = info.asset, m = /^sha256:([0-9a-f]{64})$/i.exec(a.digest || '');

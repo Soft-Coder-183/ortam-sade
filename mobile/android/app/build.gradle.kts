@@ -21,6 +21,16 @@ android {
         versionName = surum
     }
 
+    // İki dağıtım aynı kodla, aynı paket adı ve aynı imzayla çıkar:
+    //   github: GitHub Releases'teki APK; uygulama içi güncelleyici ve pil kısıtlaması isteği var.
+    //   play:   Google Play'e yüklenen AAB; güncellemeleri Play yapar, kendini güncelleme izni ve kodu yok (Play kuralı).
+    buildFeatures { buildConfig = true }
+    flavorDimensions += "dagitim"
+    productFlavors {
+        create("github") { dimension = "dagitim"; buildConfigField("String", "DAGITIM", "\"github\"") }
+        create("play") { dimension = "dagitim"; buildConfigField("String", "DAGITIM", "\"play\"") }
+    }
+
     // İmza anahtarı depoda değildir: yerelde imza/ klasöründe, GitHub Actions'ta gizli değişkenlerde durur.
     val anahtar = System.getenv("ETUCEP_KEYSTORE") ?: rootDir.resolve("imza/etucep.keystore").path
     signingConfigs {

@@ -2895,6 +2895,8 @@ $view.addEventListener('click', e => {
 });
 
 // ---------- Hakkında: Hakkımızda, Sık Sorulan Sorular, Sorumluluk Reddi ----------
+// Google Play'den kurulan telefon sürümü: güncellemeleri Play yapar, pil ayarı listeden seçilir.
+const IS_PLAY = window.Native?.dagitim?.() === 'play';
 const aboutCard = (title, html) => `<section class="card about"><h3>${esc(title)}</h3>${html}</section>`;
 async function viewHakkimizda() {
   updateInfo ??= await fetch('/api/update').then(r => r.json()).catch(() => null);
@@ -2909,8 +2911,9 @@ async function viewHakkimizda() {
       <li>Oturumlar ve okuldan alınan bilgiler bu bilgisayarda şifreli durur. Hiçbir yere gönderilmez.</li>
       <li>Bildirim e-postaları kendi adresinden sana gönderilir.</li></ul>`) +
     aboutCard('Açık kaynak', `<p>Kodun tamamı herkese açık: <a href="https://github.com/Soft-Coder-183/ortam-sade" target="_blank" rel="noopener">github.com/Soft-Coder-183/ortam-sade</a> (MIT lisansı).</p>`) +
-    aboutCard('Sürüm', `<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><p style="margin:0">ETÜ Ortam <b id="app-ver">${esc(updateInfo?.current || '…')}</b> <span class="pill warn" title="Beta sürüm: hata olabilir">Beta</span>. Güncellemeler yalnızca onayınla kurulur.</p>
-      <button type="button" class="btn" data-upd-check>${icon('download')}Güncellemeleri denetle</button></div>`) +
+    aboutCard('Sürüm', `<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><p style="margin:0">ETÜ Ortam <b id="app-ver">${esc(updateInfo?.current || '…')}</b> <span class="pill warn" title="Beta sürüm: hata olabilir">Beta</span>. ${updateInfo?.store ? 'Güncellemeler Google Play\'den gelir.' : 'Güncellemeler yalnızca onayınla kurulur.'}</p>
+      ${updateInfo?.store ? `<a class="btn" href="${esc(updateInfo.url)}" target="_blank" rel="noopener">${icon('download')}Google Play'de aç</a>`
+        : `<button type="button" class="btn" data-upd-check>${icon('download')}Güncellemeleri denetle</button>`}</div>`) +
     `<p class="muted small"><a href="#/hakkinda/sss">Sık Sorulan Sorular</a> · <a href="#/hakkinda/geri-bildirim">Geri Bildirim</a> · <a href="#/hakkinda/sorumluluk">Sorumluluk Reddi</a></p>`;
 }
 const SSS = [
@@ -2925,7 +2928,8 @@ const SSS = [
   ['Otomatik silme e-postalarımı kalıcı olarak siler mi?', 'Hayır, e-postalar Çöp kutusuna taşınır ve oradan geri alınabilir. "Çöp kutusunu boşalt" açıksa Çöp\'tekiler 30 gün sonra kalıcı silinir. Yıldızlılar hiç silinmez.'],
   ['Bazı bilgiler neden yok?', 'Ortam bazı bilgileri doğrulamalı aramayla veriyor. Uygulama doğrulamaları aşmaz, okulun sayfasına bağlantı verir.'],
   ['Uzak\'ta sınav ya da ödev yükleme olursa?', 'İçerik uygulamada görünür. Sınava başlama, ödev yükleme gibi işlemler okulun sitesinde yapılır ("Sitede aç").'],
-  ['Uygulama nasıl güncellenir?', 'Yeni sürüm çıkınca uygulama sorar; onaylamadan hiçbir şey indirilmez. Şifren, oturumların ve ayarların korunur.'],
+  ['Uygulama nasıl güncellenir?', IS_PLAY ? 'Google Play güncellemeleri kendisi yapar. Şifren, oturumların ve ayarların korunur.'
+    : 'Yeni sürüm çıkınca uygulama sorar; onaylamadan hiçbir şey indirilmez. Şifren, oturumların ve ayarların korunur.'],
   ['Mevzuat yanıtları ne kadar güvenilir?', 'Her yanıtın altında dayandığı madde yazar; madde değişirse uyarı çıkar. Resmî işlemlerde Öğrenci İşleri esastır.'],
   ['Açılan Dersler\'deki şube ve saatler ne kadar güncel?', 'Sayfada son güncelleme tarihi yazar. Kayıttan önce okulun programından kontrol et.'],
   ['Uygulama arka planda çalışıyor mu?', 'Pencereyi kapatınca tepside çalışmaya devam eder, bildirimler gelir. Tamamen kapatmak için tepsideki simgeden Kapat\'ı ya da Hesap ve Ayarlar > Uygulama > "Uygulamayı kapat"ı kullan.'],
@@ -3708,7 +3712,7 @@ const phoneNotif = () => {
   if (!N) return '';
   return `<div class="phone-set">${N.notificationsAllowed() ? '' : `<p class="small">Bildirim izni kapalı. <button type="button" class="btn" data-phone-notif>İzin ver</button></p>`}
     ${N.batteryFree() ? ''
-      : `<p class="small">Bildirimler gecikmesin diye pil kısıtlamasını kapat. <button type="button" class="btn" data-phone-battery>Pil kısıtlamasını kapat</button></p>`}</div>`;
+      : `<p class="small">Bildirimler gecikmesin diye pil kısıtlamasını kapat.${IS_PLAY ? ' Açılan listede tüm uygulamaları göster, bu uygulamayı bulup "Optimize etme"yi seç.' : ''} <button type="button" class="btn" data-phone-battery>Pil kısıtlamasını kapat</button></p>`}</div>`;
 };
 // Bildirim izni açılışta kendiliğinden istenmez: giriş ya da misafir girişinden sonra kısa bir açıklama gelir, izin "Bildirimleri aç"a basınca istenir (bir kez).
 function maybeAskNotif(tries = 0) {

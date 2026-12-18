@@ -103,10 +103,15 @@ class Native(private val context: Context, private val onBackgroundDone: () -> U
     @JavascriptInterface fun notifAskMode(): String = (context as? Activity)?.let { Notifications.askMode(it) } ?: "granted"
     @JavascriptInterface fun askNotifications() { (context as? Activity)?.let { Notifications.ask(it) } }
     @JavascriptInterface fun batteryFree(): Boolean = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
+    /** GitHub sürümü doğrudan "kısıtlamayı kaldır" sorusunu açar; Play sürümünde bu izin yok, telefonun pil optimizasyonu listesi açılır. */
     @SuppressLint("BatteryLife")
     @JavascriptInterface fun askBattery() {
-        context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val i = if (PLAY) Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            else Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))
+        runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
+    /** "github" ya da "play": arayüz güncelleme ve pil ayarı metnini buna göre seçer. */
+    @JavascriptInterface fun dagitim(): String = BuildConfig.DAGITIM
     @JavascriptInterface fun backgroundDone() = main.post { onBackgroundDone() }.let { }
     @JavascriptInterface fun appVersion(): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
     @JavascriptInterface fun openUrl(url: String) {
@@ -148,6 +153,7 @@ class Native(private val context: Context, private val onBackgroundDone: () -> U
      */
     @JavascriptInterface fun installApk(id: Int, url: String, sha256: String) = pool.execute {
         try {
+            if (PLAY) error("Güncellemeler Google Play'den yapılır")
             if (!url.startsWith("https://github.com/Soft-Coder-183/ortam-sade/releases/download/")) error("Beklenmeyen indirme adresi")
             if (!context.packageManager.canRequestPackageInstalls()) {
                 val ayar = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName))
@@ -235,5 +241,8 @@ class Native(private val context: Context, private val onBackgroundDone: () -> U
         }
     }
 
-    companion object { private val pool = Executors.newFixedThreadPool(6) }
+    companion object {
+        private val pool = Executors.newFixedThreadPool(6)
+        private val PLAY = BuildConfig.DAGITIM == "play"
+    }
 }

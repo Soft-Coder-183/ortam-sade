@@ -16,14 +16,15 @@ Hepsi `dist\` altına, sürüm numarası `package.json`'dan:
 |---|---|
 | `OrtamSade-X.Y.Z-kurulum.exe` | Windows kurulum dosyası (tek tıkla kurulur, yönetici izni istemez) |
 | `OrtamSade-X.Y.Z-win-x64.zip` | Kurulumsuz Windows sürümü (açıp `OrtamSade.exe`'ye çift tıkla) |
-| `EtuCep-X.Y.Z.apk` | Android uygulaması (imzalı) |
+| `EtuCep-X.Y.Z.apk` | Android uygulaması (imzalı, GitHub sürümü: uygulama içi güncelleyiciyle) |
+| `EtuCep-play-X.Y.Z.aab` | Google Play'e yüklenecek paket (güncelleyicisiz; ayrıntı `PLAY.md`) |
 
 Betik sırayla şunları yapar:
 1. Bağımlılıklar: `npm install`.
 2. Windows paketi: `npm run paketle`. `OrtamSade.exe` de `dotnet publish` ile burada derlenir.
 3. Kurulum dosyası: Inno Setup.
 4. Android web içeriği: `npm run mobil`.
-5. İmzalı APK: Gradle.
+5. İmzalı APK ve Play paketi: Gradle (`assembleGithubRelease`, `bundlePlayRelease`).
 
 Bir adım hata verirse durur ve hangi adımın başarısız olduğunu yazar.
 
