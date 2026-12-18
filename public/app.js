@@ -3043,7 +3043,7 @@ const viewGeriBildirim = () => header('Geri Bildirim') +
     <textarea id="fb-text" name="text" rows="7" maxlength="5000" required minlength="5"
       placeholder="Hata mı aldın? Eklenmesini ya da değiştirilmesini istediğin bir özellik var mı?"></textarea>
     <label class="fb-c"><input type="checkbox" name="info" checked> Sürüm ve cihaz türünü ekle</label>
-    <p class="muted small">Her türlü geri bildirime ve öneriye açığız; geliştiricimiz düşüncelerini dikkate alır. Okul e-posta adresinden gönderilir, yanıt da oraya gelir.</p>
+    <p class="muted small">Her türlü geri bildirime ve öneriye açığız; geliştiricimiz düşüncelerini dikkate alır. Mesaj okul e-posta adresinden gönderilir, yanıt da oraya gelir.</p>
     <div class="row"><button type="submit" class="btn primary">${icon('mail')}Gönder</button></div>
     <div id="fb-out" aria-live="polite"></div>
   </form></section>`;
