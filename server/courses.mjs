@@ -6,13 +6,18 @@ import { moodle } from './moodle.mjs';
 import * as piazza from './piazza.mjs';
 import { LoginRequired } from './session.mjs';
 
-// "BİL 214.1", "[BİL 214.1] Sistem Programlama", "BIL 345", "BİL 214.1-2026Güz" -> "BIL214"
-export function courseKey(s) {
+// "BİL 214.1", "[BİL 214.1] Sistem Programlama", "BIL 345", "BİL 214.1-2026Güz", "PSI-103" -> "BIL214"
+export const courseKey = s => courseKeys(s)[0] ?? null;
+// Metindeki bütün ders kodları: ortak açılan Uzak derslerinin adında birden çok kod olabilir ("[YAP 103 / PSİ 103] ...")
+export function courseKeys(s) {
   const up = String(s ?? '').toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G')
     .replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
-  const m = up.match(/\b([A-Z]{2,4})\s*(\d{3})\b/);
-  return m ? m[1] + m[2] : null;
+  return [...up.matchAll(/(?<![A-Z])([A-Z]{2,4})[\s_-]*(\d{3})(?!\d)/g)].map(m => m[1] + m[2]);
 }
+
+// Ders adı karşılaştırması: köşeli ayraçlı kod, parantezli ek, büyük/küçük harf ve Türkçe harfler önemsiz
+const nameKey = s => String(s ?? '').replace(/^\s*\[[^\]]*\]/, '').replace(/\([^)]*\)/g, '').toLocaleUpperCase('tr')
+  .replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C').replace(/[^A-Z0-9]/g, '') || null;
 
 const outcome = r => (r.status === 'fulfilled' ? 'ok' : r.reason instanceof LoginRequired ? 'login' : 'error');
 
@@ -30,7 +35,13 @@ export async function derslerim() {
   for (const c of o.value?.courses ?? []) entry(courseKey(c.code), c.code, c.name).ortamId = c.id;
 
   // Uzak: Ortam'da karşılığı olmayan ders yalnızca eşleşen derslerle aynı dönemdeyse eklenir (eski dönemler karışmasın).
-  const uz = (u.value ?? []).map(c => ({ ...c, key: courseKey(c.name) ?? courseKey(c.short) }));
+  // Adda ya da kısa adda geçen kodlardan Ortam'daki bir derse uyan seçilir; hiçbiri uymazsa ders adı Ortam'dakiyle
+  // karşılaştırılır (bazı Uzak derslerinin adında kod yok), o da uymazsa ilk kod
+  const byName = new Map(list.map(e => [nameKey(e.name), e.key]));
+  const uz = (u.value ?? []).map(c => {
+    const keys = [...courseKeys(c.name), ...courseKeys(c.short)];
+    return { ...c, key: keys.find(k => byKey.has(k)) ?? byName.get(nameKey(c.name)) ?? keys[0] ?? null };
+  });
   const terms = uz.filter(c => byKey.has(c.key)).map(c => c.category);
   for (const c of uz) {
     if (!byKey.has(c.key) && terms.length && !terms.includes(c.category)) continue;

@@ -18,11 +18,16 @@ function nextTermName(name) {
   return t === 'Güz' ? `${a}-${b} Bahar` : t === 'Bahar' ? `${a}-${b} Yaz` : `${+a + 1}-${+b + 1} Güz`;
 }
 
+const TRANSCRIPT = '/Ogrenci/Ogr0204/Default.aspx?lang=tr-TR';
 export async function plan() {
-  const [t, m] = await Promise.allSettled([ubs.page('/Ogrenci/Ogr0204/Default.aspx?lang=tr-TR'), ortam.mufredat()]);
+  const [t, m] = await Promise.allSettled([ubs.page(TRANSCRIPT), ortam.mufredat()]);
   if (t.status === 'rejected') throw t.reason;
-  const tr = t.value;
+  let tr = t.value;
+  // UBS bazen dönemleri olmayan bir transkript sayfası veriyor: bir kez yeniden istenir, yine boşsa hata verilir
+  // (boş sonuç önbelleğe yazılırsa ekran 0 kredi ve boş GNO ile açılıyordu).
+  if (tr.kind === 'transcript' && !tr.terms.length) tr = await ubs.page(TRANSCRIPT);
   if (tr.kind !== 'transcript') throw new Error('Transkript okunamadı');
+  if (!tr.terms.length) throw new Error('Transkript UBS\'den boş geldi, birazdan yeniden dene');
 
   // Notlu bütün denemeler, zaman sırasıyla (aynı dersin sonraki denemesi öncekinin yerine geçer)
   const attempts = tr.terms.flatMap((s, ti) => s.courses.filter(c => GRADES.has(c.grade))

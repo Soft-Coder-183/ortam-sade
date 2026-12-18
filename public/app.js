@@ -3570,7 +3570,7 @@ const subnav = ({ group, sub }) => group.list ? (sub ? `<a class="btn wc-back su
 let seq = 0;
 let lastHtml = '';
 let lastPage = '';            // en son açılan (giriş ekranı dışındaki) sayfa: misafir giriş ekranından geri dönünce oraya gider
-async function render(quiet = false) {
+async function render(quiet = false, tries = 0) {
   if (/^#\/(hos-geldin|giris)/.test(location.hash)) return renderWelcome();
   document.body.classList.remove('welcome', 'lgs');
   const r = route();
@@ -3586,7 +3586,10 @@ async function render(quiet = false) {
     const body = await views[r.key](r, ctx);
     const html = subnav(r) + (loginStale ? `<div class="banner">Oturum kapalı, son kaydedilen veri gösteriliyor. ${loginButton('Giriş yap', loginStale)}</div>` : '') + body;
     clearTimeout(loading);
-    if (my !== seq || (quiet && html === lastHtml)) return;
+    // Sunucu eski veriyi verip arka planda yeniliyorsa sessizce yeniden sorulur; yenileme sürdükçe (yavaş UBS gibi) 3 sn arayla en çok 6 kez.
+    const again = () => { if (needsRefresh && my === seq && tries < 6) setTimeout(() => my === seq && render(true, tries + 1), 3000); };
+    if (my !== seq) return;
+    if (quiet && html === lastHtml) return again();
     // Sessiz yenilemede açık bölümler açık kalsın
     const open = [...$view.querySelectorAll('details[open]')].map(d => d.dataset.lazy || d.dataset.mail || d.dataset.keep).filter(Boolean);
     $view.innerHTML = lastHtml = html;
@@ -3596,8 +3599,7 @@ async function render(quiet = false) {
     if (!quiet) mvScroll();
     if (!quiet) recentAdd(location.hash, $view.querySelector('h1')?.textContent.trim());
     $view.querySelector('.subnav .on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
-    // Sunucu eski veriyi verip arka planda yeniliyorsa, bir kez sessizce tekrar sor.
-    if (needsRefresh && !quiet) setTimeout(() => my === seq && render(true), 3000);
+    again();
   } catch (e) {
     clearTimeout(loading);
     if (my !== seq || quiet) return;
@@ -3843,6 +3845,13 @@ document.addEventListener('click', async e => {
   setTimeout(poll, 2500);
 });
 setTimeout(() => checkUpdate(false), 3000);
+// Ortalama ve Ders Planı'nın verisi (UBS transkripti + Ortam müfredatı) yavaş gelir: hesap varsa uygulama açıldıktan biraz sonra
+// arka planda hazırlanır (en çok 6 saatte bir), ekran açılınca beklenmez.
+setTimeout(() => {
+  if (!hasAccount || Date.now() - stored('plan-hazir', 0) < 6 * 3600_000) return;
+  store('plan-hazir', Date.now());
+  fetch('/api/plan').catch(() => {});
+}, 15_000);
 
 // ---------- İlk açılış: giriş ekranı ----------
 // Kayıtlı giriş bilgisi yoksa uygulama giriş ekranıyla açılır (#/giris; menü gizli). Bilgisayarda ve web arayüzünde solda marka
