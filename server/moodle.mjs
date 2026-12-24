@@ -6,14 +6,7 @@ import { SITES, getPage, getFile, fileName, ExternalRedirect } from './session.m
 export const decode = s => String(s ?? '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
   .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, ' ').trim();
 const txt = s => (s ?? '').replace(/\s+/g, ' ').trim();
-// Bölüm özeti: satır ve madde sınırları korunur (liste maddeleri "• " ile), kısaltılmaz.
-const lines = el => {
-  const c = el.clone();
-  c.find('br').replaceWith('\n');
-  c.find('li').prepend('\n• ');
-  c.find('li, p, div, h1, h2, h3, h4, h5, h6, tr').append('\n');
-  return c.text().split('\n').map(txt).filter(Boolean).join('\n').slice(0, 6000);
-};
+const decodeURIComponentSafe = s => { try { return decodeURIComponent(s); } catch { return s; } };
 
 const instances = {};
 export const moodle = site => (instances[site] ??= create(site));
@@ -34,6 +27,65 @@ function create(site) {
     sesskey = (html.match(/"sesskey":"([^"]+)"/) || [])[1];
     if (!sesskey) throw new Error('Moodle oturum anahtarı bulunamadı');
   }
+
+  // Moodle'dan gelen içeriği (açıklama, bölüm özeti, etkinlik sayfası) güvenli ve sade HTML'e çevirir. Hiçbir içerik sessizce
+  // atılmaz ve kısaltılmaz: tablo, liste, üstü çizili yazı ve bağlantı korunur, gömülü video/çerçeve bağlantı olur.
+  function clean($, root) {
+    const link = (href, label) => $('<a target="_blank" rel="noopener noreferrer"></a>').attr('href', href).html(label);
+    const abs = v => { try { return new URL(v, BASE); } catch { return null; } };
+    const web = u => !!u && /^https?:$/.test(u.protocol);
+    root.find('.sr-only,.accesshide,.hidden,[hidden],.visually-hidden').remove();
+    // Gömülü içerik: çerçeve, video, ses. Bağlantının içindeyse o bağlantı yeter.
+    root.find('iframe,object,embed,video,audio').each((_, el) => {
+      const e = $(el);
+      if (e.parents('object,video,audio').length) return;                     // dıştaki öğeyle birlikte değişir
+      const src = [e.attr('src'), e.attr('data'), ...e.find('source[src],embed[src]').map((_, x) => $(x).attr('src')).get()].find(Boolean);
+      const u = src ? abs(src) : null;
+      if (!web(u)) return void e.replaceWith(e.text().trim() ? $('<span></span>').text(txt(e.text())) : '');
+      const name = txt(e.attr('title')) || (u.origin === BASE ? txt(decodeURIComponentSafe(u.pathname.split('/').pop())) : u.host);
+      const p = $('<p></p>').append(link(u.href, $('<i></i>').text(`${/^(video|audio)$/.test(el.tagName) ? (el.tagName === 'video' ? 'Video' : 'Ses') : 'Gömülü içerik'}: ${name}`).html()));
+      e.replaceWith(p);
+    });
+    // Formlar burada gönderilmez; arama/abonelik gibi araçlar çıkar, içinde yazı olan formun yazısı (ör. anket seçenekleri) kalır
+    root.find('.simplesearchform,.urlselect,form[action*="/search"],form[action*="switchrole"],form[action*="subscribe"],.commentsarea,.comment-area,[class*=comment-ctrl]').remove();
+    root.find('script,style,link,meta,noscript,template,input,select,button,textarea').remove();
+    root.find('form').each((_, f) => { $(f).replaceWith($('<div></div>').html($(f).html() ?? '')); });
+    root.find('tr').filter((_, tr) => !$(tr).find('tr').length && /___\w+___/.test($(tr).text())).remove();   // yorum şablonu kalıntısı
+    // Biçim yalnızca style ile verilmişse anlamı etikete taşınır (iptal edilen madde üstü çizili kalmalı)
+    root.find('[style]').each((_, el) => {
+      const st = $(el).attr('style');
+      if (/line-through/i.test(st)) $(el).html(`<s>${$(el).html()}</s>`);
+      if (/font-weight\s*:\s*(bold|[6-9]00)/i.test(st)) $(el).html(`<b>${$(el).html()}</b>`);
+    });
+    root.find('img').each((_, el) => {
+      const src = $(el).attr('src') || '', u = abs(src), alt = txt($(el).attr('alt'));
+      if (/^data:image\/(png|jpe?g|gif|webp);/i.test(src)) return;
+      if (u?.origin === BASE && PLUGINFILE.test(u.pathname)) return void $(el).attr('src', `/api/file/moodle?site=${site}&path=${encodeURIComponent(u.pathname)}`);
+      if (web(u) && u.origin !== BASE && !$(el).closest('a').length) return void $(el).replaceWith(link(u.href, $('<i></i>').text(alt || `Görsel: ${u.host}`).html()));
+      $(el).replaceWith($('<span></span>').text(alt));                        // Moodle'ın kendi simgeleri: yalnızca adı
+    });
+    root.find('a').each((_, el) => {
+      const a = $(el), u = a.attr('href') ? abs(a.attr('href')) : null, label = a.html() ?? '';
+      if (a.attr('target') === '_blank' && a.attr('rel') === 'noopener noreferrer' && web(u) && u.origin !== BASE) return;
+      if (u && u.origin === BASE && (PLUGINFILE.test(u.pathname) || SEBCONF.test(u.pathname + u.search)) && !/\.(mp4|m4v|mov|avi|wmv|webm|mkv)$/i.test(u.pathname))
+        a.replaceWith($('<button class="att"></button>').attr('data-mfile', PLUGINFILE.test(u.pathname) ? u.pathname : u.pathname + u.search).attr('data-site', site).html(label));
+      else if (u && /^sebs?:$/.test(u.protocol))     // "Safe Exam Browser'ı başlat": bilgisayardaki SEB uygulamasını açar
+        a.replaceWith($('<a class="seb"></a>').attr('href', u.href).html(label));
+      else if (u && u.origin === BASE && PAGE.test(u.pathname + u.search))
+        a.replaceWith($('<a class="mlink" href="#"></a>').attr('data-mpage', u.pathname + u.search).attr('data-site', site).html(label));
+      else if (web(u) || u?.protocol === 'mailto:') a.replaceWith(link(u.href, label));     // tanınmayan sayfa okulun sitesinde açılır
+      else a.replaceWith(label);
+    });
+    const KEEP = /^(colspan|rowspan|start|src|alt|href|target|rel|data-mfile|data-mpage|data-site|class)$/;
+    root.find('*').each((_, el) => {
+      for (const a of Object.keys(el.attribs || {})) if (!KEEP.test(a) || (a === 'href' && el.tagName !== 'a') || (a === 'src' && el.tagName !== 'img') || (a === 'class' && !/^(att|mlink|seb)$/.test(el.attribs.class))) $(el).removeAttr(a);
+    });
+    for (let i = 0; i < 4; i++) root.find('div,span,p,li,ul,table,tr').filter((_, el) => !txt($(el).text()) && !$(el).find('img,button').length).remove();
+    return (root.html() ?? '').trim();
+  }
+  // Seçilen öğelerin (iç içe olanların yalnızca dıştakinin) sadeleştirilmiş içeriği
+  const cleanAll = ($, els) => els.filter((_, e) => !$(e).parents().filter((_, p) => els.is(p)).length)
+    .map((_, e) => clean($, $(e).clone())).get().filter(h => h && (txt(cheerio.load(h, null, false).text()) || /<img/.test(h))).join('');
 
   // calls: [[metot, argümanlar], ...] -> her çağrının verisi (hatalıysa null)
   async function call(calls) {
@@ -82,16 +134,16 @@ function create(site) {
         const name = $(b).attr('data-block');
         if (STD_BLOCKS.has(name)) return;
         const body = $(b).find('.card-text, .content').first();
-        const text = txt(body.text()).slice(0, 600);
+        const text = txt(body.text());
         if (!text) return;
         blocks.push({ title: txt($(b).find('h5, h3, .card-title').first().text()) || 'Duyuru', text,
-          links: body.find('a[href]').map((_, a) => ({ text: txt($(a).text()) || $(a).attr('href'), url: $(a).attr('href') })).get().slice(0, 8) });
+          links: body.find('a[href]').map((_, a) => ({ text: txt($(a).text()) || $(a).attr('href'), url: $(a).attr('href') })).get() });
       });
       // Ön sayfadaki site duyuruları ve konu metni
       $('#site-news-forum .forumpost, #frontpage-news-forum .forumpost, .sitetopic .no-overflow').each((_, p) => {
-        const text = txt($(p).find('.post-content-container, .content, .posting').first().text() || $(p).text()).slice(0, 600);
+        const text = txt($(p).find('.post-content-container, .content, .posting').first().text() || $(p).text());
         if (text) blocks.push({ title: txt($(p).find('h3, h4, .subject').first().text()) || 'Site duyurusu', text,
-          links: $(p).find('a[href]').map((_, a) => ({ text: txt($(a).text()) || $(a).attr('href'), url: $(a).attr('href') })).get().slice(0, 8) });
+          links: $(p).find('a[href]').map((_, a) => ({ text: txt($(a).text()) || $(a).attr('href'), url: $(a).attr('href') })).get() });
       });
     };
     await read('/my/');
@@ -116,17 +168,22 @@ function create(site) {
         const type = (($(a).attr('class') || '').match(/modtype_(\w+)/) || [])[1];
         const cmid = Number(($(a).attr('id') || '').replace('module-', '')) || null;
         if (type === 'label') {
-          const text = txt($(a).find('.contentwithoutlink, .no-overflow').first().text());
-          return text ? [{ type, cmid, text }] : [];
+          const html = cleanAll($, $(a).find('.contentwithoutlink, .activity-altcontent, .no-overflow'));
+          return html ? [{ type, cmid, html }] : [];
         }
         const link = $(a).find('a.aalink, .activityinstance a').first();
         const name = txt(link.find('.instancename').clone().children().remove().end().text()) || txt(link.text());
-        if (!name) return [];
+        // Açıklama, tarihler ve erişim koşulu; adı olmayan etkinlik (ör. içeriği sayfada açık duran klasör) içeriğiyle gösterilir
+        const desc = cleanAll($, $(a).find('.contentafterlink, .activity-altcontent, .activity-description, [data-region=activity-dates], .availabilityinfo'));
+        if (!name) {
+          const html = cleanAll($, $(a).find('.contentwithoutlink')) || desc;
+          return html ? [{ type: 'label', cmid, html }] : [];
+        }
         return [{ type, cmid, name, kind: type === 'resource' ? fileKind($(a).find('img').first().attr('src')) : null,
-          desc: txt($(a).find('.contentafterlink').text()).slice(0, 300), url: link.attr('href') || '' }];
+          desc, url: link.attr('href') || '' }];
       }).get();
       const name = txt($(s).find('.sectionname').first().text()) || ($(s).attr('id') === 'section-0' || $(s).attr('data-sectionid') === '0' ? 'Genel' : '');
-      const summary = lines($(s).find('.summary').first());
+      const summary = cleanAll($, $(s).find('.summary').first());
       return items.length || summary ? [{ name, summary, items }] : [];
     }).get();
     return { id: Number(id), title: txt($('.page-header-headings h1, h1').first().text()), sections };
@@ -145,33 +202,7 @@ function create(site) {
     // adresi döner, arayüz "Uzak'ta aç" bağlantısıyla gösterir (formlar burada gönderilmez).
     const actions = [...new Set(main.find('form button[type=submit], form input[type=submit], form button:not([type])').map((_, b) =>
       txt($(b).text()) || txt($(b).attr('value'))).get().filter(t => t && t.length < 60))].slice(0, 4);
-    main.find('script,style,link,meta,noscript,iframe,object,embed,video,audio,form,input,select,button,textarea,.commentsarea,.comment-area,[class*=comment-ctrl]').remove();
-    main.find('.sr-only,.accesshide,.hidden,[hidden],.visually-hidden').remove();
-    main.find('tr').filter((_, tr) => !$(tr).find('tr').length && /___\w+___/.test($(tr).text())).remove();   // yorum şablonu kalıntısı
-    main.find('img').each((_, el) => {
-      const u = new URL($(el).attr('src') || '', BASE);
-      if (u.origin === BASE && PLUGINFILE.test(u.pathname)) $(el).attr('src', `/api/file/moodle?site=${site}&path=${encodeURIComponent(u.pathname)}`);
-      else $(el).remove();
-    });
-    main.find('a').each((_, el) => {
-      let u;
-      try { u = new URL($(el).attr('href') || '', BASE); } catch { u = null; }
-      const label = $(el).html();
-      if (u && u.origin === BASE && (PLUGINFILE.test(u.pathname) || SEBCONF.test(u.pathname + u.search)))
-        $(el).replaceWith($('<button class="att"></button>').attr('data-mfile', PLUGINFILE.test(u.pathname) ? u.pathname : u.pathname + u.search).attr('data-site', site).html(label));
-      else if (u && /^sebs?:$/.test(u.protocol))     // "Safe Exam Browser'ı başlat": bilgisayardaki SEB uygulamasını açar
-        $(el).replaceWith($('<a class="seb"></a>').attr('href', u.href).html(label));
-      else if (u && u.origin === BASE && PAGE.test(u.pathname + u.search))
-        $(el).replaceWith($('<a class="mlink" href="#"></a>').attr('data-mpage', u.pathname + u.search).attr('data-site', site).html(label));
-      else if (u && /^https?:$/.test(u.protocol) && u.origin !== BASE)
-        $(el).replaceWith($('<a target="_blank" rel="noopener noreferrer"></a>').attr('href', u.href).html(label));
-      else $(el).replaceWith(label ?? '');
-    });
-    const KEEP = /^(colspan|rowspan|src|href|target|rel|data-mfile|data-mpage|data-site|class)$/;
-    main.find('*').each((_, el) => {
-      for (const a of Object.keys(el.attribs || {})) if (!KEEP.test(a) || (a === 'class' && !/^(att|mlink|seb)$/.test(el.attribs.class))) $(el).removeAttr(a);
-    });
-    for (let i = 0; i < 4; i++) main.find('div,span,p,li,ul,table,tr').filter((_, el) => !txt($(el).text()) && !$(el).find('img,button').length).remove();
+    clean($, main);
     return { title, html: main.html() || '', actions, source: BASE + path };
   }
 

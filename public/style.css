@@ -352,7 +352,16 @@ a.course-row:hover .go { color: var(--accent); }
 .mitems { padding-top: 4px; padding-bottom: 4px; }
 .mi { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .mi:last-child { border-bottom: 0; }
-.mi.label { color: var(--muted); white-space: pre-line; font-size: .92rem; }
+.mi.label { font-size: .92rem; }
+/* Uzak açıklamaları: tablo, liste ve üstü çizili yazıyla, kısaltılmadan */
+.mdesc { font-size: .92rem; overflow-x: auto; overflow-wrap: anywhere; }
+.card.mdesc { margin-bottom: 10px; }
+.mdesc > :first-child { margin-top: 0; } .mdesc > :last-child { margin-bottom: 0; }
+.mdesc td, .mdesc th { overflow-wrap: normal; }
+.mi > .mdesc, .mi-desc > .mdesc { margin: 6px 0 0 27px; }
+.mi-desc { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.mi-desc:last-child { border-bottom: 0; }
+.mi-desc > .mi { padding: 0; border: 0; }
 .mi-main { display: inline-flex; align-items: flex-start; gap: 9px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 550;
   text-align: left; cursor: pointer; text-decoration: none; }
 .mi-main .ic, details.mi > summary .ic { color: var(--muted); margin-top: 2px; }
@@ -1290,7 +1299,6 @@ body.lgs main { padding: 0; max-width: none; }
 .rz-rules ul { margin: 8px 0 0; padding-left: 18px; font-size: .9rem; line-height: 1.5; }
 @media (max-width: 1100px) { .rz-wrap { grid-template-columns: minmax(0, 1fr); } }
 
-.sec-sum { white-space: pre-line; }
 
 /* Ekstralar (ve okul açılmadan önceki hafta Açılan Dersler): sınav takvimindeki gibi dönen mavi–kırmızı–sarı çerçeve ve renkli simge */
 .glow-defs { position: absolute; width: 0; height: 0; overflow: hidden; }

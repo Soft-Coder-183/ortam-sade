@@ -543,25 +543,28 @@ const VIDEO = /^(mpeg|video|quicktime|avi|wmv|flash)$/;
 // site: 'uzak' ya da 'uzakydb' (ikisi de Moodle; aynı görünüm).
 async function courseUzak(c, { sub = false, site = 'uzak' } = {}) {
   const u = await api(`${site}-course?id=` + c.uzak.id);
-  const sections = sub ? u.sections.filter(s => s.items.length) : u.sections;
+  const sections = sub ? u.sections.filter(s => s.items.length || s.summary) : u.sections;
   // Notlar: Moodle not raporu (öğrencinin kendi notları), açınca yüklenir. UZAKYDB'de bu satırı ydbCourse ekler.
   const notes = site === 'uzak' ? `<div class="card mitems">${lazy(`mpage:uzak:/grade/report/user/index.php?id=${c.uzak.id}`, `${icon('clipboard')}<span>Notlar</span>`, 'mi')}</div>` : '';
   if (!sections.length) return notes + '<div class="card msg">Bu derste Uzak\'ta içerik yok.</div>';
   const h = sub ? 'h3' : 'h2';
-  return notes + sections.map(s => `<${h}>${esc(s.name)}</${h}>${s.summary ? `<p class="muted sec-sum">${esc(s.summary)}</p>` : ''}
-    <div class="card mitems">${s.items.map(i => uzakItem(i, site)).join('') || '<span class="muted">Bu bölüm boş.</span>'}</div>`).join('');
+  return notes + sections.map(s => `<${h}>${esc(s.name)}</${h}>${s.summary ? `<div class="card rich mdesc" data-mbox>${s.summary}</div>` : ''}
+    ${s.items.length || !s.summary ? `<div class="card mitems">${s.items.map(i => uzakItem(i, site)).join('') || '<span class="muted">Bu bölüm boş.</span>'}</div>` : ''}`).join('');
 }
 
 function uzakItem(i, site = 'uzak') {
-  if (i.type === 'label') return `<div class="mi label">${esc(i.text)}</div>`;
-  const desc = i.desc ? `<div class="muted small">${esc(i.desc)}</div>` : '';
+  // html ve desc sunucuda temizlenmiş HTML'dir (server/moodle.mjs clean)
+  if (i.type === 'label') return `<div class="mi label rich mdesc" data-mbox>${i.html ?? esc(i.text)}</div>`;
+  const desc = i.desc ? `<div class="rich mdesc" data-mbox>${i.desc}</div>` : '';
   if (i.type === 'resource' && VIDEO.test(i.kind || ''))      // büyük video dosyaları okulun sitesinde oynatılır
     return `<div class="mi"><a class="mi-main" href="${esc(/^https?:\/\//.test(i.url) ? i.url : '#')}" target="_blank" rel="noopener">${icon(KIND_ICON[i.kind])}<span>${esc(i.name)} <span class="muted small">(Uzak'ta açılır)</span></span></a>${desc}</div>`;
   if (i.type === 'resource') return `<div class="mi"><button class="mi-main" data-file="/api/file/moodle?site=${site}&amp;cm=${i.cmid}"
     data-kind="${esc(i.kind || '')}" data-title="${esc(i.name)}">${icon(KIND_ICON[i.kind] || 'paperclip')}<span>${esc(i.name)}</span></button>${desc}</div>`;
   if (i.type === 'url') return `<div class="mi"><button class="mi-main" data-ulink="${i.cmid}" data-site="${site}">${icon('link')}<span>${esc(i.name)}</span></button>${desc}</div>`;
-  return lazy(`mpage:${site}:/mod/${i.type}/view.php?id=${i.cmid}`,
-    `${icon(MOD_ICON[i.type] || 'dot')}<span>${esc(i.name)}</span> <span class="pill gray">${esc(MOD[i.type] || i.type)}</span>`, 'mi', desc);
+  // Açıklama satır kapalıyken de görünür (Uzak'taki gibi)
+  const row = lazy(`mpage:${site}:/mod/${i.type}/view.php?id=${i.cmid}`,
+    `${icon(MOD_ICON[i.type] || 'dot')}<span>${esc(i.name)}</span> <span class="pill gray">${esc(MOD[i.type] || i.type)}</span>`, 'mi');
+  return desc ? `<div class="mi-desc">${row}${desc}</div>` : row;
 }
 
 // Piazza: gönderiler (açılınca içerik ve yanıtlar) ve kaynaklar.
@@ -710,7 +713,7 @@ async function openLazy(el) {
 // Etkinlik sayfasının içindeki başka bir etkinlik bağlantısı (ör. duyuru konusu) aynı kutuda açılır; "← Geri" ile dönülür.
 const mpageHistory = new WeakMap();
 async function openMpage(link) {
-  const box = link.closest('.lz');
+  const box = link.closest('.lz, [data-mbox]');       // etkinlik sayfası ya da açıklama kutusu
   const stack = mpageHistory.get(box) ?? [];
   stack.push(box.innerHTML);
   mpageHistory.set(box, stack);
@@ -3696,7 +3699,7 @@ $view.addEventListener('click', e => {
   const mlink = e.target.closest('a[data-mpage]');
   if (mlink) { e.preventDefault(); return openMpage(mlink); }
   const mback = e.target.closest('[data-mback]');
-  if (mback) { const box = mback.closest('.lz'); box.innerHTML = mpageHistory.get(box)?.pop() ?? box.innerHTML; return; }
+  if (mback) { const box = mback.closest('.lz, [data-mbox]'); box.innerHTML = mpageHistory.get(box)?.pop() ?? box.innerHTML; return; }
   const tab = e.target.closest('[data-tab]');
   if (tab) { const [k, v] = tab.dataset.tab.split(':'); state[k] = v; render(); }
   const day = e.target.closest('[data-day]');
