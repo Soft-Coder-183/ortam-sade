@@ -86,6 +86,7 @@ class Native(private val context: Context, private val onBackgroundDone: () -> U
 
     // ---------- giriş ----------
     @JavascriptInterface fun openLogin(id: Int, json: String) {
+        LoginBroker.pending?.invoke(Result.failure(Exception("Başka bir giriş penceresi açıldı")))
         LoginBroker.pending = { r -> r.onSuccess { done(id, JSONObject().put("cookies", it.first).put("typed", it.second ?: JSONObject.NULL)) }.onFailure { fail(id, it) } }
         context.startActivity(Intent(context, LoginActivity::class.java).putExtra("ayar", json).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }

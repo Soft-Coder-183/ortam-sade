@@ -14,6 +14,10 @@ const PDFJS = path.join(ROOT, 'node_modules', 'pdfjs-dist');   // PDF görüntü
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.wasm': 'application/wasm' };
 
+// Kayıtlı giriş bilgisi çözülmeden (PowerShell, 1-2 sn) hiçbir /api isteği yanıtlanmaz: erken açılan pencere kullanıcıyı
+// girişsiz sanıp giriş ekranını gösteriyordu.
+let started;
+const ready = new Promise(ok => { started = ok; });
 hooks.shutdown = () => { console.log('\nUygulama arayüzden kapatıldı.'); process.exit(0); };
 
 // Yalnızca bu bilgisayardaki uygulama sayfası konuşabilsin: Host başlığı (DNS rebinding'e karşı) ve
@@ -45,6 +49,7 @@ const srv = http.createServer(async (req, res) => {
 
   if (url.pathname.startsWith('/api/')) {
     if (req.method === 'POST' && !trustedPost(req, url.pathname === '/api/webmail/upload')) return send(403, { error: 'İzin verilmeyen istek' });
+    await ready;
     const r = await handleApi({ method: req.method, url, cookie: req.headers.cookie || '', readBody: max => readBody(req, max) })
       .catch(e => { console.error(url.pathname, e); return { code: 500, body: { error: e.message } }; });
     return send(r.code, r.body, r.type, r.headers);
@@ -95,4 +100,4 @@ srv.listen(PORT, '127.0.0.1', () => {
 });
 await new Promise(ok => srv.once('listening', ok));          // arka plan işleri yalnızca bu kopya sunucuyu açabildiyse başlar
 
-await startBackground();
+await startBackground().finally(started);

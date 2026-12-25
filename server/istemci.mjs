@@ -5,7 +5,8 @@
 // yöneticisi isteklerin ETÜ Ortam / ETÜ Cep'ten geldiğini ve kodun nerede olduğunu görebilir.
 //
 // Fren (siteye göre): üst üste ikinci hatadan (ağ hatası, 5xx, 429) sonra o siteye bir süre istek gönderilmez; süre her yeni
-// hatada ikiye katlanır (15 sn, 30 sn, 1 dk … en çok 30 dk), ilk başarılı yanıtta sıfırlanır. Ayrıca bir siteye dakikada
+// hatada ikiye katlanır (15 sn, 30 sn, 1 dk … en çok 30 dk; hiç yanıt gelmediyse çoğunlukla cihaz çevrimdışıdır, en çok 30 sn:
+// yoksa internet gelince uygulama yarım saat boş kalıyordu), ilk başarılı yanıtta sıfırlanır. Ayrıca bir siteye dakikada
 // 120'den çok istek gönderilmez: bir hata döngüye girse de okulun sunucusu sürekli istek almaz.
 import { current } from './update.mjs';
 
@@ -13,7 +14,8 @@ const BRAND = globalThis.Native ? 'EtuCep' : 'OrtamSade';
 export const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36 ' +
   `${BRAND}/${current} (+https://github.com/Soft-Coder-183/ortam-sade)`;
 
-const BASE_WAIT = 15_000, MAX_WAIT = 30 * 60_000;
+const BASE_WAIT = 15_000, MAX_WAIT = 30 * 60_000, OFFLINE_WAIT = 30_000;
+const HEAD_WAIT = 45_000;           // yanıt başlamazsa istek bırakılır (gövdenin inmesi beklenir)
 const PER_MINUTE = 120;
 const hosts = new Map();            // host -> { fails, until, times: [] }
 
@@ -43,13 +45,13 @@ export function before(host, now = Date.now()) {
   s.times.push(now);
 }
 
-// Yanıttan sonra: ok=false ise hata sayılır.
-export function after(host, ok, now = Date.now()) {
+// Yanıttan sonra: ok=false ise hata sayılır (offline: sunucudan hiç yanıt gelmedi).
+export function after(host, ok, now = Date.now(), offline = false) {
   const s = stateOf(host);
   if (ok) { s.fails = 0; s.until = 0; return; }
-  s.fails++;
+  s.fails = offline ? Math.min(s.fails + 1, 3) : s.fails + 1;
   if (s.fails >= 2) {
-    const wait = Math.min(MAX_WAIT, BASE_WAIT * 2 ** (s.fails - 2));
+    const wait = Math.min(offline ? OFFLINE_WAIT : MAX_WAIT, BASE_WAIT * 2 ** (s.fails - 2));
     s.until = now + wait;
     console.error(`${host}: üst üste ${s.fails}. hata, ${Math.round(wait / 1000)} sn ara verildi`);
   }
@@ -61,13 +63,19 @@ const bad = status => status >= 500 || status === 429;
 export async function guardedFetch(url, opts = {}) {
   const host = new URL(url).host;
   before(host);
+  const stop = new AbortController();
+  // Büyük gönderimde (posta eki) yanıt ancak yükleme bitince başlar: orada süre sınırı yok
+  const timer = opts.body?.length > 100_000 || (opts.body && typeof opts.body !== 'string') ? null
+    : setTimeout(() => stop.abort(new DOMException('geç yanıt', 'TimeoutError')), HEAD_WAIT);
   try {
-    const res = await fetch(url, { ...opts, headers: { 'User-Agent': UA, ...opts.headers } });
+    const res = await fetch(url, { signal: stop.signal, ...opts, headers: { 'User-Agent': UA, ...opts.headers } });
     after(host, !bad(res.status));
     return res;
   } catch (e) {
-    after(host, false);
+    after(host, false, Date.now(), true);
     throw e;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

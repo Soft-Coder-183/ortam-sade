@@ -36,7 +36,7 @@ async function sayfa(b, { w, h, telefon = false, tema = 'light', hazirlik = '' }
   return p;
 }
 
-const b = await chromium.launch({ channel: 'chrome', args: ['--force-color-profile=srgb'] });
+const b = await chromium.launch(process.env.CHROME_YOLU ? { executablePath: process.env.CHROME_YOLU } : { channel: 'chrome', args: ['--force-color-profile=srgb'] });
 
 // 1) Windows: Ana Sayfa
 let p = await sayfa(b, { w: 1440, h: 900 });

@@ -15,6 +15,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
   `npm run mobil` + `mobile/android` içinde `gradlew :app:assembleGithubRelease` (Play paketi: `:app:bundlePlayRelease`;
   JAVA_HOME = Android Studio `jbr`). İki dağıtım var: `github` (APK, uygulama içi güncelleyici) ve `play` (AAB, güncelleyici ve
   `REQUEST_INSTALL_PACKAGES`/pil izni yok; `Native.dagitim()`, `IS_PLAY`). Ayrıntı `PLAY.md`
+- **Testler:** `npm test` (giriş, oturum, önbellek, hatırlatma; sahte okul siteleri, gerçek istek yok, birkaç saniye). `server/` değişince koş.
 - Sözdizimi: `node --check public/app.js` (ve değişen `.mjs`)
 - **Tanıtım videosu:** `npm run tanitim` → `dist\tanitim\OrtamSade-tanitim.mp4` (sahte veri, 3100 portu; ffmpeg ve uv gerekir).
   Tek sahne: `node tanitim/yap.mjs kayit 04-dersler`, sonra `node tanitim/yap.mjs birlestir`

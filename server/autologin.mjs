@@ -3,12 +3,13 @@
 // yalnızca başarılıysa sitenin oturumunun yerine geçer (başarısız deneme mevcut oturumu bozmaz).
 // Hesap kilitlenmesin diye: şifresi reddedilen site, kullanıcı bilgileri yeniden girene kadar otomatik denenmez.
 import * as cheerio from 'cheerio';
-import { SITES, rawFetch, newJar, commitJar, aliveState, markAlive, setRelogin } from './session.mjs';
+import { SITES, rawFetch, newJar, commitJar, aliveState, markAlive, loggedIn, setRelogin } from './session.mjs';
 import * as credentials from './credentials.mjs';
 
 const FORM = { 'Content-Type': 'application/x-www-form-urlencoded' };
 const form = fields => new URLSearchParams(fields).toString();
 const RETRY_GAP = 30_000;                 // aynı siteye otomatik deneme aralığı (ağ hatalarında)
+const LOGIN_WAIT = 30_000;                // giriş ekranı bir siteyi en çok bu kadar bekler; giriş arka planda sürer
 
 // Site içi yönlendirmeleri izler (Moodle girişten sonra ?testsession=… ara adımıyla yönlendirir).
 async function follow(site, res, jar) {
@@ -103,18 +104,20 @@ export function loginSite(site, creds) {
   return promise;
 }
 
-// Giriş ekranından: doğrudan girilebilen tüm sitelere paralel giriş. Bilgiler en az bir sitede
-// kabul edildiyse (ya da hiçbir yerde açıkça reddedilmediyse) kaydedilir.
+const late = site => new Promise(r => setTimeout(r, LOGIN_WAIT, { ok: false, error: `${SITES[site].name} geç yanıt veriyor, açınca girilir` }).unref?.());
+
+// Giriş ekranından: doğrudan girilebilen tüm sitelere paralel giriş. Bilgiler en az bir sitede kabul edildiyse kaydedilir
+// (hiçbir siteye ulaşılamadıysa kaydedilmez: ekran "olmadı" derken uygulama kendini girilmiş sayıyordu).
 // Yalnızca kullanılınca girilen siteler (UZAKYDB) burada denenmez: sonuçta { later: true } görünür, ekranı açılınca girilir.
 export async function loginAll(creds, remember) {
   blocked.clear();
   const sites = Object.keys(ADAPTERS).filter(s => !SITES[s].onDemand);
-  const results = Object.fromEntries(await Promise.all(sites.map(async s => [s, await loginSite(s, creds)])));
-  for (const s of Object.keys(ADAPTERS)) if (SITES[s].onDemand) results[s] = { ok: false, later: true };
-  const accepted = sites.some(s => results[s].ok);
-  const allRejected = sites.every(s => results[s].rejected);
-  if (accepted || !allRejected) await credentials.save(creds, remember);
-  return { saved: accepted || !allRejected, results };
+  const results = Object.fromEntries(await Promise.all(sites.map(async s => [s, await Promise.race([loginSite(s, creds), late(s)])])));
+  const saved = sites.some(s => results[s].ok);
+  // Yalnızca açılınca girilen sitede daha önce "Oturumu sil" denmişse işaret kalkar, yoksa ekranı açılınca girilmez
+  for (const s of Object.keys(ADAPTERS)) if (SITES[s].onDemand) { results[s] = { ok: false, later: true }; if (saved) loggedIn(s); }
+  if (saved) await credentials.save(creds, remember);
+  return { saved, results };
 }
 
 // Oturum düştüğünde (getPage ya da canlı tutma) kayıtlı bilgiyle sessiz yeniden giriş.

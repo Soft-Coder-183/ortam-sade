@@ -59,14 +59,15 @@ class LoginActivity : Activity() {
             val onSite = web.url?.startsWith(cfg.getString("base")) == true
             val pass = JSONObject.quote(cfg.getString("passwordField"))
             val user = if (cfg.isNull("userField")) "null" else JSONObject.quote(cfg.getString("userField"))
-            // Giriş bitti: şifre alanı kalmadı ya da adres artık giriş sayfasının adresi değil (Ortam'ın giriş sonrası sayfasında
-            // başka bir şifre alanı olabiliyordu; bu yüzden pencere "Kapat"a basılana kadar kapanmıyordu).
+            // Giriş bitti: şifre alanı kalmadı ya da giriş formu yok ve adres giriş sayfasının adresi değil (Ortam'ın giriş sonrası
+            // sayfasında başka bir şifre alanı olabiliyordu). Sayfanın kendisi yüklenmiş olmalı: bağlantı yavaşken boş sayfada da
+            // şifre alanı olmadığı için pencere giriş yapılmadan kapanıyordu; bağlantı hatası sayfası da giriş sayılmaz.
             val redir = if (cfg.isNull("loginRedirect")) "null" else JSONObject.quote(cfg.getString("loginRedirect"))
             // Alan değerleri uygulamaya döndürülmez; yalnızca sayfa içinde "kullanıcı yazıyor mu" diye bakılır.
             val js = "(function(){var p=document.querySelector($pass),u=$user&&document.querySelector($user),r=$redir;" +
-                "var off=!!r&&!new RegExp(r,'i').test(location.pathname+location.search)&&!(u&&u.value);" +
-                "var f=!!document.querySelector('#login_form');" +
-                "return JSON.stringify({done:document.readyState!=='loading'&&(!p||off)&&!(f&&r&&new RegExp(r,'i').test(location.pathname)&&p)})})()"
+                "var on=location.protocol==='https:'&&location.href.indexOf(${JSONObject.quote(cfg.getString("base"))})===0&&document.readyState==='complete';" +
+                "var off=!!r&&!u&&!new RegExp(r,'i').test(location.pathname+location.search);" +
+                "return JSON.stringify({done:on&&(!p||off)})})()"
             web.evaluateJavascript(js) { raw ->
                 val v = runCatching { JSONObject(JSONObject("{\"v\":$raw}").getString("v")) }.getOrNull()
                 streak = if (onSite && v?.optBoolean("done") == true) streak + 1 else 0
@@ -109,7 +110,8 @@ class LoginActivity : Activity() {
     }
 
     /**
-     * Giriş sayfası her yüklendiğinde boş alanlar kayıtlı bilgilerle doldurulur (kullanıcının yazdığı alana dokunulmaz).
+     * Giriş sayfası her yüklendiğinde boş alanlar kayıtlı bilgilerle doldurulur (kullanıcının yazdığı alana, başka bir hesabın
+     * adı yazılı forma dokunulmaz; e-posta alanı telefonca doldurulmuşsa şifre yine yazılır).
      * Düğmeye en çok bir kez basılır; düğme reCAPTCHA'lıysa önce reCAPTCHA'nın hazır olması beklenir (en çok ~10 sn), olmazsa basılmaz.
      * Doğrulama sorusu çıkarsa kullanıcı yanıtlar (atlatılmaz, çözülmez). Şifre yalnızca sitenin kendi sayfasına gider.
      */
@@ -124,8 +126,8 @@ class LoginActivity : Activity() {
             if(!u||!p) return 0;
             var set=function(el,v){var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(el,v);
               el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};
-            if(u.value) return 1;
-            set(u,a.user); if(!p.value) set(p,a.password);
+            if(u.value&&u.value.trim().toLowerCase()!==a.user.toLowerCase()) return 1;
+            if(!u.value) set(u,a.user); if(!p.value) set(p,a.password);
             var b=q(a.s);
             if(!a.press||!b||(a.c&&q(a.c))) return 1;
             var n=0, t=setInterval(function(){
@@ -145,9 +147,14 @@ class LoginActivity : Activity() {
         finish()
     }
 
-    /** Kapat: giriş penceresinde başarısızlık; sayfa penceresinde (stay) sonuç olarak o anki çerezler (girişten sonra yenilenmiş olabilir). */
-    private fun close() = end(if (stay) Result.success((if (filled) LoginBroker.cookies(cfg.getString("base")) else org.json.JSONArray()) to null)
-        else Result.failure(Exception("Giriş penceresi kapatıldı")))
+    /**
+     * Kapat: sonuç o anki çerezlerdir. Giriş penceresinde çerezleri çekirdek siteye sorar (session.mjs login): kullanıcı girdiyse
+     * oturum alınır, girmediyse giriş başarısız sayılır. Sayfa penceresinde (stay) yalnızca yeniden girildiyse çerez döner.
+     */
+    private fun close() {
+        val cookies = if (stay && !filled) JSONArray() else LoginBroker.cookies(cfg.getString("base"))
+        end(if (stay || cookies.length() > 0) Result.success(cookies to null) else Result.failure(Exception("Giriş penceresi kapatıldı")))
+    }
 
     @Deprecated("Android 12 ve öncesi") override fun onBackPressed() {
         if (web.canGoBack()) web.goBack() else close()

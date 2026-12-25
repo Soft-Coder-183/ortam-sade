@@ -5,6 +5,7 @@
 // md. 30 (ortalamalar, iki basamağa yuvarlanır), md. 32 (sınamalı/başarısız öğrencilerin yeni ders sınırları).
 import * as ubs from './ubs.mjs';
 import * as ortam from './ortam.mjs';
+import { LoginRequired } from './session.mjs';
 
 const GRADES = new Set(['AA', 'BA', 'BB', 'CB', 'CC', 'DC', 'DD', 'FF']);
 const IMPROVE = new Set(['CC', 'CB', 'BB', 'BA']);       // md. 25/3: bu notlarla tekrar, 5 ders hakkından düşer
@@ -19,8 +20,9 @@ function nextTermName(name) {
 }
 
 const TRANSCRIPT = '/Ogrenci/Ogr0204/Default.aspx?lang=tr-TR';
-export async function plan() {
-  const [t, m] = await Promise.allSettled([ubs.page(TRANSCRIPT), ortam.mufredat()]);
+// mufredat: api.mjs kayıtlı müfredatı da verebilen kendi işlevini geçirir (Ortam oturumu telefonda çoğu zaman kapalıdır)
+export async function plan(mufredat = ortam.mufredat) {
+  const [t, m] = await Promise.allSettled([ubs.page(TRANSCRIPT), mufredat()]);
   if (t.status === 'rejected') throw t.reason;
   let tr = t.value;
   // UBS bazen dönemleri olmayan bir transkript sayfası veriyor: bir kez yeniden istenir, yine boşsa hata verilir
@@ -63,7 +65,7 @@ export async function plan() {
   return {
     gano: tr.gano, totals: tr.totals, attempts, current,
     currentTerm: currentTerm?.name || '', nextTerm: nextTermName(currentTerm?.name || last?.name), currentSem, nextSem,
-    curriculum, curriculumError: m.status === 'rejected' ? m.reason.message : null,
+    curriculum, curriculumError: m.status === 'rejected' ? m.reason.message : null, curriculumLogin: m.status === 'rejected' && m.reason instanceof LoginRequired,
     programCredits,
     limits: programCredits ? { min: Math.floor(programCredits * 0.09), max: Math.ceil(programCredits * 0.16) } : null,
     improveUsed, improveMax: 5,

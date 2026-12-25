@@ -3,7 +3,7 @@
 // Daha önce açılmış bir ekranın son verisi anında döner, yenisi arka planda çekilir (X-Refreshing başlığı).
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { SITES, LoginRequired, login, keepAlive, getPage, isAlive, knownAlive, logout, sessionInfo, openPage, want } from './session.mjs';
+import { SITES, LoginRequired, login, keepAlive, getPage, isAlive, knownAlive, logout, dropSession, sessionInfo, openPage, want } from './session.mjs';
 import * as vault from './vault.mjs';
 import * as settings from './settings.mjs';
 import crypto from 'node:crypto';
@@ -27,13 +27,16 @@ import * as rez from './rezervasyon.mjs';
 import * as toplu from './toplu.mjs';
 
 const CACHE_DIR = '.cache/api';
-const CACHE_VER = 21;            // ayrıştırıcıların çıktısı değişince artır: eski kayıtlar açılışta silinir
+const CACHE_VER = 22;            // ayrıştırıcıların çıktısı değişince artır: eski kayıtlar açılışta silinir
 const STALE_AFTER = 20_000;      // varsayılan: kayıtlı veri hemen gösterilir, bu süreden eskiyse arka planda yenilenir
 // Seyrek değişen bilgiler okulun sunucusuna her açılışta sorulmaz (dakika cinsinden).
 const STALE_MIN = { exams: 10, schedule: 30, courses: 30, course: 360, derslerim: 10, mufredat: 60, bilgilerim: 60, notlar: 10,
   ortak: 60, 'yabanci-dil': 60, odeme: 60, adres: 60, cap: 60, 'ortam-acilan': 360, 'ortam-basvuru': 10, 'etu-takvim': 1440, 'etu-fakulteler': 1440, 'etu-kadro': 1440, 'etu-kadro-bolum': 1440, 'uzak-course': 10, 'piazza-resources': 30, 'uzakydb-course': 10, ubs: 5, plan: 10,
   'ortam-duyuru': 30, 'uzakydb-ek': 360, hatirlatmalar: 360 };
 const staleAfter = name => (STALE_MIN[name] ?? 0) * 60_000 || STALE_AFTER;
+// Birden çok siteden toplanan verinin (Derslerim, ders planı) bir kaynağı alınamamış: kısa süre saklanır, giriş yapılınca hemen yenilenir
+const PARTIAL_AFTER = 2 * 60_000;
+const partial = d => !!d && (!!d.curriculumError || (!!d.sources && Object.values(d.sources).some(s => s !== 'ok')));
 
 // İndirilen dosyalar: tarayıcıda yalnızca PDF ve resim olduğu gibi açılır; diğer her şey (ör. bir e-postadaki HTML eki)
 // indirme olarak verilir. "sandbox" ilkesi, dosya yine de açılırsa uygulamanın sayfalarına erişemesin diye.
@@ -65,11 +68,11 @@ const routes = {
   'etu-takvim': ['etu', etu.calendar], 'etu-fakulteler': ['etu', etu.faculties], 'etu-kadro': ['etu', etu.staffIndex],
   'etu-kadro-bolum': ['etu', q => etu.staff(q.get('slug'))],
   'ortam-basvuru': ['ortam', q => ortam.applyPage(q.get('path'))],   // hareketlilik formları ve başvurularım
-  derslerim: ['ortam', courses.derslerim],
+  derslerim: ['ortam', courses.derslerim],                 // Ortam + Uzak + Piazza birleşik ders listesi
   'ortam-duyuru': ['ortam', ortam.notices],               // Ortam ana sayfasındaki anket ve duyuru kartları
   'uzakydb-ek': ['uzakydb', () => moodle('uzakydb').extras()],   // UZAKYDB panosu ve ön sayfasındaki ek bloklar/duyurular
   hatirlatmalar: ['etu', () => notify.deadlines()],        // Akademik takvimde yaklaşan son tarihler
-  plan: ['ubs', planner.plan],                             // ortalama ve ders planı verisi (transkript + müfredat)                 // Ortam + Uzak + Piazza birleşik ders listesi
+  plan: ['ubs', () => planner.plan(planMufredat)],         // ortalama ve ders planı verisi (transkript + müfredat)
   ubs: ['ubs', ubs.home], 'ubs-page': ['ubs', q => ubs.page(q.get('path'))],
   uzakydb: ['uzakydb', () => moodle('uzakydb').home()], uzak: ['uzak', () => moodle('uzak').home()],
   'uzak-course': ['uzak', q => moodle('uzak').course(q.get('id'))],
@@ -145,6 +148,33 @@ function refresh(key, site, fn) {
   return inflight.get(key);
 }
 
+// Ders planının müfredatı: seyrek değişir, Ortam oturumu ise kısa sürelidir. Kayıtlısı tazeyse ya da Ortam'a ulaşılamıyorsa o kullanılır.
+async function planMufredat() {
+  const hit = await cached('mufredat');
+  if (hit?.data.terms.length && Date.now() - hit.t < staleAfter('mufredat')) return hit.data;
+  try { return (await refresh('mufredat', 'ortam', ortam.mufredat)).data; }
+  catch (e) { if (hit?.data.terms.length) return hit.data; throw e; }
+}
+
+// Bir siteye girildi: "oturum kapalı" işareti kalkar, o site kapalıyken eksik kalan birleşik ekranlar bir sonraki açılışta yenilenir.
+function signedIn(site) {
+  needLogin.delete(site);
+  for (const e of memo.values()) if (partial(e.data)) e.t = 0;
+}
+
+// Telefonu ya da bilgisayarı başka bir öğrenci kullanmaya başladı: öncekinin kayıtlı verileri, bildirimleri ve yeni kişinin henüz
+// girmediği sitelerdeki oturumları silinir. Son giren kişi, diğer veriler gibi şifreli bir dosyada tutulur.
+const OWNER_FILE = '.cache/owner.enc';
+async function claimOwner(email, results = {}) {
+  const before = (await vault.read(OWNER_FILE))?.email;
+  if (before === email) return;
+  await vault.write(OWNER_FILE, { email });
+  if (!before) return;
+  await Promise.all(Object.keys(SITES).filter(s => !results[s]?.ok).map(s => dropSession(s)));
+  await invalidate('');
+  await notify.reset();
+}
+
 // Önbellekten anahtarı prefix ile başlayan kayıtları siler (bellek + disk).
 async function invalidate(prefix) {
   for (const k of memo.keys()) if (k.startsWith(prefix)) memo.delete(k);
@@ -198,7 +228,8 @@ async function adoptTyped(site, r) {
     return credentials.save({ ...saved, sites: { ...saved.sites, [site]: typed.password } }, await credentials.remembered());
   }
   const all = await autologin.loginAll({ email, password: typed.password, sites: {} }, true).catch(() => null);
-  for (const [s, x] of Object.entries(all?.results ?? {})) if (x.ok) needLogin.delete(s);
+  if (all?.saved) await claimOwner(email, { ...all.results, [site]: { ok: true } });
+  for (const [s, x] of Object.entries(all?.results ?? {})) if (x.ok) signedIn(s);
 }     // "Uygulamayı kapat": Windows'ta süreci bitirir
 
 // req: { method, url: URL, cookie, readBody(enFazla) -> Buffer }. Dönen değer: { code, body, type, headers }.
@@ -419,7 +450,8 @@ export async function handleApi(req) {
       const merged = { ...(saved?.sites ?? {}) };
       for (const [k, v] of Object.entries(sites || {})) if (SITES[k] && typeof v === 'string' && v) merged[k] = v;
       const r = await autologin.loginAll({ email: mail, password: main, sites: merged }, remember !== false);
-      for (const [site, x] of Object.entries(r.results)) if (x.ok) needLogin.delete(site);
+      if (r.saved) await claimOwner(mail, r.results);
+      for (const [site, x] of Object.entries(r.results)) if (x.ok) signedIn(site);
       if (r.results.webmail?.ok) notify.flushMail();          // girişten önce gönderilemeyen bildirim e-postaları
       return send(200, r);
     } catch (e) { return send(500, { error: e.message }); }
@@ -443,7 +475,7 @@ export async function handleApi(req) {
         if (r.captcha) await adoptTyped(site, await login(site, fill));
         else if (!r.ok) return send(r.rejected ? 403 : 502, { error: r.rejected ? 'Şifre kabul edilmedi. Hesap sayfasından bilgilerinizi güncelleyin.' : r.error, rejected: !!r.rejected });
       } else await adoptTyped(site, await login(site, fill));
-      needLogin.delete(site);
+      signedIn(site);
       return send(200, { ok: true });
     } catch (e) { return send(500, { error: 'Giriş tamamlanmadı: ' + e.message.split('\n')[0] }); }
   }
@@ -492,7 +524,7 @@ export async function handleApi(req) {
   try {
     const hit = await cached(key);
     if (hit) {
-      const stale = Date.now() - hit.t > staleAfter(name);
+      const stale = Date.now() - hit.t > (partial(hit.data) ? Math.min(PARTIAL_AFTER, staleAfter(name)) : staleAfter(name));
       if (stale) refresh(key, site, run).catch(e => console.error(key, e.message));
       return send(200, hit.data, undefined, { 'X-Cached-At': String(hit.t),
         ...(stale ? { 'X-Refreshing': '1' } : {}), ...(needLogin.has(site) ? { 'X-Login-Required': site } : {}) });
@@ -515,7 +547,7 @@ const ping = site => keepAlive(site)
     if (alive) return needLogin.delete(site);
     // Yalnızca kullanılınca girilen site (UZAKYDB) arka planda yeniden girilmez: ekranı açılınca girilir
     if (alive === false && !(settings.get().autoRelogin && !SITES[site].onDemand && await autologin.relogin(site))) needLogin.add(site);
-    else if (alive === false) needLogin.delete(site);
+    else if (alive === false) signedIn(site);
   })
   .catch(() => {});
 
@@ -524,7 +556,7 @@ const ping = site => keepAlive(site)
 export async function prepare() {
   for (const f of await fs.readdir(CACHE_DIR).catch(() => []))          // eski sürümün önbellek kayıtları
     if (f.endsWith('.json') && !f.startsWith(`v${CACHE_VER}-`)) await fs.rm(path.join(CACHE_DIR, f), { force: true });
-  await credentials.load();
+  if (await credentials.load() && !(await vault.read(OWNER_FILE))) await vault.write(OWNER_FILE, { email: credentials.get().email });
 }
 // UZAKYDB'ye her girişte Yabancı Diller "New sign in to your … account" e-postası gönderir: girişten sonra gelen kutusu
 // birkaç kez kontrol edilir ve e-posta gelir gelmez Çöp'e taşınır (Webmail > anında silme açıksa).

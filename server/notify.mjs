@@ -243,8 +243,9 @@ async function checkTakvim() {
     if (multi && now >= i.start && now <= i.end && i.end - now <= DAY) mark = ['son', `Bugün son gün: ${i.what}`];
     else if (now >= i.start && now - i.start < DAY) mark = ['0', `${multi ? 'Bugün başlıyor' : 'Bugün'}: ${i.what} (${i.when})`];
     else if (i.start > now && i.start - now <= 3 * DAY) mark = ['3', `${Math.ceil((i.start - now) / DAY) <= 1 ? 'Yarın' : `${Math.ceil((i.start - now) / DAY)} gün sonra`}: ${i.what} (${i.when})`];
+    if (!mark) continue;
     const legacy = `${i.when}|${i.what}|${mark[0]}`;                // eski sürümün anahtarı: güncellemeden sonra yinelenmesin
-    if (!mark || db.reminded[`${key}|${mark[0]}`] || db.reminded[legacy]) continue;
+    if (db.reminded[`${key}|${mark[0]}`] || db.reminded[legacy]) continue;
     for (const k of order.slice(0, order.indexOf(mark[0]) + 1)) db.reminded[`${key}|${k}`] = now;
     out.push({ source: 'takvim', course: null, courseName: 'Akademik Takvim', title: 'Akademik Takvim', text: mark[1], link: '#/ekstra/takvim', read: true, key: `takvim|${key}|${mark[0]}` });
   }
@@ -479,6 +480,13 @@ let checking = null;
 export function checkNow() {
   checking ??= (async () => { await run('piazza'); await run('uzak'); await run('takvim'); await run('ortam'); return list(); })().finally(() => { checking = null; });
   return checking;
+}
+
+// Başka bir öğrenci giriş yaptı: öncekinin bildirimleri ve görülenler kaydı silinir, ayarlar kalır.
+export async function reset() {
+  await load();
+  db = { seen: {}, items: [], settings: db.settings, last: {} };
+  await vault.write(FILE, db).catch(() => {});
 }
 
 // Yeni sürüm: her sürüm için bir kez bildirim. Basınca #/guncelle açılır: "Sonra" denmiş olsa da güncelleme kartı yeniden çıkar.

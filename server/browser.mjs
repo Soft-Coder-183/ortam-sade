@@ -27,10 +27,14 @@ async function cdpAvailable() {
   try { return (await fetch(CDP + '/json/version', { signal: AbortSignal.timeout(500) })).ok; } catch { return false; }
 }
 
+// Giriş bitti mi: şifre alanı kalmadı ya da giriş formu yok ve adres giriş sayfasının adresi değil (Ortam'ın giriş sonrası
+// sayfasında başka bir şifre alanı olabiliyor)
 async function pageLoggedIn(page, s) {
   try {
-    if (new URL(page.url()).origin !== s.base) return false;
-    return await page.evaluate(sel => document.readyState === 'complete' && !document.querySelector(sel), s.passwordField);
+    const u = new URL(page.url());
+    if (u.origin !== s.base) return false;
+    const [ready, pass, user] = await page.evaluate(([p, f]) => [document.readyState === 'complete', !!document.querySelector(p), !!(f && document.querySelector(f))], [s.passwordField, s.userField ?? null]);
+    return ready && (!pass || (!!s.userField && !user && !s.loginRedirect.test(u.pathname + u.search)));
   } catch { return false; }       // sayfa o an yönleniyorsa
 }
 

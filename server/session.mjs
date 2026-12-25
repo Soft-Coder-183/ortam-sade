@@ -20,7 +20,8 @@ export const SITES = {
     loginRedirect: /giris-yap/, loginPage: /<title>Giriş Yap/, passwordField: 'input[name="password"]', user: 'email',
     userField: '#login_form input[name="email"]', submit: '#login_form button' },
   ubs: { name: 'UBS', base: 'https://ubs.etu.edu.tr', home: '/', ping: { every: 15 }, noKeep: true,                  // açık tutulmaz: ekran açılınca kayıtlı bilgiyle girilir
-    loginRedirect: /login\.aspx/i, loginPage: /name="txtPassword"/, passwordField: 'input[name="txtPassword"]', user: 'email',
+    // Düşen oturumu login.aspx'e değil "Session expired" yazan timeout.aspx'e gönderir (tanınmayınca o sayfa içerik sanılıyor, ekranlar boş geliyordu)
+    loginRedirect: /\/(login|timeout)\.aspx/i, loginPage: /name="txtPassword"|<title>\s*Session expired/i, passwordField: 'input[name="txtPassword"]', user: 'email',
     userField: 'input[name="txtLogin"]', submit: '#btnLogin', captchaField: '#pnlCaptcha input, #pnlCaptcha img' },
   // onDemand: kayıtlı bilgiyle yalnızca kullanıcı UZAKYDB ekranını açınca girilir (açılışta, canlı tutmada ya da Ana Sayfa'da girilmez):
   // Yabancı Diller her girişte "New sign in to your … account" e-postası gönderiyor.
@@ -72,16 +73,9 @@ export function reloadJars() {
 const cookieHeader = jar => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
 export const cookie = (site, name) => state[site].jar.get(name);    // ör. Piazza'nın CSRF başlığı oturum çerezinden gelir
 
-function takeCookies(site, cookies) {
-  const jar = state[site].jar;
-  jar.clear();
-  for (const c of cookies) jar.set(c.name, c.value);
-  state[site].pages.clear();
-  loggedIn(site);
-  saveJars();
-}
+const jarOf = cookies => new Map(cookies.map(c => [c.name, c.value]));
 // Kullanıcı yeniden giriş yaptı: "oturumu kapattım" işareti kalkar
-function loggedIn(site) {
+export function loggedIn(site) {
   if (!state[site].loggedOut) return;
   state[site].loggedOut = false;
   settings.setLoggedOut(site, false);
@@ -96,8 +90,19 @@ export function commitJar(site, jar) {
   st.pages.clear();
   st.failedAt = 0;
   st.alive = null;
+  st.gen = (st.gen ?? 0) + 1;                                   // yeni oturum: eski çerezle yola çıkmış istekler bunu görüp yinelenir
   loggedIn(site);
   saveJars();
+}
+// Uygulamadaki oturum unutulur (başka bir öğrenci giriş yaptı); siteye istek gitmez.
+export async function dropSession(site) {
+  const st = state[site];
+  st.jar.clear();
+  st.pages.clear();
+  st.usedAt = st.alive = null;
+  loggedIn(site);
+  saveJars();
+  await browser.clearCookies(new URL(SITES[site].base).hostname).catch(() => {});
 }
 
 function absorbSetCookie(jar, res) {
@@ -127,10 +132,12 @@ export async function rawFetch(site, path, { method = 'GET', headers = {}, body,
 
 // ---------- oturum alma ----------
 
-// Görünmez kontrol: kayıtlı tarayıcı profilinden oturum alınabiliyorsa çerezler alınır.
+// Görünmez kontrol: kayıtlı tarayıcı profilindeki çerezler, oturum gerçekten açıksa alınır (telefonda WebView eski çerezleri de verir).
 async function seedSilently(site) {
   const cookies = await browser.seedCookies(SITES[site]);
-  if (cookies) takeCookies(site, cookies);
+  if (!cookies?.length) return;
+  const jar = jarOf(cookies);
+  if ((await aliveState(site, jar, { verify: true })).state === 'ok') commitJar(site, jar);
 }
 
 function seed(site) {
@@ -140,12 +147,15 @@ function seed(site) {
 }
 
 // Sitenin giriş sayfası görünür pencerede açılır (fill varsa bilgiler doldurulur); gerisini kullanıcı tamamlar.
+// Penceredeki çerezler siteye sorulur: giriş yapılmadan kapandıysa eldeki oturumun yerine geçmez ve "girildi" denmez.
 export function login(site, fill = null) {
   const st = state[site];
-  st.loggingIn ??= browser.visibleLogin(SITES[site], fill).then(({ cookies, typed }) => {
-    takeCookies(site, cookies);
-    st.failedAt = 0;
-    st.alive = null;
+  st.loggingIn ??= browser.visibleLogin(SITES[site], fill).then(async ({ cookies, typed }) => {
+    const jar = jarOf(cookies);
+    const { state: durum } = await aliveState(site, jar, { verify: true }).catch(() => ({}));
+    if (durum === 'login') throw new Error('giriş yapılmadan pencere kapandı');
+    commitJar(site, jar);
+    if (durum === 'ok') markAlive(site);
     return { ok: true, typed };
   }).finally(() => { st.loggingIn = null; });
   return st.loggingIn;
@@ -156,7 +166,7 @@ export function login(site, fill = null) {
 export async function openPage(site, path, fill = null) {
   const s = SITES[site];
   const back = await browser.openPage(s, s.base + path, { fill, cookies: [...state[site].jar].map(([name, value]) => ({ name, value })) });
-  if (back?.length) takeCookies(site, back);
+  if (back?.length) commitJar(site, jarOf(back));
 }
 
 // ---------- sayfa çekme ----------
@@ -189,7 +199,9 @@ async function authed(site, path, opts) {
   const st = state[site];
   if (st.loggedOut) throw new LoginRequired(site);           // kullanıcı bu sitede oturumu kapattı: kendisi girene kadar girilmez
   const recentlyFailed = Date.now() - st.failedAt < 15_000;
+  const gen = st.gen;
   let r = st.jar.size ? await rawRequest(site, path, opts) : null;
+  if (r === null && st.gen !== gen) r = await rawRequest(site, path, opts);   // bu arada başka bir istek yeniden girdi
   // Ayar kapalıysa oturum düşünce kendiliğinden yeniden girilmez; kullanıcı Giriş yap'a basar
   if (r === null && !recentlyFailed && settings.get().autoRelogin && mayRelogin(site)) {
     if (await relogin(site).catch(() => false)) r = await rawRequest(site, path, opts);

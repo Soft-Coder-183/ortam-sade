@@ -369,9 +369,10 @@ export function tempFile(id) {
 // Sayfa ayrı bir (Angular) uygulamadır; açılınca obs.etu.edu.tr'deki servise "kayıtlanma kontrolleri" sorulur.
 // Aynı kontrol (yalnızca okuma) burada yapılır: kapalıysa okulun mesajı, açıksa sayfayı yeni sekmede açma bağlantısı.
 async function registration(path) {
-  const r = await rawFetch('ubs', path);
-  const oturumNo = (/oturumNo=([\w-]+)/.exec(r.location || '') || [])[1];
-  if (!oturumNo) { await getPage('ubs', path); throw new Error('Ders kayıtlanma sayfası açılamadı'); }   // oturum kapalıysa getPage girişe yönlendirir
+  const ask = async () => (/oturumNo=([\w-]+)/.exec((await rawFetch('ubs', path)).location || '') || [])[1];
+  let oturumNo = await ask();
+  if (!oturumNo) { await getPage('ubs', '/'); oturumNo = await ask(); }          // oturum kapalıysa getPage yeniden girer
+  if (!oturumNo) throw new Error('Ders kayıtlanma sayfası açılamadı');
   const res = await guardedFetch('https://obs.etu.edu.tr/Services/DersKayitlanma/DersKayitlanmaSrvc.asmx/KayitlanmaKontrolleriYap', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', Origin: BASE, Referer: BASE + '/' },
     body: new URLSearchParams({ oturumNo }).toString() });

@@ -111,11 +111,11 @@ const header = (title, sub = '') => `<h1>${esc(title)}</h1><p class="sub">${esc(
 
 function tabs(items, current, key) {
   return `<div class="tabs">${items.map(([id, label]) =>
-    `<button data-tab="${key}:${id}" class="${id === current ? 'on' : ''}">${esc(label)}</button>`).join('')}</div>`;
+    `<button type="button" data-tab="${key}:${id}" aria-pressed="${id === current}" class="${id === current ? 'on' : ''}">${esc(label)}</button>`).join('')}</div>`;
 }
 
 function table(cols, rows) {
-  return `<div class="scroll"><table class="t"><thead><tr>${cols.map(c => `<th>${esc(c[0])}</th>`).join('')}</tr></thead><tbody>${
+  return `<div class="scroll" tabindex="0"><table class="t"><thead><tr>${cols.map(c => (c[0] ? `<th>${esc(c[0])}</th>` : '<td></td>')).join('')}</tr></thead><tbody>${
     rows.map(r => `<tr>${cols.map(c => `<td>${c[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
@@ -481,6 +481,7 @@ async function viewDerslerim(r, ctx) {
 
 // Sekmeler: Tümü (Piazza'nın son gönderileri ve kaynakları, Uzak içeriği, en altta Derse Bakış — tek sayfada), Piazza, Uzak,
 // Derse Bakış (Ortam'daki ders bilgisi). Ders açılınca Tümü gelir. Her bölüm kendi kaynağından gelir; biri açılamazsa diğerleri görünür.
+let courseNews = { key: null, items: [] };
 const COURSE_TABS = [['tumu', 'Tümü'], ['uzak', 'Uzak'], ['piazza', 'Piazza'], ['bakis', 'Derse Bakış']];
 async function viewCourse(r, ctx) {
   const [key, tabId, item] = r.param.split('/');
@@ -508,9 +509,12 @@ async function viewCourse(r, ctx) {
       || '<div class="card msg">Bu ders için gösterilecek içerik yok.</div>';
   } else body = tab === 'bakis' ? await overview() : tab === 'uzak' ? await courseUzak(c) : await coursePiazza(c);
   if (item && ctx) ctx.after = () => setTimeout(() => focusCourseItem(tab, c, decodeURIComponent(item)), 0);
-  const news = notif.items.filter(n => !n.read && n.course === c.key);
-  if (news.length) post('/api/notifications/read', { course: c.key }).then(r => r.json()).then(j => { notif = j; renderNav(route()); }).catch(() => {});
-  const newsBox = news.length ? `<div class="card news"><b>Yeni</b><ul>${news.map(n => `<li><span class="sdot src-${esc(n.source)}"></span><a href="${esc(n.link)}">${esc(n.source === 'piazza' ? 'Piazza' : 'Uzak')}</a> · ${esc(n.text)} <span class="muted small">${whenTR(n.t)}</span></li>`).join('')}</ul></div>` : '';
+  // Açılınca okundu yapılır; sayfa sessizce yenilenince kutu kaybolmasın diye bu dersin yenileri ders değişene kadar tutulur
+  const unread = notif.items.filter(n => !n.read && n.course === c.key);
+  if (courseNews.key !== c.key || unread.length) courseNews = { key: c.key, items: unread };
+  const news = courseNews.items;
+  if (unread.length) post('/api/notifications/read', { course: c.key }).then(r => r.json()).then(j => { notif = j; renderNav(route()); }).catch(() => {});
+  const newsBox = news.length ? `<div class="card news"><b>Yeni</b><ul>${news.map(n => `<li><span class="sdot src-${esc(n.source)}"></span><span><a href="${esc(n.link)}">${esc(n.source === 'piazza' ? 'Piazza' : 'Uzak')}</a> · ${esc(n.text)} <span class="muted small">${whenTR(n.t)}</span></span></li>`).join('')}</ul></div>` : '';
   return back + header(`${c.code} · ${c.name}`) + newsBox + bar + body;
 }
 
@@ -746,8 +750,9 @@ async function showFile(src, title, kind) {
 
 function toast(msg) {
   const t = Object.assign(document.createElement('div'), { className: 'toast', textContent: msg });
+  t.setAttribute('role', 'status');
   document.body.append(t);
-  setTimeout(() => t.remove(), 4000);
+  setTimeout(() => t.remove(), Math.max(4000, msg.length * 70));          // uzun metin okunacak kadar kalır
 }
 
 // URL etkinliği: dış adres sunucuda çözülür. Pencere tıklama anında açılır (açılır pencere engelleyicisine takılmasın).
@@ -945,8 +950,10 @@ function courseIndex(d) {
 }
 
 async function viewPlan() {
-  planData = await api('plan');
+  const d = planData = await api('plan');
   return header('Ortalama ve Ders Planı', 'Hedef notlarını seç, ortalamanın nasıl değişeceğini gör') +
+    (!d.curriculumError ? '' : `<div class="banner">${d.curriculumLogin ? `Müfredat Ortam'dan gelir, Ortam oturumu ise kapalı. Program kredisi ve önerilen dersler giriş yapınca görünür. ${loginButton('Giriş yap', 'ortam')}`
+      : `Ortam müfredatı alınamadı (${esc(d.curriculumError)}). Program kredisi ve önerilen dersler şimdilik yok.`}</div>`) +
     `<div id="plan">${planBody()}</div>`;
 }
 
@@ -981,7 +988,7 @@ function planBody() {
     ${stat('Tamamlanan kredi', `${done}${program ? ` / ${program}` : ''}`, program ? `<span class="plan-bar"><i style="width:${pct}%"></i></span>%${pct}` : '')}
     ${stat('Kalan kredi', program ? Math.max(0, program - done) : '—', program ? `bu dönem geçilirse ${Math.max(0, program - done - curNew)}` : '')}
     ${stat('Bu dönem', `${curLoad} kredi`, `${d.current.length} ders${d.currentTerm ? ` · ${esc(d.currentTerm)}` : ''}`)}
-    ${stat(`Sonraki dönem (${d.nextSem}. yarıyıl)`, `${nextSemCredits} kredi`, `müfredata göre${lim ? ` · sınır ${lim.min}–${lim.max}` : ''}`)}
+    ${stat(`Sonraki dönem (${d.nextSem}. yarıyıl)`, d.curriculum.length ? `${nextSemCredits} kredi` : '—', d.curriculum.length ? `müfredata göre${lim ? ` · sınır ${lim.min}–${lim.max}` : ''}` : '')}
   </div>`;
 
   // Bu dönem: hedef notlar
@@ -1018,9 +1025,8 @@ function planBody() {
     <span><b>${nextLoad}</b>${lim ? ` / ${lim.max} kredi` : ' kredi'}${state === 'over' ? ' · sınırı aşıyor' : state === 'under' ? ` · en az ${lim.min} kredi gerekir` : ''}</span></div>`;
   const nextFoot = nextSet.length ? `<div class="plan-result">Plan gerçekleşirse: dönem ortalaması <b>${fmt2(average(nextSet))}</b> · GNO <b>${fmt2(gnoNext)}</b>
     <span class="plan-delta ${gnoNext - gnoNow > 0.004 ? 'up' : gnoNext - gnoNow < -0.004 ? 'down' : ''}">(şu ana göre ${signed(gnoNext - gnoNow)})</span></div>` : '';
-  const rule = d.curriculumError ? `<p class="banner">Ortam müfredatı alınamadı (${esc(d.curriculumError)}); yalnızca not yükseltme dersleri listelenebiliyor.</p>` : '';
-  const nextSection = `<h2>Sonraki dönem planı${d.nextTerm ? ` · ${esc(d.nextTerm)}` : ''}</h2>${rule}<div class="card">${meter}
-    ${planState.next.length ? `<div class="u-scroll"><table class="t plan-table"><thead><tr><th>Ders</th><th class="n">Kredi</th><th>Hedef</th><th class="n">GNO etkisi</th><th></th></tr></thead><tbody>${nextRows}</tbody></table></div>${nextFoot}`
+  const nextSection = `<h2>Sonraki dönem planı${d.nextTerm ? ` · ${esc(d.nextTerm)}` : ''}</h2><div class="card">${meter}
+    ${planState.next.length ? `<div class="u-scroll"><table class="t plan-table"><thead><tr><th>Ders</th><th class="n">Kredi</th><th>Hedef</th><th class="n">GNO etkisi</th><td></td></tr></thead><tbody>${nextRows}</tbody></table></div>${nextFoot}`
       : '<p class="muted">Aşağıdan ders ekle.</p>'}</div>${candidates(d, idx)}`;
 
   return summary + curSection + nextSection + goalSection(d, idx, curOps, nextOps) + planNotes(d);
@@ -1606,7 +1612,7 @@ function plCalendar(clashes) {
   };
   // Şubesi çok olan güne daha çok yer düşer; yine sığmazsa takvim yana kayar
   const cols = perDay.map(x => `minmax(${Math.max(70, x.lanes * PL_LANE)}px, ${Math.max(2, x.lanes)}fr)`).join(' ');
-  return `<div class="pl-scroll"><div class="pl-grid" style="grid-template-columns:42px ${cols};--pl-hour:${PL_HOUR}px">
+  return `<div class="pl-scroll" tabindex="0"><div class="pl-grid" style="grid-template-columns:42px ${cols};--pl-hour:${PL_HOUR}px">
     <div class="pl-corner"></div>${days.map(d => `<div class="pl-h">${PL_DAYS[d]}</div>`).join('')}
     <div class="pl-times" style="height:${hours * PL_HOUR}px">${Array.from({ length: hours }, (_, i) => `<span style="top:${i * PL_HOUR}px">${dropZero(hhmm(top + i * 60))}</span>`).join('')}</div>
     ${perDay.map(col).join('')}</div></div>`;
@@ -1664,7 +1670,7 @@ function plComboBox() {
 function plArea() {
   const clashes = plClashes();
   return `<div class="pl-wrap"><section class="card pl-cal"><div class="pl-cal-h"><h2>Haftalık takvim</h2>
-      <span class="pl-legend"><i class="sel"></i>Seçili şube<i class="tek"></i>Tek şube<i class="alt"></i>Seçilebilir şube<i class="clash"></i>Çakışma</span></div>${plCalendar(clashes)}</section>
+      <span class="pl-legend"><span><i class="sel"></i>Seçili şube</span><span><i class="tek"></i>Tek şube</span><span><i class="alt"></i>Seçilebilir şube</span><span><i class="clash"></i>Çakışma</span></span></div>${plCalendar(clashes)}</section>
     <aside class="pl-side">${plPanel(clashes)}</aside></div>`;
 }
 function plRender() {
@@ -2604,7 +2610,7 @@ function viewGuestHome() {
 }
 
 // Kart birden çok uçtan besleniyorsa (api dizi) gövde her ucun sonucunu alır: { site, data | login, siteName }.
-async function loadCard(c, again = false) {
+async function loadCard(c, tries = 0) {
   const box = () => $view.querySelector(`[data-card="${c.id}"] .hc-b`);
   const multi = Array.isArray(c.api);
   try {
@@ -2623,7 +2629,7 @@ async function loadCard(c, again = false) {
     homeData[c.id] = data;
     const stale = res.map(x => x.r.headers.get('X-Login-Required')).find(Boolean);
     box().innerHTML = c.body(data) + (stale ? `<p class="muted small stale-note">Oturum kapalı, son kaydedilen veri. ${loginButton('Giriş yap', stale, true)}</p>` : '');
-    if (res.some(x => x.r.headers.get('X-Refreshing')) && !again) setTimeout(() => loadCard(c, true), 3000);
+    if (res.some(x => x.r.headers.get('X-Refreshing')) && tries < 5) setTimeout(() => box() && loadCard(c, tries + 1), 3000);
   } catch {
     if (box() && !homeData[c.id]) box().innerHTML = '<p class="muted">Uygulama sunucusuna ulaşılamadı.</p>';
   }
@@ -2810,7 +2816,10 @@ async function viewHesap(r, ctx) {
       fetch('/api/account').then(x => (x.ok ? x.json() : null)).then(full => {
         if (!full) return;
         acctAlive = full.sessions;
-        if (/^#\/hesap/.test(location.hash)) render(true);
+        // Yalnızca tablo değişir: ekran baştan çizilirse o sırada yazılan e-posta ve şifre silinirdi
+        const t = document.createElement('template');
+        t.innerHTML = sessionsSection(full, st, resultText);
+        document.querySelector('#acct-sessions tbody')?.replaceWith(t.content.querySelector('tbody'));
       }).catch(() => {});
     };
   }
@@ -2842,17 +2851,34 @@ function sessionsSection(a, st, resultText) {
   const rows = SITE_ORDER.filter(s => s in a.sessions).map(site => {
     const alive = a.sessions[site], x = st.sessions[site] || {}, blocked = a.blocked.includes(site);
     const durum = resultText(site) || (alive === null ? pill('gray', '…') : alive ? pill('ok', 'açık')
-      : blocked ? pill('bad', 'giriş durdu') : loginButton('Giriş', site, true));
+      : blocked ? `<a class="pill bad" href="#/hesap/${site}">şifreyi yaz</a>`
+      : a.email && a.direct?.includes(site) && !x.loggedOut ? pill('gray', 'açınca girilir') : loginButton('Giriş', site, true));
     const kayit = x.loggedOut ? pill('gray', 'silindi') : x.cookies ? pill('ok', 'kayıtlı') : pill('gray', 'yok');
     const sil = x.cookies && !x.loggedOut ? `<button type="button" class="btn sm" data-logout="${esc(site)}">Oturumu sil</button>` : '';
     return `<tr><td><b>${esc(SITE_NAMES[site])}</b></td><td>${durum}</td><td>${kayit}</td><td class="r">${sil}</td></tr>`;
   }).join('');
   return `<h2>Oturumlar</h2><div class="card sec" id="acct-sessions">
-    <table class="t sess"><thead><tr><th>Site</th><th>Durum</th><th>Oturum</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="t sess"><thead><tr><th>Site</th><th>Durum</th><th>Oturum</th><td></td></tr></thead><tbody>${rows}</tbody></table>
     <label class="check"><input type="checkbox" data-sec="keepAlive"${st.keepAlive ? ' checked' : ''}><span>Oturumları açık tut
       <span class="muted small set-d">Arka planda düzenli sorgu gönderilir. Bildirimler için gereklidir.</span></span></label>
     <div class="set-act"><button type="button" class="btn danger" data-logout="all">Tüm oturumları sil</button>
       <span class="muted small">Cihazdaki oturum verilerini ve çerezleri siler.</span></div></div>`;
+}
+
+const loggedAny = j => Object.values(j.results || {}).some(x => x.ok);
+const rejectedAny = j => Object.values(j.results || {}).some(x => x.rejected);
+const loginError = j => j.error || (rejectedAny(j) ? 'E-posta ya da şifre kabul edilmedi. Şifresi farklı olan site varsa aşağıdaki bölüme yaz.'
+  : 'Okulun sitelerine ulaşılamadı. Bilgilerin kaydedilmedi; internetini denetleyip yeniden dene.');
+// Giriş kabul edildi: önceki ekranların bellekteki verisi atılır (başka bir öğrenci girmiş olabilir), ders planı arka planda hazırlanır
+function loggedInNow(j) {
+  hasAccount = true;
+  for (const k of Object.keys(homeData)) delete homeData[k];
+  planData = null;
+  acctAlive = {};
+  store('plan-hazir', 0);
+  setTimeout(preparePlan, 10_000);
+  const no = SITE_ORDER.filter(s => j.results?.[s]?.rejected).map(s => SITE_NAMES[s]);
+  if (no.length) toast(`${no.join(', ')} bu şifreyi kabul etmedi. Şifresi farklıysa Hesap ve Ayarlar > Siteye özel şifreler bölümüne yaz.`);
 }
 
 async function submitAccount(f) {
@@ -2861,19 +2887,23 @@ async function submitAccount(f) {
   btn.textContent = 'Giriş yapılıyor…';
   const d = new FormData(f);
   const sites = Object.fromEntries(SITE_ORDER.map(s => [s, d.get('site-' + s) || '']).filter(([, v]) => v));
-  const r = await post('/api/account/login', { email: d.get('email'), password: d.get('password') || '', sites, remember: d.get('remember') === 'on' });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) {
+  f.querySelector('.acct-err')?.remove();
+  const r = await post('/api/account/login', { email: d.get('email'), password: d.get('password') || '', sites, remember: d.get('remember') === 'on' }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' };
+  if (!r?.ok || !loggedAny(j)) {
     btn.disabled = false;
     btn.textContent = 'Giriş yap';
-    return btn.insertAdjacentHTML('afterend', `<span class="muted">${esc(j.error || 'Giriş başarısız')}</span>`);
+    f.insertAdjacentHTML('beforeend', `<p class="acct-err small bad" role="alert">${esc(loginError(j))}</p>`);
+    if (!r?.ok) return;
+    if (rejectedAny(j)) f.querySelector('details.site-pw').open = true;
+    lastLogin = j;
+    return;
   }
   lastLogin = j;
-  if (j.saved) hasAccount = true;
+  loggedInNow(j);
   // Hesap'ta kalınır: Oturumlar tablosunda her sitenin durumu ve sonucu görünür.
   await render();
   document.getElementById('acct-sessions')?.scrollIntoView({ block: 'center' });
-  if (!Object.values(j.results || {}).some(x => x.ok)) return;
   // Sonuçlar görünür görünmez 3 saniyelik sayaç başlar, sonra Ana Sayfa açılır (kullanıcı bu arada başka sayfaya geçtiyse geçilmez).
   // Ortam yalnızca tarayıcı penceresiyle girilir: pencere aynı anda kendiliğinden açılır, giriş arka planda tamamlanır.
   homeCountdown(3);
@@ -2900,7 +2930,7 @@ $view.addEventListener('click', e => {
 // ---------- Hakkında: Hakkımızda, Sık Sorulan Sorular, Sorumluluk Reddi ----------
 // Google Play'den kurulan telefon sürümü: güncellemeleri Play yapar, pil ayarı listeden seçilir.
 const IS_PLAY = window.Native?.dagitim?.() === 'play';
-const aboutCard = (title, html) => `<section class="card about"><h3>${esc(title)}</h3>${html}</section>`;
+const aboutCard = (title, html) => `<section class="card about"><h2>${esc(title)}</h2>${html}</section>`;
 async function viewHakkimizda() {
   updateInfo ??= await fetch('/api/update').then(r => r.json()).catch(() => null);
   return header('Hakkımızda') +
@@ -3009,9 +3039,11 @@ async function checkAgreement(force = false) {
   agreeInfo = j.accepted?.ver === AGREE_VER ? j.accepted : null;
   if (!agreeInfo && (hasAccount || force) && !document.getElementById('agree')) showAgreement();   // girişsiz (misafir) kullanımda sorulmaz; giriş ekranına gelince sorulur
 }
+const asDialog = (d, label) => { d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', label); };
 function showAgreement() {
   const d = document.createElement('div');
   d.id = 'agree';
+  asDialog(d, 'Kullanım koşulları');
   d.innerHTML = `<form class="agree-box" data-agree-form><h2>Kullanım koşulları</h2>
     <p class="muted">Devam etmeden önce lütfen oku. Kabulün bu cihazda kayıtlı kalır.</p>
     <div class="agree-text">${SORUMLULUK}</div>
@@ -3297,6 +3329,7 @@ function showLock(msg = '') {
   if (document.getElementById('lock')) { if (msg) document.querySelector('#lock .lock-msg').textContent = msg; return; }
   const d = document.createElement('div');
   d.id = 'lock';
+  asDialog(d, 'Uygulama kilitli');
   d.innerHTML = `<form class="lock-box" data-lock-form><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><h2>Uygulama kilitli</h2>
     <p class="muted">Devam etmek için PIN'ini gir.</p>
     <input name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" pattern="[0-9]*" aria-label="PIN" autofocus>
@@ -3316,6 +3349,7 @@ document.addEventListener('submit', async e => {
   document.body.classList.remove('locked');
   lastInput = Date.now();
   lockInfo.unlocked = true;
+  if (hasAccount === null) await firstRun();             // uygulama kilitliyken açıldı: kayıtlı hesap var mı ancak şimdi öğrenilir
   render();
   if (!agreeInfo) checkAgreement();
 });
@@ -3522,16 +3556,25 @@ function renderNav({ group, sub }) {
     return `<a href="${href}" class="${cls}"${n.id === group.id ? ' aria-current="page"' : ''}>${icon(n.icon)}<span class="full">${esc(n.label)}</span><span class="short">${esc(n.short)}</span>${n.id === 'donem' ? srcDots(notif.bySource, true) : ''}</a>${subs}`;
   }).join('') + srvStateHtml() + GLOW_DEFS +
     // Telefon: alt çubuğa sığmayan bölümler yan çekmecede
-    `<button type="button" class="grp menu-btn${group.side ? ' on' : ''}" data-drawer>${icon('menu')}<span class="short">Menü</span></button>
+    `<button type="button" class="grp menu-btn${group.side ? ' on' : ''}" data-drawer aria-expanded="false" aria-controls="drawer">${icon('menu')}<span class="short">Menü</span></button>
     <div id="drawer-bg" data-drawer-close></div><div id="drawer" role="dialog" aria-label="Menü">${NV.filter(n => n.side).map(n => n.items
       // Alt sayfası olan bölüm masaüstündeki gibi açılır; alt sayfaya basınca gidilir
       ? `<div class="dr-sec${n.id === group.id ? ' on open' : ''}"><button type="button" class="dr-grp${n.glow ? ' glow' : ''}" data-dr-toggle aria-expanded="${n.id === group.id}">${icon(n.icon)}<span>${esc(n.label)}</span><span class="chev">›</span></button>
         <div class="dr-subs">${n.items.map(([id, label, ic]) => `<a href="#/${n.id}/${id}" class="${[n.id === group.id && id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}</a>`).join('')}</div></div>`
       : `<a href="#/${n.id}" class="${n.id === group.id ? 'on' : ''}">${icon(n.icon)}<span>${esc(n.label)}</span></a>`).join('')}</div>`;
 }
-const closeDrawer = () => document.body.classList.remove('drawer-open');
+function setDrawer(open) {
+  if (open === document.body.classList.contains('drawer-open')) return;
+  document.body.classList.toggle('drawer-open', open);
+  const b = $nav.querySelector('[data-drawer]');
+  b?.setAttribute('aria-expanded', String(open));
+  if (open) $nav.querySelector('#drawer a, #drawer button')?.focus({ preventScroll: true }); else b?.focus({ preventScroll: true });
+}
+const closeDrawer = () => setDrawer(false);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-drawer]')) return document.body.classList.toggle('drawer-open');
+  if (e.target.closest('[data-skip]')) return $view.focus();
+  if (e.target.closest('[data-drawer]')) return setDrawer(!document.body.classList.contains('drawer-open'));
   const t = e.target.closest('[data-dr-toggle]');
   if (t) { const open = t.parentElement.classList.toggle('open'); t.setAttribute('aria-expanded', String(open)); return; }
   if (e.target.closest('[data-drawer-close], #drawer a')) closeDrawer();
@@ -3568,8 +3611,12 @@ applyTheme();
 
 const subnav = ({ group, sub }) => group.list ? (sub ? `<a class="btn wc-back sub-back" href="#/${group.id}">${icon('chevron-left')}${esc(group.label)}</a>` : '')
   : group.items ? `<div class="tabs subnav${group.side ? ' side' : ''}">${group.items.map(([id, label]) =>
-  `<a href="#/${group.id}/${id}" class="${id === sub ? 'on' : ''}">${esc(label)}</a>`).join('')}</div>` : '';
+  `<a href="#/${group.id}/${id}"${id === sub ? ' class="on" aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</div>` : '';
 
+// Sessiz yenileme kullanıcının yazdığı alanı silmesin: alan bırakılınca çizilir; Hesap'ta yazılmış şifre varsa hiç çizilmez
+const typingIn = () => { const a = document.activeElement; return $view.contains(a) && a.matches('textarea, select, input:not([type=checkbox]):not([type=radio])'); };
+const typedAcct = () => [...$view.querySelectorAll('#acct input[type=email], #acct input[type=password]')].some(i => i.value !== i.defaultValue);
+const pageTitle = r => r.group.items?.find(i => i[0] === r.sub)?.[1] || r.group.label;
 let seq = 0;
 let lastHtml = '';
 let lastPage = '';            // en son açılan (giriş ekranı dışındaki) sayfa: misafir giriş ekranından geri dönünce oraya gider
@@ -3581,32 +3628,40 @@ async function render(quiet = false, tries = 0) {
   lastPage = location.hash;
   const my = ++seq;
   if (!quiet) renderNav(r);
-  const loading = quiet ? null : setTimeout(() => { if (my === seq) $view.innerHTML = subnav(r) + '<div class="msg">Yükleniyor…</div>'; }, 200);
+  const loading = quiet ? null : setTimeout(() => { if (my === seq) $view.innerHTML = subnav(r) + '<div class="msg" role="status">Yükleniyor…</div>'; }, 200);
+  const slow = quiet ? null : setTimeout(() => { if (my === seq) $view.querySelector('.msg[role=status]')?.append(' Okulun sitesi yavaş yanıt veriyor, veri gelince burada görünecek.'); }, 6000);
   needsRefresh = false;
   loginStale = null;
   try {
     const ctx = { after: null };   // görünüm, çizildikten sonra çalışacak işi buraya koyabilir (Ana Sayfa kartları)
     const body = await views[r.key](r, ctx);
     const html = subnav(r) + (loginStale ? `<div class="banner">Oturum kapalı, son kaydedilen veri gösteriliyor. ${loginButton('Giriş yap', loginStale)}</div>` : '') + body;
-    clearTimeout(loading);
+    clearTimeout(loading); clearTimeout(slow);
     // Sunucu eski veriyi verip arka planda yeniliyorsa sessizce yeniden sorulur; yenileme sürdükçe (yavaş UBS gibi) 3 sn arayla en çok 6 kez.
     const again = () => { if (needsRefresh && my === seq && tries < 6) setTimeout(() => my === seq && render(true, tries + 1), 3000); };
     if (my !== seq) return;
     if (quiet && html === lastHtml) return again();
+    if (quiet && typingIn()) return $view.addEventListener('focusout', () => setTimeout(() => my === seq && render(true, tries), 300), { once: true });
+    if (quiet && typedAcct()) return;
     // Sessiz yenilemede açık bölümler açık kalsın
     const open = [...$view.querySelectorAll('details[open]')].map(d => d.dataset.lazy || d.dataset.mail || d.dataset.keep).filter(Boolean);
     $view.innerHTML = lastHtml = html;
     open.forEach(id => [...$view.querySelectorAll('details[data-lazy], details[data-mail], details[data-keep]')]
       .find(d => (d.dataset.lazy || d.dataset.mail || d.dataset.keep) === id)?.setAttribute('open', ''));
+    if (scrollTo0 !== null) { window.scrollTo(0, scrollTo0); scrollTo0 = null; }
     ctx.after?.();
     if (!quiet) mvScroll();
+    document.title = `${$view.querySelector('h1')?.textContent.trim() || pageTitle(r)} · ETÜ Ortam`;
+    if (!quiet && document.activeElement === document.body) $view.focus({ preventScroll: true });
     if (!quiet) recentAdd(location.hash, $view.querySelector('h1')?.textContent.trim());
     $view.querySelector('.subnav .on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
     again();
   } catch (e) {
-    clearTimeout(loading);
+    clearTimeout(loading); clearTimeout(slow);
     if (my !== seq || quiet) return;
-    $view.innerHTML = subnav(r) + (e.login ? `<div class="card">${loginGate(e.login, e.siteName)}</div>`
+    lastHtml = '';                          // hata gösterildi: sonraki sessiz yenileme aynı içeriği de getirse çizilir
+    document.title = `${pageTitle(r)} · ETÜ Ortam`;
+    $view.innerHTML = subnav(r) + header(pageTitle(r)) + (e.login ? `<div class="card">${loginGate(e.login, e.siteName)}</div>`
       : `<div class="card msg err">${esc(e.message)}<br><button id="retry">Tekrar dene</button></div>`);
     document.getElementById('retry')?.addEventListener('click', () => render());
   }
@@ -3630,7 +3685,7 @@ async function doLogin(btn, { stay = false } = {}) {
   if (hasAccount === false) return openLoginScreen(from);
   btn.disabled = true;
   btn.innerHTML = icon('loader', 'spin') + (DIRECT_LOGIN.has(btn.dataset.login) ? 'Giriş yapılıyor…' : 'Giriş penceresi açıldı; bilgiler dolduruluyor…');
-  const r = await post('/api/login?site=' + encodeURIComponent(btn.dataset.login));
+  const r = await post('/api/login?site=' + encodeURIComponent(btn.dataset.login)).catch(() => new Response('{"error":"Uygulamaya ulaşılamadı"}', { status: 503 }));
   delete acctAlive[btn.dataset.login];            // Hesap'ın eski "kapalı" bilgisi yeni girişi gizlemesin
   if (stay && location.hash !== from) { if (r.ok) renderNav(route()); return; }
   if (r.ok) return render();
@@ -3639,7 +3694,8 @@ async function doLogin(btn, { stay = false } = {}) {
   if (j.rejected) { location.hash = '#/hesap/' + btn.dataset.login; return; }
   btn.disabled = false;
   btn.innerHTML = icon('login') + 'Tekrar dene';
-  btn.insertAdjacentHTML('afterend', `<div class="muted">${esc(j.error || 'Giriş tamamlanmadı')}${j.rejected || j.account ? ' <a href="#/hesap">Hesap</a>' : ''}</div>`);
+  btn.parentElement?.querySelector('.login-err')?.remove();
+  btn.insertAdjacentHTML('afterend', `<div class="muted login-err" role="alert">${esc(j.error || 'Giriş tamamlanmadı')}${j.rejected || j.account ? ' <a href="#/hesap">Hesap</a>' : ''}</div>`);
 }
 
 // PDF'ler uygulamanın içindeki görüntüleyicide açılır (görüntüleyici ilk kullanımda yüklenir). Normal tarayıcıda (web sürümü;
@@ -3729,6 +3785,7 @@ function maybeAskNotif(tries = 0) {
   if (document.body.classList.contains('locked') || /^#\/(giris|hos-geldin)/.test(location.hash)) { if (tries < 40) setTimeout(() => maybeAskNotif(tries + 1), 3000); return; }
   const d = document.createElement('div');
   d.id = 'notifask';
+  asDialog(d, 'Bildirimleri aç');
   d.innerHTML = `<div class="agree-box"><h2>Bildirimleri aç</h2>
     <div class="agree-text"><p>Yeni bir Piazza gönderisini, Uzak'a eklenen bir içeriği ya da yaklaşan bir sınavı uygulamayı açmadan öğrenmek ister misin? Bildirimler bunun için.</p>
     <ul><li>Piazza, Uzak ve Ortam'daki yeniliklerden hemen haberin olur.</li><li>Sınavlar ve ders son günleri önceden hatırlatılır.</li>
@@ -3752,6 +3809,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-phone-battery]')) window.Native.askBattery();
 });
 window.addEventListener('app-resume', () => { loadNotif(); render(true); });
+window.addEventListener('online', () => setTimeout(() => render(true), 1500));        // internet geri geldi
 
 // ---------- Güncelleme ----------
 // Yeni sürüm varsa sağ altta bir kart sorar; "Güncelle"ye basılmadan hiçbir şey indirilmez (görünmez güncelleme yok).
@@ -3850,11 +3908,11 @@ document.addEventListener('click', async e => {
 setTimeout(() => checkUpdate(false), 3000);
 // Ortalama ve Ders Planı'nın verisi (UBS transkripti + Ortam müfredatı) yavaş gelir: hesap varsa uygulama açıldıktan biraz sonra
 // arka planda hazırlanır (en çok 6 saatte bir), ekran açılınca beklenmez.
-setTimeout(() => {
+function preparePlan() {
   if (!hasAccount || Date.now() - stored('plan-hazir', 0) < 6 * 3600_000) return;
-  store('plan-hazir', Date.now());
-  fetch('/api/plan').catch(() => {});
-}, 15_000);
+  fetch('/api/plan').then(r => { if (r.ok) store('plan-hazir', Date.now()); }).catch(() => {});
+}
+setTimeout(preparePlan, 15_000);
 
 // ---------- İlk açılış: giriş ekranı ----------
 // Kayıtlı giriş bilgisi yoksa uygulama giriş ekranıyla açılır (#/giris; menü gizli). Bilgisayarda ve web arayüzünde solda marka
@@ -3900,6 +3958,7 @@ const welcomeGuest = `<h1>Misafir olarak</h1>
   <button type="button" class="btn primary wc-btn" data-wc-guest-ok>Anladım, devam et</button>
   <button type="button" class="btn wc-back" data-wc-back>${icon('chevron-left')}Geri</button>`;
 const welcomeBack = `<button type="button" class="btn wc-back" data-wc-back>${icon('chevron-left')}Geri</button>`;
+const pwEye = `<button type="button" class="lg-eye" data-pw-toggle aria-label="Şifreyi göster" aria-pressed="false">${icon('eye')}</button>`;
 const loginScreen = step => `<section class="lg">
   <aside class="lg-brand">
     <span class="lg-deco" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -3922,8 +3981,7 @@ const loginScreen = step => `<section class="lg">
       <h1>Giriş yap</h1>
       <p class="lg-lead">Okul e-postan ve şifren. Bir kez girmen yeter; uygulama altı siteye kendisi girer.</p>
       <label>E-posta<span class="lg-in">${icon('mail')}<input name="email" type="email" autocomplete="username" placeholder="isim@etu.edu.tr" required></span></label>
-      <label>Şifre<span class="lg-in">${icon('lock')}<input name="password" type="password" autocomplete="current-password" required>
-        <button type="button" class="lg-eye" data-pw-toggle aria-label="Şifreyi göster" aria-pressed="false">${icon('eye')}</button></span></label>
+      <label>Şifre<span class="lg-in">${icon('lock')}<input name="password" type="password" autocomplete="current-password" required>${pwEye}</span></label>
       ${sitePwFields([], false, 'Bazı sitelerde şifren farklı mı?')}
       <label class="check"><input name="remember" type="checkbox" checked><span>Beni hatırla</span></label>
       <button type="submit" class="btn primary wc-btn">${icon('login')}Giriş yap</button>
@@ -3943,11 +4001,11 @@ function renderWelcome() {
     : `<h1>Giriş</h1>
       <p class="wc-lead">Okul e-postan ve şifren. Bir kez girmen yeter; uygulama Ortam, UBS, Uzak, UZAKYDB, Webmail ve Piazza'ya kendisi girer.</p>
       <form id="ilk-giris" class="acct wc-form">
-        <label>E-posta<input name="email" type="email" autocomplete="username" placeholder="isim@etu.edu.tr" required></label>
-        <label>Şifre<input name="password" type="password" autocomplete="current-password" required></label>
+        <label>E-posta<span class="lg-in">${icon('mail')}<input name="email" type="email" autocomplete="username" placeholder="isim@etu.edu.tr" required></span></label>
+        <label>Şifre<span class="lg-in">${icon('lock')}<input name="password" type="password" autocomplete="current-password" required>${pwEye}</span></label>
         ${sitePwFields([], false, 'Bazı sitelerde şifren farklı mı?')}
         <button type="submit" class="btn primary wc-btn">Giriş yap</button>
-        <div id="ig-out"></div>
+        <div id="ig-out" aria-live="polite"></div>
       </form>
       ${welcomeBack}`) + `</section>`;
   if (welcomeStep === 2) document.querySelector('#ilk-giris input[name=email]')?.focus();
@@ -3987,16 +4045,16 @@ $view.addEventListener('submit', async e => {
   const j = r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' };
   const res = j.results || {};
   const line = s => (res[s] ? (res[s].ok ? pill('ok', 'girildi') : res[s].later ? pill('gray', 'açınca girilir') : res[s].rejected ? pill('bad', 'şifre kabul edilmedi') : pill('warn', res[s].error || 'girilemedi')) : '');
-  if (!r?.ok || !Object.values(res).some(x => x.ok)) {
-    if (Object.values(res).some(x => x.rejected)) f.querySelector('details.site-pw')?.setAttribute('open', '');
+  if (!r?.ok || !loggedAny(j)) {
+    if (rejectedAny(j)) f.querySelector('details.site-pw')?.setAttribute('open', '');
     btn.disabled = false;
     btn.innerHTML = (phone ? '' : icon('login')) + 'Giriş yap';
-    const note = `<p class="small bad">${esc(j.error || 'E-posta ya da şifre kabul edilmedi.')}</p>`;
+    const note = `<p class="small bad">${esc(loginError(j))}</p>`;
     if (!r?.ok) { if (here()) out.innerHTML = note; } else show(s => line(s) || (s === 'ortam' ? pill('gray', 'denenmedi') : ''), note);
     return;
   }
   lastLogin = j;
-  hasAccount = true;
+  loggedInNow(j);
   store('ilk-giris', true);
   store('misafir', false);
   setTimeout(maybeAskNotif, 2500);
@@ -4007,12 +4065,13 @@ $view.addEventListener('submit', async e => {
   show(s => line(s) || (s === 'ortam' ? pill('info', phone ? 'giriş sayfası açıldı' : 'giriş penceresi açıldı') : ''),
     phone ? '' : `<p class="small muted ig-note">Ortam'ın giriş penceresi açıldı, bilgilerin dolduruluyor; doğrulama sorusu çıkarsa sen yanıtlarsın. <a href="${esc(dest)}">Beklemeden devam et</a></p>`);
   const o = await post('/api/login?site=ortam').catch(() => null);
+  if (!o?.ok) toast('Ortam girişi tamamlanmadı. Ortam ekranlarındaki "Giriş yap" düğmesiyle yeniden deneyebilirsin.');
   if (onScreen()) { location.hash = dest; return; }
   // Kullanıcı beklemeden devam ettiyse: Ortam girişi bitince açık ekran yenilenir (Ana Sayfa kartları Ortam verisini alır)
   if (o?.ok) render(!/^#\/?(anasayfa)?$/.test(location.hash));
 });
 async function firstRun() {
-  const a = await fetch('/api/account').then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const a = await fetch('/api/account?fast=1').then(r => (r.ok ? r.json() : null)).catch(() => null);
   if (!a) return;
   hasAccount = !!a.email;
   if (a.email || stored('misafir', false)) return;
@@ -4021,7 +4080,16 @@ async function firstRun() {
 
 // Webmail her açılışta Gelen kutusuyla başlar (yazma ekranından dönünce klasör korunur)
 let prevHash = location.hash;
+// Yeni açılan sayfa en üstten başlar, geri dönülen sayfa bırakıldığı yerden sürer (tarayıcının kendi hesabı, içerik sonradan geldiği için tutmuyor)
+history.scrollRestoration = 'manual';
+const scrollAt = new Map();
+let scrollKey = history.state?.sk || 0, scrollKeys = Date.now(), scrollTo0 = null;
+const markScroll = () => { scrollKey = history.state?.sk || ++scrollKeys; if (!history.state?.sk) history.replaceState({ ...history.state, sk: scrollKey }, ''); };
+markScroll();
 window.addEventListener('hashchange', () => {
+  scrollAt.set(scrollKey, window.scrollY);
+  markScroll();
+  scrollTo0 = scrollAt.get(scrollKey) ?? 0;
   if (/^#\/webmail\/?$/.test(location.hash) && !/^#\/webmail/.test(prevHash)) state.mbox = 'INBOX';
   prevHash = location.hash;
   render();
