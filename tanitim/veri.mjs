@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as dersler from '../server/dersler.mjs';
 
 const BURASI = path.dirname(fileURLToPath(import.meta.url));
 // Videodaki "şimdi": Salı 17 Kasım 2026, 10:42 (BİL 212 dersinin ortası, ara sınav haftası)
@@ -76,6 +77,21 @@ const GECMIS = [
     ['MAT 102', 'Matematik II', 4, 7, 'CB'], ['FİZ 102', 'Fizik II', 4, 6, 'CC'], ['TÜR 102', 'Türk Dili II', 2, 3, 'AA']] },
 ];
 const BU_DONEM = '2026-2027 Güz';
+// Ders Bilgisi: uygulamayla gelen gerçek ders verisi (server/dersler.mjs); üstüne yalnızca öğrencinin bu dönemki derslerinin sahte geçmişi eklenir
+const dagilim = [['2025G', [14, 9, 12, 11, 13, 8, 6, 9]], ['2024G', [11, 8, 14, 12, 15, 9, 7, 11]], ['2023G', [9, 10, 11, 13, 16, 10, 8, 12]]];
+const buDonemAcik = k => !!dersler.veri().acildi[k]?.['2026G'];
+function dersAra(s, acilmayan, d) {
+  const l = dersler.ara(s, acilmayan ? 500 : 40).map(x => ({ ...x, acik: buDonemAcik(x.kod) }));
+  if (acilmayan) { const y = l.filter(x => !x.acik); return { toplam: y.length, sonuc: y.slice(0, 8).map(x => ({ ...x, beklenen: dersler.beklenen(x.kod, 'G') })) }; }
+  return { sonuc: l, benim: s || !d.email ? [] : DERSLER.map(x => ({ kod: x.kod, ad: x.ad })) };
+}
+function dersBilgisi(s, d) {
+  const x = dersler.ders(s);
+  if (!x) return null;
+  const m = new Map(x.donemler.map(y => [y.donem, y]));
+  if (d.email && DERSLER.some(y => y.kod === x.kod)) for (const [donem, n] of dagilim) m.set(donem, { donem, ad: dersler.donemAdi(donem), hocalar: [], ...m.get(donem), ort: 2.4, d: n });
+  return { ...x, donemler: [...m.values()].sort((a, b) => dersler.donemSirasi(b.donem) - dersler.donemSirasi(a.donem)), arsiv: null, program: { donem: BU_DONEM, acik: buDonemAcik(x.kod) } };
+}
 const SONRAKI = [
   [4, [['BİL 331', 'Algoritma Analizi', 4, 7], ['BİL 361', 'Bilgisayar Mimarisi ve Organizasyonu', 4, 7], ['BİL 345', 'Olasılık Teorisi', 3, 5], ['BİL 372', 'Veritabanı Sistemleri', 4, 7],
     ['TAR 102', 'Atatürk İlkeleri ve İnkılap Tarihi', 2, 3], ['İYD 1', 'İkinci Yabancı Dil I', 3, 4, 'Seçmeli']]],
@@ -275,6 +291,9 @@ export async function yanitla(route, d) {
   if (ad === 'account' && !POST) return json(200, hesap(d));
   if (ad === 'status') return json(200, durumu(d));
   if (ad === 'duzey') return json(200, { level: 'lisans' });
+  if (ad === 'ders-ara') return json(200, dersAra(q.get('q') || '', q.get('acilmayan') === '1', d));
+  if (ad === 'ders') { const x = dersBilgisi(q.get('kod'), d); return x ? json(200, x) : json(404, { error: 'Bu kodla ders bulunamadı' }); }
+  if (ad === 'ders-katki') { const b = govde(); return json(200, b.onizle === false ? { ok: true } : { konu: 'Ders bilgisi', metin: `Ders bilgisi\n\n${(b.satirlar ?? []).map(s => `- ${[s.kod, s.donem, s.h].filter(Boolean).join(', ')}`).join('\n')}` }); }
   if (ad === 'security') { Object.assign(d.guvenlik, govde()); return json(200, durumu(d)); }
   if (ad === 'notifications') return json(200, bildirimler(d));
   if (ad === 'notifications/read') { const c = govde().course; if (c) d.okundu.add(c); else ['BIL214', 'MAT202'].forEach(x => d.okundu.add(x)); return json(200, bildirimler(d)); }
@@ -293,6 +312,7 @@ export async function yanitla(route, d) {
   const site = SITE_OF[ad.split(/[-/]/)[0]] || 'ortam';
   if (!d.email || (site === 'ortam' && !d.ortam)) return json(401, { error: `${SITELER[site]} oturumu kapalı. Devam etmek için giriş yapın.`, site, siteName: SITELER[site] });
 
+  if (ad === 'ders-gecmisim') return json(200, { satirlar: DERSLER.slice(0, 4).flatMap(x => dagilim.map(([donem, notlar]) => ({ kod: x.kod, donem, h: [], ort: 2.4, d: notlar }))) });
   if (ad.startsWith('file/')) { const f = ad.startsWith('file/moodle') ? 'ornek.pdf' : 'sinav.pdf';
     return route.fulfill({ status: 200, contentType: 'application/pdf', headers: { 'X-File-Name': encodeURIComponent(f) }, body: ornekPdf(f) }); }
   if (ad.startsWith('webmail/')) {

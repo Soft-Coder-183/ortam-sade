@@ -1539,3 +1539,51 @@ button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
 .uz-ev { width: 100%; }
 .uz-ev .pill { margin-left: auto; flex: none; }
 .toast a { color: inherit; font-weight: 700; text-decoration: underline; }
+/* ---------- Ders Bilgisi ---------- */
+.db-kod { color: inherit; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; white-space: nowrap; }
+.db-kod:hover { color: var(--accent); text-decoration-style: solid; }
+.db-l { padding: 6px; margin-bottom: 14px; }
+.db-r { display: flex; justify-content: space-between; align-items: center; gap: 4px 14px; width: 100%; min-height: 42px; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.db-r:hover, .db-r:focus-visible { background: var(--card-2); }
+.db-r > .small { flex: none; }
+.db-katki { display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; flex-wrap: wrap; margin-bottom: 14px; }
+.db-katki > div { flex: 1 1 260px; } .db-katki p { margin: 2px 0 0; } .db-katki .btn { margin: 0; }
+.db-ust { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+.db-ust .btn { margin: 0; } .db-ust a.pill { text-decoration: none; } .db-ust a.pill:hover { text-decoration: underline; }
+.db-kv { margin: 0; }
+.db-kv > div:not(.db-g) { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 2px 14px; padding: 7px 0; }
+.db-kv > div + div { border-top: 1px solid var(--line); }
+.db-kv dt { color: var(--muted); } .db-kv dd { margin: 0; overflow-wrap: anywhere; } .db-kv dd a, .db-not a { text-decoration: underline; }
+.db-g { padding: 8px 0 4px; font-weight: 650; }
+.db-kv + .db-i { margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.db-i { margin: 0; line-height: 1.6; }
+.db-t { list-style: none; margin: 0; padding: 0; }
+.db-t li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.db-t:last-child li:last-child { border-bottom: 0; }
+.db-d { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; }
+.db-d > .pill { grid-column: 3; grid-row: 1; }
+.db-t + details > summary { padding: 10px 0; cursor: pointer; color: var(--accent); }
+.db-h { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; max-width: 360px; margin: 8px 0 2px 164px; text-align: center; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.db-h span { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.db-h i { width: 60%; max-width: 20px; border-radius: 4px 4px 0 0; background: var(--accent); }
+.ac-row.db-yok { grid-template-columns: 1fr auto; } .ac-yok { border-top: 1px solid var(--line); }
+.dg-row { position: relative; padding: 0; margin-bottom: 10px; }
+.dg-row summary { padding: 13px 52px 13px 16px; cursor: pointer; overflow-wrap: anywhere; }
+.dg-x { position: absolute; top: 5px; right: 6px; width: 40px; height: 40px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; }
+.dg-x:hover { background: var(--bad-soft); color: var(--bad); }
+.dg-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; padding: 4px 16px 16px; }
+.dg-f { min-width: 0; margin: 0; padding: 0; border: 0; } .dg-tam { grid-column: 1 / -1; }
+.dg-f > label, .dg-f > legend { display: block; margin: 0 0 5px; padding: 0; font-weight: 600; } .dg-f label .muted, .dg-f legend .muted { font-weight: 400; font-size: .88rem; }
+.dg-f input, .dg-f select, .dg-f textarea { width: 100%; min-width: 0; box-sizing: border-box; min-height: 40px; padding: 8px 11px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--bg); color: var(--ink); font: inherit; }
+.dg-f textarea { display: block; resize: vertical; }
+.dg-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; }
+.dg-n { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; } .dg-n label { font-size: .84rem; font-weight: 600; text-align: center; } .dg-n input { padding: 8px 4px; text-align: center; }
+.dg-on:not(:empty) { margin-top: 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); overflow: hidden; }
+.dg-alt { align-items: center; justify-content: space-between; margin-bottom: 14px; } .dg-son .row { justify-content: flex-start; gap: 10px; }
+.dg-son h2 { margin-top: 0; }
+.dg-pre { max-height: 46vh; overflow: auto; margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); font-size: .84rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .dg-g { grid-template-columns: minmax(0, 1fr); } .dg-n { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .db-kv > div:not(.db-g) { grid-template-columns: 96px minmax(0, 1fr); }
+  .db-d { grid-template-columns: minmax(0, 1fr) auto; } .db-d > .pill { grid-column: 2; } .db-hoca { grid-column: 1 / -1; grid-row: 2; } .db-h { margin-left: 0; }
+}

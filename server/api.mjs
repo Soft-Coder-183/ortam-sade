@@ -27,6 +27,9 @@ import * as rez from './rezervasyon.mjs';
 import * as toplu from './toplu.mjs';
 import * as arsiv from './arsiv.mjs';
 import * as arama from './ara.mjs';
+import * as dersler from './dersler.mjs';
+import * as gecmis from './ders-gecmisi.mjs';
+import * as katki from './ders-katki.mjs';
 
 const CACHE_DIR = '.cache/api';
 const CACHE_VER = 22;            // ayrıştırıcıların çıktısı değişince artır: eski kayıtlar açılışta silinir
@@ -137,7 +140,7 @@ async function cached(key) {
 
 // Bir uç taze veriyle yenilendiğinde başka uçların önbelleği de eskir: e-posta önizlemesi postayı okundu yapar,
 // klasör listeleri (okunmamış sayıları) yeniden çekilmeli.
-const AFTER = { 'webmail-message': () => invalidate('webmail?') };
+const AFTER = { 'webmail-message': () => invalidate('webmail?'), course: () => gecmisiIsle().catch(e => console.error('ders geçmişi', e.message)) };
 
 function refresh(key, site, fn) {
   if (!inflight.has(key)) {
@@ -163,6 +166,19 @@ async function planMufredat() {
   catch (e) { if (hit?.data.terms.length) return hit.data; throw e; }
 }
 
+// Ortam'da açılmış ders sayfalarındaki önceki dönemler Ders Bilgisi'nin kaydına işlenir (server/ders-gecmisi.mjs). Yalnızca önbellek okunur.
+const ortamDersleri = async () => (((await cached('derslerim').catch(() => null))?.data?.courses) ?? []).filter(c => c.ortamId);
+async function gecmisiIsle() {
+  const l = await ortamDersleri(), sayfalar = [];
+  for (const c of l) { const e = await cached('course?id=' + c.ortamId).catch(() => null); if (e?.data) sayfalar.push({ kod: c.code, ad: c.name, veri: e.data }); }
+  // Derslerin dönemi: Not Görüntüleme'de bu derslerin çoğunun birlikte bulunduğu en yeni dönem; bulunamazsa hoca hiçbir döneme yazılmaz
+  const kodlar = new Set(l.map(c => gecmis.dersKodu(c.code)));
+  const t = (await cached('notlar').catch(() => null))?.data?.liste?.map(x => ({ donem: dersler.donemAnahtari(x.term), n: x.courses.filter(c => kodlar.has(gecmis.dersKodu(c.code))).length }))
+    .filter(x => x.donem && x.n > kodlar.size / 2).sort((a, b) => dersler.donemSirasi(b.donem) - dersler.donemSirasi(a.donem))[0];
+  await gecmis.isle(sayfalar, t?.donem ?? null);
+  return gecmis.oku();
+}
+
 // Bir siteye girildi: "oturum kapalı" işareti kalkar, o site kapalıyken eksik kalan birleşik ekranlar bir sonraki açılışta yenilenir.
 function signedIn(site) {
   needLogin.delete(site);
@@ -179,6 +195,7 @@ async function claimOwner(email, results = {}) {
   if (!before) return;
   await Promise.all(Object.keys(SITES).filter(s => !results[s]?.ok).map(s => dropSession(s)));
   await invalidate('');
+  await gecmis.sil();
   await notify.reset();
 }
 
@@ -240,6 +257,11 @@ async function accountStatus(fast = false) {
 
 // Arşiv okulun sitesinde değil, Google Drive'dadır: ağ hatasının metni ona göre
 const arsivHata = e => hataMetni(e).replace('Okulun sitesine ulaşılamadı (internet bağlantısı ya da okulun sitesi)', 'Google Drive\'a ulaşılamadı (internet bağlantını denetle)').replace('Okulun sitesi geç', 'Google Drive geç');
+
+const cihaz = () => `${notify.brand()} ${update.current} · ${globalThis.Native ? 'Android' : process.platform === 'win32' ? 'Windows' : process.platform}`;
+// Bu dönemin programındaki derslerin kodları, ders veri setindeki yazımlarıyla
+let acilanMemo = null;
+const acilanKodlar = () => (acilanMemo ??= new Set(program.get().courses.map(c => dersler.kod(c.c) ?? c.c)));
 
 export const hooks = { shutdown: () => {} };
 
@@ -433,11 +455,67 @@ export async function handleApi(req) {
   }
   if (name === 'ara' && req.method === 'GET') return send(200, await arama.ara(url.searchParams.get('q'), aramaKaynagi()));
 
+  // Ders Bilgisi: uygulamayla gelen veri (server/dersler.mjs) ve kullanıcının Ortam'da açtığı derslerin geçmişi; okula istek atılmaz
+  if (name === 'ders' && req.method === 'GET') {
+    const q = url.searchParams.get('kod') || '', k = gecmis.dersKodu(q);
+    const d = gecmis.birlestir(dersler.ders(k), k, credentials.get() ? await gecmisiIsle() : {});
+    if (!d) return send(404, { error: 'Bu kodla ders bulunamadı' });
+    const p = program.get(), ana = /L$/.test(d.kod) ? dersler.kod(d.kod.slice(0, -1)) : null;
+    return send(200, { ...d, arsiv: arsiv.dersler()[courses.courseKey(d.kod)] ?? null, program: { donem: p.term, acik: acilanKodlar().has(d.kod) }, ...(ana ? { ana } : {}) });
+  }
+  // acilmayan=1: yalnızca bu dönemin programında olmayanlar ve sıradaki beklenen dönemleri (Açılan Dersler)
+  if (name === 'ders-ara' && req.method === 'GET') {
+    const q = url.searchParams.get('q') || '', acik = acilanKodlar();
+    if (url.searchParams.get('acilmayan') === '1') {
+      const l = dersler.ara(q, 500).filter(x => !acik.has(x.kod)), mevsim = dersler.donemAnahtari(program.get().term)?.[4] ?? 'G';
+      return send(200, { toplam: l.length, sonuc: l.slice(0, 8).map(x => ({ ...x, beklenen: dersler.beklenen(x.kod, mevsim) })) });
+    }
+    const benim = !q && credentials.get() ? (await ortamDersleri()).map(c => ({ kod: gecmis.dersKodu(c.code), ad: c.name })) : [];
+    return send(200, { sonuc: dersler.ara(q).map(x => ({ ...x, acik: acik.has(x.kod) })), benim });
+  }
+  // Gönderme formunu kullanıcının derslerinin geçmişiyle doldurur: açılmamış ders sayfaları yalnızca bu düğmeyle, sırayla istenir
+  if (name === 'ders-gecmisim' && req.method === 'POST') {
+    try {
+      if (!(await ortamDersleri()).length) {
+        const d = (await refresh('derslerim', 'ortam', courses.derslerim)).data;
+        if (d.sources.ortam === 'login') throw new LoginRequired('ortam');
+        if (d.sources.ortam !== 'ok') throw new Error(d.errors.ortam);
+      }
+      let hata = null;
+      for (const c of await ortamDersleri()) {
+        const key = 'course?id=' + c.ortamId;
+        if (!hata && !(await cached(key))) await refresh(key, 'ortam', () => ortam.course(c.ortamId)).catch(e => { hata = e; });
+      }
+      const satirlar = gecmis.satirlar(await gecmisiIsle());
+      if (hata && !satirlar.length) throw hata;
+      return send(200, { satirlar, ...(hata ? { eksik: hataMetni(hata) } : {}) });
+    } catch (e) {
+      if (e instanceof LoginRequired) return send(401, { error: e.message, site: 'ortam', siteName: 'Ortam' });
+      return send(502, { error: hataMetni(e) });
+    }
+  }
+  // Ders bilgisi gönderme: onizle ise yalnızca gidecek metin döner; gönderim aynı metni okul postasından yollar
+  if (name === 'ders-katki' && req.method === 'POST') {
+    let m;
+    const b = await readJson(req, 200_000).catch(() => ({}));
+    try { m = katki.hazirla(b.satirlar, cihaz()); } catch (e) { return send(400, { error: e.message }); }
+    if (b.onizle !== false) return send(200, { metin: m.metin, konu: m.konu });
+    try {
+      const r = await webmail.dersBilgisi({ ...m, brand: notify.brand() });
+      await invalidate('webmail');
+      return send(200, r);
+    } catch (e) {
+      if (e instanceof LoginRequired) { needLogin.add('webmail'); return send(401, { error: e.message, site: 'webmail', siteName: 'Webmail' }); }
+      console.error('ders-katki', e.message);
+      return send(502, { error: hataMetni(e) });
+    }
+  }
+
   // Geri bildirim: kullanıcının okul postasından geliştiriciye (yalnızca "Gönder"e basınca)
   if (name === 'feedback' && req.method === 'POST') {
     try {
       const b = await readJson(req, 40_000);
-      const info = b.info ? `${notify.brand()} ${update.current} · ${globalThis.Native ? 'Android' : process.platform === 'win32' ? 'Windows' : process.platform}` : '';
+      const info = b.info ? cihaz() : '';
       const r = await webmail.feedback({ text: b.text, info, brand: notify.brand() });
       await invalidate('webmail');
       return send(200, r);

@@ -19,7 +19,7 @@ const NAV = [
   { id: 'arsiv', label: 'Ders Arşivi', short: 'Arşiv', icon: 'archive', side: true },
   // Ekstralar: telefonda alt çubukta yok (Menü'de); göze çarpsın diye renkli, dönen çerçeveyle (glow)
   { id: 'ekstra', label: 'Ekstralar', short: 'Ekstralar', icon: 'star', rare: true, side: true, glow: true, items: [
-    ['acilan', 'Açılan Dersler', 'book'], ['rezervasyon', 'Rezervasyon', 'door'], ['takvim', 'Akademik Takvim', 'calendar'], ['kadro', 'Akademik Kadro', 'users'],
+    ['acilan', 'Açılan Dersler', 'book'], ['ders', 'Ders Bilgisi', 'info'], ['rezervasyon', 'Rezervasyon', 'door'], ['takvim', 'Akademik Takvim', 'calendar'], ['kadro', 'Akademik Kadro', 'users'],
     ['yabanci-diller', 'Yabancı Diller', 'languages'], ['mevzuat', 'Mevzuat', 'scale'], ['duyurular', 'Öğrenci İşleri Duyuruları', 'megaphone'], ['cap', 'ÇAP/YAP - Başvurular', 'clipboard']] },
   { id: 'hakkinda', label: 'Hakkında ve SSS', short: 'Hakkında', icon: 'help', bottom: true, rare: true, side: true, items: [
     ['hakkimizda', 'Hakkımızda'], ['siteler', 'Okulun Siteleri'], ['sss', 'Sık Sorulan Sorular'], ['sorumluluk', 'Sorumluluk Reddi'], ['geri-bildirim', 'Geri Bildirim']] },
@@ -86,6 +86,7 @@ const ICONS = {
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
   cap: '<path d="M2 9.5 12 5l10 4.5L12 14z"/><path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5M22 9.5V15"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>',
   door: '<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18"/><path d="M15 12h.01"/>',
   languages: '<path d="M4 5h8M8 3v2M5.5 5c.8 3.5 3 6 5.5 7M10.5 5c-.8 3.5-3 6-6 7.5"/><path d="m12 21 4.5-10 4.5 10M13.6 17.5h5.8"/>',
 };
@@ -523,7 +524,8 @@ async function viewCourse(r, ctx) {
   const news = courseNews.items;
   if (unread.length) post('/api/notifications/read', { course: c.key }).then(r => r.json()).then(j => { notif = j; renderNav(route()); }).catch(() => {});
   const newsBox = news.length ? `<div class="card news"><b>Yeni</b><ul>${news.map(n => `<li><span class="sdot src-${esc(n.source)}"></span><span><a href="${esc(n.link)}">${esc(n.source === 'piazza' ? 'Piazza' : 'Uzak')}</a> · ${esc(n.text)} <span class="muted small">${whenTR(n.t)}</span></span></li>`).join('')}</ul></div>` : '';
-  return back + header(`${c.code} · ${c.name}`) + newsBox + bar + arsLink + body;
+  const bilgi = c.ortamId ? `<a class="btn ghost ar-ders" href="${dersHref(c.code)}">${icon('info')}Ders bilgisi</a>` : '';
+  return back + header(`${c.code} · ${c.name}`) + newsBox + bar + arsLink + bilgi + body;
 }
 
 // #/donem/derslerim/<ders>/piazza/<gönderi> ve .../uzak/<etkinlik>: bildirimden gelinince o gönderi açılır (yanıtlarıyla) ya da
@@ -839,10 +841,10 @@ async function viewBilgilerim() {
 async function viewNotlar() {
   const n = await api('notlar');
   const body = state.notTab === 'liste'
-    ? n.liste.map(t => `<h2>${esc(t.term)}</h2><div class="card">${table([['Kod', r => `<b>${esc(r.code)}</b>`], ['Ders', r => esc(r.name)],
+    ? n.liste.map(t => `<h2>${esc(t.term)}</h2><div class="card">${table([['Kod', r => dersKod(r.code)], ['Ders', r => esc(r.name)],
         ['Tür', r => esc(r.type)], ['Dal', r => esc(r.branch)], ['Tekrar', r => esc(r.repeat)], ['Not', r => gradeChip(r.grade)]], t.courses)}</div>`).join('')
     : `<div class="grid">${n.donemlik.map(t => `<div class="card"><h2 style="margin-top:0">${esc(t.term)}</h2>${
-        table([['Kod', r => `<b>${esc(r.code)}</b>`], ['Not', r => gradeChip(r.grade)]], t.courses)}</div>`).join('')}</div>`;
+        table([['Kod', r => dersKod(r.code)], ['Not', r => gradeChip(r.grade)]], t.courses)}</div>`).join('')}</div>`;
   const survey = n.survey ? `<div class="banner mv-banner"><span><b>Anket gerekiyor.</b> ${esc(n.survey.text)}</span>
     <button type="button" class="btn" data-open-page="${esc(new URL(n.survey.link).pathname)}">${icon('external')}Ankete git</button></div>` : '';
   return header('Not Görüntüleme') + survey + identityCard(n.identity) + tabs([['liste', 'Liste'], ['donemlik', 'Dönemlik']], state.notTab, 'notTab') + body;
@@ -858,7 +860,7 @@ async function viewMufredat() {
   const status = s => /alıyor/i.test(s) ? '<span class="pill warn">Bu dönem alıyor</span>' : /^Başarılı/.test(s) ? '<span class="pill ok">Başarılı</span>'
     : /Alınmadı/.test(s) ? '<span class="muted">Alınmadı</span>' : esc(s);
   return header('Müfredat Görüntüleme', progs.length > 1 ? `${progs.length} program` : '') + identityCard(m.identity) + progTabs + m.terms.map(t => `<h2>${esc(t.term)}</h2><div class="card">${table([
-    ['Kod', r => `<b>${esc(r.code)}</b>`], ['Ders', r => esc(r.name)], ['Kredi / AKTS', r => `${esc(r.credit)} / ${esc(r.ects)}`],
+    ['Kod', r => dersKod(r.code)], ['Ders', r => esc(r.name)], ['Kredi / AKTS', r => `${esc(r.credit)} / ${esc(r.ects)}`],
     ['Not', r => gradeChip(r.grade)], ['Durum', r => status(r.status)], ['Seçmeli', r => esc(r.elective)]], t.courses)}</div>`).join('');
 }
 
@@ -1306,10 +1308,30 @@ const acTarget = q => {
 };
 function acilanResults(q) {
   const hits = acHits(q);
-  if (!hits.length) return '<p class="muted">Bu aramayla açılan ders yok.</p>';
+  if (!hits.length) return acYok(false);
   return `<div class="ac-rows">${hits.slice(0, 50).map(c => `<div class="${acRowCls(c)}"><span><b>${esc(c.c)}</b> <span class="muted">${esc(c.n)}</span></span>
-    <span class="muted small">${c.s.length > 1 ? `${c.s.length} şube` : 'Tek şube'}</span>${acToggle(c)}</div>`).join('')}</div>
-    ${hits.length > 50 ? `<p class="muted small">${hits.length - 50} sonuç daha; aramayı daralt.</p>` : ''}`;
+    <span class="muted small">${c.s.length > 1 ? `${c.s.length} şube` : 'Tek şube'} · ${acBilgi(c)}</span>${acToggle(c)}</div>`).join('')}</div>
+    ${hits.length > 50 ? `<p class="muted small">${hits.length - 50} sonuç daha; aramayı daralt.</p>` : ''}${acYok(true)}`;
+}
+const acBilgi = c => `<a href="${dersHref(c.c ?? c.kod)}">Ders bilgisi</a>`;
+// Aranan ama bu dönem açılmayan dersler (ders veri setinden, /api/ders-ara?acilmayan=1): gizlenmez, açılmadığı yazılır
+const acYoklar = new Map();              // aranan söz -> { toplam, sonuc }
+let acYokTimer = null;
+function acYok(acikVar) {
+  const q = acilanQ.trim(), j = acYoklar.get(q);
+  if (q.length < 2) return acikVar ? '' : '<p class="muted">Bu aramayla açılan ders yok.</p>';
+  if (!j) {
+    clearTimeout(acYokTimer);
+    acYokTimer = setTimeout(async () => {
+      acYoklar.set(q, await api('ders-ara?acilmayan=1&q=' + encodeURIComponent(q)).catch(() => ({ toplam: 0, sonuc: [] })));
+      if (acilanQ.trim() === q) acRefresh();
+    }, 150);
+    return acikVar ? '' : '<p class="muted">Aranıyor…</p>';
+  }
+  if (!j.toplam) return acikVar ? '' : '<p class="muted">Bu aramayla ders yok.</p>';
+  return `<div class="ac-rows${acikVar ? ' ac-yok' : ''}">${j.sonuc.map(x => `<div class="ac-row db-yok"><span><b>${esc(x.kod)}</b> <span class="muted">${esc(x.ad)}</span><br>
+      <span class="small">Bu dönem açılmadı.${x.beklenen ? ` <span class="muted">${esc(x.beklenen.mevsim)} döneminde ${x.beklenen.s === 'b' ? 'açılması beklenir' : 'açılabilir'}.</span>` : ''}</span></span><span class="small">${acBilgi(x)}</span></div>`).join('')}</div>
+    ${j.toplam > j.sonuc.length ? `<p class="small"><a href="#/ekstra/ders/ara/${encodeURIComponent(q)}">Bütün derslerde ara</a> <span class="muted">(${j.toplam - j.sonuc.length} ders daha)</span></p>` : ''}`;
 }
 
 // Ders hocası: ders verisinden; okulun sitesindeki kadroyla ad–soyadına göre eşleştirilir (bölüm, unvan, profil).
@@ -1332,7 +1354,7 @@ function hocaList(q) {
     const info = m.length ? [...new Set(m.map(p => `${p.title ? p.title + ' · ' : ''}${p.unit}`))].join(' / ') : '';
     const link = m[0] ? `<a class="btn" href="${esc(kadroHref(m[0]))}">${icon('user')}Akademik kadro</a>` : '';
     return `<div class="pl-hoca"><div class="pl-hoca-h"><span><b>${esc(n)}</b>${info ? ` <span class="muted">${esc(info)}</span>` : ''}</span>${link}</div>
-      ${hocaCourses(n).map(c => `<div class="${acRowCls(c)}"><span><b>${esc(c.c)}</b> <span class="muted">${esc(c.n)}</span></span><span></span>${acToggle(c)}</div>`).join('')}</div>`;
+      ${hocaCourses(n).map(c => `<div class="${acRowCls(c)}"><span><b>${esc(c.c)}</b> <span class="muted">${esc(c.n)}</span></span><span class="small">${acBilgi(c)}</span>${acToggle(c)}</div>`).join('')}</div>`;
   }).join('')}</div>
   ${kadroIndex === 'yükleniyor' ? '<p class="muted small">Bölüm ve unvan bilgileri yükleniyor…</p>' : ''}
   ${hits.length > 30 ? `<p class="muted small">${hits.length - 30} sonuç daha; aramayı daralt.</p>` : ''}`;
@@ -2037,6 +2059,245 @@ async function viewUzak(r, ctx) {
 }
 // ---------- Uzak (ana menü) sonu ----------
 
+// ---------- Ders Bilgisi ----------
+// Ekstra > Ders Bilgisi: #/ekstra/ders → arama, #/ekstra/ders/ara/<söz>, #/ekstra/ders/<KOD> → dersin sayfası, #/ekstra/ders/gonder[/<KOD>] →
+// ders verisi gönderme. Veri uygulamayla gelir (/api/ders, /api/ders-ara); okula istek gitmez.
+const dersHref = k => '#/ekstra/ders/' + encodeURIComponent(String(k).replace(/\.\d+$/, '').replace(/\s/g, ''));
+// Tablolardaki ders kodu, ders bilgisine bağlantı olarak (seçmeli yer tutucuları düz yazılır)
+const dersKod = k => (MUF_REAL.test(String(k ?? '').trim()) ? `<a class="db-kod" href="${dersHref(k.trim())}" title="Ders bilgisi"><b>${esc(k)}</b></a>` : `<b>${esc(k)}</b>`);
+const dbKredi = x => [x.kredi != null && `${x.kredi} kredi`, x.akts != null && `${x.akts} AKTS`].filter(Boolean);
+const DB_DURUM = { b: ['Beklenir', 'ok'], o: ['Olabilir', 'info'], x: ['Beklenmez', 'gray'], '?': ['Bilgi yok', 'gray'] };
+const DB_MEVSIM = { G: 'Güz', B: 'Bahar', Y: 'Yaz' };
+const DB_TIP = { ASD: 'Alan seçmelisi', BSD: 'Bölüm seçmelisi', FSD: 'Fakülte seçmelisi', ÜSD: 'Üniversite seçmelisi', 'BİLİM SD': 'Bilim seçmelisi', SSD: 'Serbest seçmeli' };
+const DB_HARF = ['AA', 'BA', 'BB', 'CB', 'CC', 'DC', 'DD', 'FF'];
+const dbOrt = o => (typeof o === 'number' ? o.toFixed(2).replace('.', ',') : o);
+
+let dbQ = '', dbSeq = 0, dbTimer = null;
+function viewDers(r, ctx) {
+  const p = r.param ?? '';
+  if (/^gonder(\/|$)/.test(p)) return viewDersGonder(p.slice(7));
+  if (p && !p.startsWith('ara/')) return viewDersSayfa(p);
+  dbQ = p.slice(4);
+  ctx.after = () => dbAra(dbQ);
+  return header('Ders Bilgisi', 'Bütün bölümlerin dersleri: içerik, önkoşul, açıldığı dönemler, hocalar') +
+    `<label class="ara-kutu buyuk">${icon('search')}<input id="db-q" type="search" placeholder="Ders kodu ya da adı (ör. BİL 211)" aria-label="Ders ara" value="${esc(dbQ)}" autocomplete="off" enterkeyhint="search"></label>
+    <div id="db-out" aria-live="polite"></div>
+    <div class="card db-katki"><div><b>Bildiğin bir dersi ekle</b><p class="muted small">Dersin hangi dönem açıldığını, hocasını ya da not ortalamasını gönder; kontrol edilip herkese açılsın.</p></div>
+      <a class="btn" href="#/ekstra/ders/gonder">${icon('send')}Bilgi gönder</a></div>`;
+}
+const dbSatir = x => `<a class="db-r" href="${dersHref(x.kod)}"><span><b>${esc(x.kod)}</b> ${esc(x.ad)}</span><span class="muted small">${[x.kredi != null && `${esc(x.kredi)} kredi`, x.acik && 'bu dönem açık'].filter(Boolean).join(' · ')}</span></a>`;
+function dbAra(q) {
+  const my = ++dbSeq, s = q.trim();
+  clearTimeout(dbTimer);
+  dbTimer = setTimeout(async () => {
+    const j = await api('ders-ara?q=' + encodeURIComponent(s)).catch(e => ({ hata: e.message })), box = document.getElementById('db-out');
+    if (my !== dbSeq || !box) return;
+    const l = j.sonuc ?? [];
+    box.innerHTML = j.hata ? `<div class="card msg err">${esc(j.hata)}</div>`
+      : l.length ? `<div class="card db-l">${l.map(dbSatir).join('')}</div>${l.length >= 40 ? '<p class="muted small">İlk 40 ders gösteriliyor; aramayı daralt.</p>' : ''}`
+      : s.length >= 2 ? `<div class="card msg">“${esc(s)}” için ders bulunamadı.</div>`
+      : j.benim?.length ? `<h2>Derslerin</h2><div class="card db-l">${j.benim.map(dbSatir).join('')}</div>` : '';
+  }, s ? 120 : 0);
+}
+$view.addEventListener('input', e => {
+  if (e.target.id !== 'db-q') return;
+  dbQ = e.target.value;
+  history.replaceState(history.state, '', '#/ekstra/ders' + (dbQ.trim() ? '/ara/' + encodeURIComponent(dbQ.trim()) : ''));     // geri dönünce aynı sonuçlar
+  lastPage = prevHash = location.hash;
+  dbAra(dbQ);
+});
+// Yukarı ve aşağı oklar sonuçlar arasında, Enter ilk sonuca (kutudayken); gönderme formunun önerilerinde de aynı
+$view.addEventListener('keydown', e => {
+  const kutu = e.target.matches?.('#db-q, [data-dg-kod]') ? e.target : null, liste = kutu ? (kutu.id === 'db-q' ? document.getElementById('db-out') : kutu.closest('.dg-f').querySelector('.dg-on')) : e.target.closest?.('#db-out, .dg-on');
+  if (!liste || !['Enter', 'ArrowDown', 'ArrowUp', 'Escape'].includes(e.key)) return;
+  const l = [...liste.querySelectorAll('.db-r')], i = l.indexOf(document.activeElement);
+  if (e.key === 'Escape') { if (liste.matches('.dg-on')) liste.innerHTML = ''; return; }
+  if (e.key === 'Enter') { if (kutu?.id === 'db-q' && l.length) { e.preventDefault(); l[0].click(); } return; }
+  if (!l.length) return;
+  e.preventDefault();
+  if (e.key === 'ArrowDown') l[Math.min(i + 1, l.length - 1)].focus();
+  else if (i > 0) l[i - 1].focus();
+  else (liste.matches('.dg-on') ? liste.closest('.dg-f').querySelector('[data-dg-kod]') : document.getElementById('db-q'))?.focus();
+});
+
+// Not dağılımı: sekiz ince çubuk, üstünde öğrenci sayısı
+function dbDagilim(d) {
+  const en = Math.max(...d, 1);
+  return `<div class="db-h" role="img" aria-label="Not dağılımı: ${d.map((n, i) => `${DB_HARF[i]} ${n}`).join(', ')}">${d.map((n, i) =>
+    `<span title="${DB_HARF[i]}: ${n} öğrenci"><small>${n}</small><i style="height:${n ? Math.max(3, Math.round(n / en * 34)) : 1}px"></i><small class="muted">${DB_HARF[i]}</small></span>`).join('')}</div>`;
+}
+const dbDonem = t => `<li><div class="db-d"><b>${esc(t.ad)}</b>${t.hocalar.length ? `<span class="db-hoca">${esc(t.hocalar.join(', '))}</span>` : ''}${t.ort ? `<span class="pill gray" title="Geçme ortalaması">Ort. ${esc(dbOrt(t.ort))}</span>` : ''}</div>${t.d ? dbDagilim(t.d) : ''}</li>`;
+function dbMufredat(d) {
+  const z = new Map(), s = new Map(), ekle = (m, k, v) => m.set(k, [...new Set([...(m.get(k) ?? []), v])]);
+  for (const x of d.zorunlu) ekle(z, `${x.yil}. yıl ${DB_MEVSIM[x.mevsim]}${x.eski ? ' (eski müfredat)' : ''}`, x.bolum);
+  for (const x of d.secmeli) ekle(s, (DB_TIP[x.tip] ?? 'Seçmeli') + (x.ad ? ` · ${x.ad}` : ''), x.bolum);
+  if (!z.size && !s.size) return '';
+  const satir = ([k, l]) => `<div><dt>${esc(k)}</dt><dd>${esc(l.join(', '))}</dd></div>`;
+  return `<h2>Müfredattaki yeri</h2><div class="card"><dl class="db-kv">${z.size ? `<div class="db-g">Zorunlu</div>${[...z].map(satir).join('')}` : ''}${s.size ? `<div class="db-g">Seçmeli</div>${[...s].map(satir).join('')}` : ''}</dl></div>`;
+}
+async function viewDersSayfa(kod) {
+  const geri = '<p><a href="#/ekstra/ders">← Ders Bilgisi</a></p>';
+  const r = await fetch('/api/ders?kod=' + encodeURIComponent(kod));
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 423) showLock();
+  const gonder = `#/ekstra/ders/gonder/${encodeURIComponent(d.kod ?? kod)}`;
+  if (r.status === 404) return geri + header(kod) + `<div class="card msg">Bu kodla ders bulunamadı. Kodu kontrol et ya da dersi biliyorsan bilgisini gönder.<br><a class="btn" href="${gonder}">${icon('send')}Bilgi gönder</a></div>`;
+  if (!r.ok) throw new Error(d.error || 'Hata');
+  const kodlar = s => esc(s).replace(/[A-ZÇĞİÖŞÜ]{2,4} ?\d{3}[A-Z]?/gu, k => `<a href="${dersHref(k)}">${k}</a>`);
+  const donemler = d.donemler ?? [], ilk = donemler.slice(0, 8), kalan = donemler.slice(8);
+  const say = new Map();
+  for (const t of donemler) for (const h of t.hocalar) say.set(h, (say.get(h) ?? 0) + 1);
+  const sik = [...say].filter(x => x[1] > 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const satir = [d.onkosul && ['Önkoşul', kodlar(d.onkosul)], d.lab && ['Laboratuvar', `<a href="${dersHref(d.lab)}">${esc(d.lab)}</a> <span class="muted">(${esc(d.labKredi)} kredi, birlikte alınır)</span>`],
+    d.ana && ['Ders', `<a href="${dersHref(d.ana)}">${esc(d.ana)}</a> <span class="muted">(bu, laboratuvarı)</span>`], sik.length && ['Sık veren', sik.map(([h, n]) => `${esc(h)} <span class="muted">(${n} dönem)</span>`).join(', ')]].filter(Boolean);
+  return geri + header(`${d.kod}${d.ad ? ' · ' + d.ad : ''}`) +
+    `<div class="db-ust">${dbKredi(d).map(x => `<span class="pill">${esc(x)}</span>`).join('')}${d.program.acik ? `<a class="pill ok" href="#/ekstra/acilan/ara/${encodeURIComponent(d.kod)}">Bu dönem açık ›</a>` : ''}
+      ${d.arsiv ? `<a class="btn ghost" href="#/arsiv/${esc(d.arsiv.id)}">${icon('archive')}Ders Arşivi'nde aç</a>` : ''}<a class="btn ghost" href="${gonder}">${icon('pencil')}Bilgi ekle ya da düzelt</a></div>` +
+    (satir.length || d.icerik ? `<div class="card">${satir.length ? `<dl class="db-kv">${satir.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}${d.icerik ? `<p class="db-i">${esc(d.icerik)}</p>` : ''}</div>` : '') +
+    `<h2>Ne zaman açılır?</h2><div class="card"><dl class="db-kv">${Object.entries(DB_MEVSIM).map(([m, ad]) => { const x = d.durum[m], [l, c] = DB_DURUM[x.s]; return `<div><dt>${ad}</dt><dd><span class="pill ${c}">${l}</span>${x.s === '?' ? '' : ` <span class="muted small">${esc(x.neden)}</span>`}</dd></div>`; }).join('')}</dl></div>
+    <h2>Açıldığı dönemler</h2>${donemler.length ? `<div class="card"><ul class="db-t">${ilk.map(dbDonem).join('')}</ul>${kalan.length ? `<details data-keep="db-eski"><summary>Daha eski ${kalan.length} dönem</summary><ul class="db-t">${kalan.map(dbDonem).join('')}</ul></details>` : ''}</div>
+      <p class="muted small">Listede olmayan dönem, ders o dönem açılmadı demek değildir. Hocası yazmıyorsa bilinmiyordur.</p>` : `<div class="card msg">Bu dersin açıldığı dönemler henüz bilinmiyor.</div>`}` +
+    dbMufredat(d) +
+    `<p class="muted small db-not">Bilgiler okulun sitesindeki müfredat ve bölüm çizelgelerinden, dönem ders programından, Ders Arşivi'nden${hasAccount ? ' ve Ortam\'da açtığın ders sayfalarından' : ''} derlendi; kesin değildir, bölüm değiştirebilir. Veri tarihi: ${fmtDay(d.guncel)}.${d.kaynak ? ` Çizelge: ${/^https:/.test(d.kaynak.adres) ? `<a href="${esc(d.kaynak.adres)}" target="_blank" rel="noopener">${esc(d.kaynak.ad)}</a>` : esc(d.kaynak.ad)} (${esc(d.kaynak.tarih)}).` : ''}</p>`;
+}
+
+// ---------- Ders Bilgisi > Bilgi gönder ----------
+// Satırlar: { kod, yil, m: G/B/Y, h: hocalar (virgüllü), ort, d: [8 sayı], not }. Gidecek metni sunucu hazırlar ve önce burada gösterilir;
+// "Gönder"e basınca okul postasından geliştiriciye gider (POST /api/ders-katki). Yazılanlar uygulama kapanana kadar kalır.
+const dgBos = (kod = '') => ({ kod, yil: '', m: '', h: '', ort: '', d: Array(8).fill(''), not: '' });
+let dg = { satirlar: [], acik: 0, metin: null };
+const dgDolu = s => s.yil || s.m || s.h || s.ort || s.not || s.d.some(Boolean);
+const dgGovde = onizle => ({ onizle, satirlar: dg.satirlar.map(s => ({ kod: s.kod, donem: s.yil && s.m ? s.yil + s.m : '', h: s.h, ort: s.ort, d: s.d, not: s.not })) });
+function viewDersGonder(kod) {
+  if (kod) {
+    const i = dg.satirlar.findIndex(s => !dgDolu(s));                    // ders sayfasından gelindi: boş satır o dersle açılır
+    if (i >= 0) dg.satirlar[i].kod = kod; else dg.satirlar.push(dgBos(kod));
+    dg.acik = i >= 0 ? i : dg.satirlar.length - 1;
+    history.replaceState(history.state, '', '#/ekstra/ders/gonder');
+    lastPage = prevHash = location.hash;
+  } else if (!dg.satirlar.length) dg = { satirlar: [dgBos()], acik: 0, metin: null };
+  return '<p><a href="#/ekstra/ders">← Ders Bilgisi</a></p>' + header('Ders bilgisi gönder', 'Bildiğin kadarını doldur; dönem ve hoca bile yeter') +
+    (hasAccount ? `<div class="card db-katki"><div><b>Ortam'daki derslerin</b><p class="muted small">Bu dönemki derslerinin eski dönemlerdeki not dağılımlarını forma ekler. Kendi notun, adın ve numaran eklenmez.</p></div>
+      <button type="button" class="btn" data-dg-ortam>${icon('download')}Ortam'daki derslerimin geçmişini ekle</button></div><div id="dg-ortam" aria-live="polite"></div>` : '') +
+    `<form id="dg-form" novalidate><div id="dg-list">${dgListe()}</div>
+      <div class="row dg-alt"><button type="button" class="btn" data-dg-ekle>+ Satır ekle</button><button type="submit" class="btn primary">${icon('eye')}Önizle</button></div></form>
+    <div id="dg-out" aria-live="polite">${dgOnizleme()}</div>`;
+}
+const dgOzet = s => [s.yil && s.m ? `${s.yil}-${+s.yil + 1} ${DB_MEVSIM[s.m]}` : 'dönem seçilmedi', s.h, s.ort && `ort. ${String(s.ort).replace('.', ',')}`, s.d.some(Boolean) && 'not dağılımı', s.not && 'not'].filter(Boolean).join(' · ');
+function dgListe() {
+  const yil = new Date().getFullYear(), sec = (v, l) => l.map(([k, t]) => `<option value="${k}"${String(v) === String(k) ? ' selected' : ''}>${t}</option>`).join('');
+  return dg.satirlar.map((s, i) => `<div class="card dg-row" data-dg="${i}"><details${i === dg.acik ? ' open' : ''}><summary><b>${esc(s.kod || 'Yeni ders')}</b> <span class="muted small">${esc(dgOzet(s))}</span></summary>
+    <div class="dg-g">
+      <div class="dg-f"><label for="dg-k${i}">Ders kodu</label><input id="dg-k${i}" data-dg-kod data-dg-a="kod" value="${esc(s.kod)}" placeholder="BİL 211" autocomplete="off" maxlength="20"><div class="dg-on"></div></div>
+      <div class="dg-f"><label for="dg-y${i}">Dönem</label><div class="dg-2"><select id="dg-y${i}" data-dg-a="yil">${sec(s.yil, [['', 'Yıl'], ...Array.from({ length: yil - 2005 }, (_, k) => [yil - k, `${yil - k}-${yil - k + 1}`])])}</select>
+        <select data-dg-a="m" aria-label="Güz, Bahar ya da Yaz">${sec(s.m, [['', 'Dönem'], ...Object.entries(DB_MEVSIM)])}</select></div></div>
+      <div class="dg-f"><label for="dg-h${i}">Ders hocası <span class="muted">(birden çoksa virgülle)</span></label><input id="dg-h${i}" data-dg-a="h" value="${esc(s.h)}" autocomplete="off" maxlength="400"></div>
+      <div class="dg-f"><label for="dg-o${i}">Geçme ortalaması <span class="muted">(isteğe bağlı)</span></label><input id="dg-o${i}" data-dg-a="ort" value="${esc(s.ort)}" inputmode="decimal" placeholder="2,45" autocomplete="off" maxlength="6"></div>
+      <fieldset class="dg-f dg-tam"><legend>Not dağılımı <span class="muted">(isteğe bağlı, öğrenci sayısı)</span></legend><div class="dg-n">${DB_HARF.map((h, k) => `<label>${h}<input data-dg-d="${k}" value="${esc(s.d[k])}" inputmode="numeric" maxlength="4" autocomplete="off"></label>`).join('')}</div></fieldset>
+      <div class="dg-f dg-tam"><label for="dg-n${i}">Kredi, önkoşul düzeltmesi ya da not <span class="muted">(isteğe bağlı)</span></label><textarea id="dg-n${i}" data-dg-a="not" rows="2" maxlength="500">${esc(s.not)}</textarea></div>
+    </div></details><button type="button" class="dg-x" data-dg-sil aria-label="${esc(s.kod || 'Bu')} satırını sil" title="Satırı sil">×</button></div>`).join('');
+}
+const DG_GITHUB = `<a href="https://github.com/Soft-Coder-183/ortam-sade/issues/new" target="_blank" rel="noopener">GitHub'da</a>`;
+const dgOnizleme = () => (dg.metin === null ? '' : `<div class="card dg-son"><h2>Gidecek metin</h2><pre class="dg-pre" tabindex="0">${esc(dg.metin)}</pre>
+    <div class="row">${hasAccount ? `<button type="button" class="btn primary" data-dg-gonder>${icon('mail')}Gönder</button>` : ''}<button type="button" class="btn" data-dg-kopya>${icon('clipboard')}Metni kopyala</button></div>
+    <p class="muted small">${hasAccount ? 'Okul e-posta adresinden geliştiriciye gider. İstersen metni kopyalayıp' : 'Giriş yapmadan gönderilemez; metni kopyalayıp'} ${DG_GITHUB} herkese açık olarak da paylaşabilirsin.</p><div id="dg-sonuc"></div></div>`);
+const dgCiz = () => { const l = document.getElementById('dg-list'); if (l) l.innerHTML = dgListe(); };
+// Satır değişti: gösterilen metin artık eski, yeniden önizleme istenir
+const dgDegisti = () => { dg.metin = null; const o = document.getElementById('dg-out'); if (o) o.innerHTML = ''; };
+let dgTimer = null;
+$view.addEventListener('input', e => {
+  const satir = e.target.closest('[data-dg]'), s = satir && dg.satirlar[satir.dataset.dg];
+  if (!s) return;
+  if (e.target.dataset.dgD) s.d[e.target.dataset.dgD] = e.target.value.trim(); else if (e.target.dataset.dgA) s[e.target.dataset.dgA] = e.target.value;
+  satir.querySelector('summary').innerHTML = `<b>${esc(s.kod || 'Yeni ders')}</b> <span class="muted small">${esc(dgOzet(s))}</span>`;
+  dgDegisti();
+  if (!e.target.matches('[data-dg-kod]')) return;
+  clearTimeout(dgTimer);
+  const kutu = e.target, on = satir.querySelector('.dg-on');
+  dgTimer = setTimeout(async () => {
+    const j = await api('ders-ara?q=' + encodeURIComponent(kutu.value.trim())).catch(() => null);
+    if (on.isConnected && document.activeElement === kutu) on.innerHTML = kutu.value.trim().length < 2 ? '' : (j?.sonuc ?? []).slice(0, 5).map(x => `<button type="button" class="db-r" data-dg-sec="${esc(x.kod)}"><span><b>${esc(x.kod)}</b> ${esc(x.ad)}</span></button>`).join('');
+  }, 150);
+});
+$view.addEventListener('submit', async e => {
+  if (e.target.id !== 'dg-form') return;
+  e.preventDefault();
+  dg.satirlar = dg.satirlar.filter((s, i, l) => s.kod.trim() || dgDolu(s) || l.length === 1);
+  const r = await post('/api/ders-katki', dgGovde(true)).catch(() => null), j = r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' };
+  const out = document.getElementById('dg-out');
+  if (!out) return;
+  const hatali = !r?.ok && +/^(\d+)\. satır/.exec(j.error ?? '')?.[1];
+  if (hatali) dg.acik = hatali - 1;
+  dgCiz();
+  dg.metin = r?.ok ? j.metin : null;
+  out.innerHTML = r?.ok ? dgOnizleme() : `<p class="fb-err">${esc(j.error || 'Metin hazırlanamadı')}</p>`;
+  out.scrollIntoView({ block: 'nearest' });
+  if (r?.ok) out.querySelector('.dg-pre').focus({ preventScroll: true });
+});
+$view.addEventListener('click', async e => {
+  const satir = e.target.closest('[data-dg]'), sec = e.target.closest('[data-dg-sec]');
+  if (sec) {
+    dg.satirlar[satir.dataset.dg].kod = sec.dataset.dgSec;
+    const k = satir.querySelector('[data-dg-kod]');
+    k.value = sec.dataset.dgSec;
+    satir.querySelector('.dg-on').innerHTML = '';
+    satir.querySelector('summary b').textContent = k.value;
+    dgDegisti();
+    return satir.querySelector('select').focus();
+  }
+  if (e.target.closest('[data-dg-sil]')) {
+    const i = +satir.dataset.dg;
+    dg.satirlar.splice(i, 1);
+    if (!dg.satirlar.length) dg.satirlar.push(dgBos());
+    dg.acik = dg.satirlar.length === 1 ? 0 : -1;
+    dgCiz(); dgDegisti();
+    return document.querySelector(`[data-dg="${Math.min(i, dg.satirlar.length - 1)}"] [data-dg-sil]`)?.focus();
+  }
+  if (e.target.closest('[data-dg-ekle]')) {
+    dg.satirlar.push(dgBos(dg.satirlar.at(-1)?.kod ?? ''));               // aynı dersin başka dönemi sık eklenir
+    dg.acik = dg.satirlar.length - 1;
+    dgCiz(); dgDegisti();
+    return document.getElementById(`dg-k${dg.acik}`)?.focus();
+  }
+  const ortamdan = e.target.closest('[data-dg-ortam]');
+  if (ortamdan) {
+    const out = document.getElementById('dg-ortam');
+    ortamdan.disabled = true;
+    out.innerHTML = `<p class="muted small">${icon('loader', 'spin')} Ders sayfaların okunuyor…</p>`;
+    const r = await post('/api/ders-gecmisim').catch(() => null), j = r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' };
+    ortamdan.disabled = false;
+    if (!r?.ok) { out.innerHTML = r?.status === 401 ? loginGate(j.site, j.siteName, true) : `<p class="fb-err">${esc(j.error || 'Alınamadı')}</p>`; return; }
+    const mevcut = new Set(dg.satirlar.map(s => courseKey(s.kod) + s.yil + s.m));
+    const yeni = j.satirlar.map(x => ({ kod: x.kod, yil: x.donem.slice(0, 4), m: x.donem[4], h: x.h.join(', '), ort: x.ort == null ? '' : String(x.ort).replace('.', ','), d: x.d ? x.d.map(String) : Array(8).fill(''), not: '' }))
+      .filter(s => !mevcut.has(courseKey(s.kod) + s.yil + s.m));
+    dg.satirlar = [...dg.satirlar.filter(dgDolu), ...yeni];
+    if (!dg.satirlar.length) dg.satirlar.push(dgBos());
+    dg.acik = dg.satirlar.length === 1 ? 0 : -1;
+    dgCiz(); dgDegisti();
+    out.innerHTML = `<p class="fb-ok">${yeni.length ? `${yeni.length} dönem eklendi. İstemediklerini silip önizle.` : 'Eklenecek yeni bilgi yok.'}${j.eksik ? ` Bazı dersler alınamadı: ${esc(j.eksik)}` : ''}</p>`;
+    return;
+  }
+  if (e.target.closest('[data-dg-kopya]')) {
+    const ok = await navigator.clipboard?.writeText(dg.metin).then(() => true, () => false);
+    if (!ok) { getSelection().selectAllChildren($view.querySelector('.dg-pre')); if (!document.execCommand('copy')) return toast('Kopyalanamadı; metni seçip kopyala'); }
+    return toast('Metin kopyalandı');
+  }
+  const gonder = e.target.closest('[data-dg-gonder]');
+  if (gonder) {
+    const out = document.getElementById('dg-sonuc');
+    gonder.disabled = true;
+    out.innerHTML = `<p class="muted small">${icon('loader', 'spin')} Gönderiliyor…</p>`;
+    const r = await post('/api/ders-katki', dgGovde(false)).catch(() => null), j = r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' };
+    gonder.disabled = false;
+    if (r?.status === 401) { out.innerHTML = loginGate(j.site, j.siteName, true); return; }
+    if (!r?.ok) { out.innerHTML = `<p class="fb-err">${esc(j.error || 'Gönderilemedi.')}</p>`; return; }
+    dg = { satirlar: [dgBos()], acik: 0, metin: null };
+    dgCiz();
+    document.getElementById('dg-out').innerHTML = `<p class="fb-ok">Teşekkürler, bilgi gönderildi. Kopyası Webmail'de Gönderilmiş kutusunda.</p>`;
+  }
+});
+// ---------- Ders Bilgisi sonu ----------
+
 // ---------- Ders Arşivi ----------
 // #/arsiv[/<klasör>]: tobbetu.org/arsiv'in klasörleri (server/arsiv.mjs). Klasör canlı okunur; arama uygulamayla gelen dizinden.
 const ARSIV_URL = 'https://tobbetu.org/arsiv/';
@@ -2228,7 +2489,7 @@ const SAYFA_K = { anasayfa: 'başlangıç özet home', sinav: 'vize final bütü
   uzak: 'moodle ders içeriği ödev duyuru uzaktan', ubs: 'üniversite bilgi sistemi transkript ders kaydı belge', uzakydb: 'yabancı diller moodle ingilizce hazırlık', hesap: 'ayarlar seçenekler tercihler profil şifre',
   'profil/bilgilerim': 'öğrenci numarası danışman bölüm sınıf kimlik', 'profil/notlar': 'harf notu puan başarı', 'profil/program': 'haftalık saat derslik', 'profil/ortalama': 'gno gano yano hesaplama simülasyon transkript plan hedef', 'profil/mufredat': 'zorunlu seçmeli kredi akts mezuniyet',
   'profil/ortak': 'staj oeg işyeri', 'profil/yabanci-dil': 'iyd almanca fransızca ispanyolca', 'profil/odeme': 'harç ücret burs taksit borç', 'profil/adres': 'telefon ev iletişim', 'donem/derslerim': 'aldığım dersler', 'donem/program': 'haftalık ders programı saat derslik bugün',
-  'ekstra/acilan': 'şube ders programı oluştur kombinasyon çakışma plan kayıt hoca', 'ekstra/rezervasyon': 'kütüphane grup çalışma odası müzik stüdyosu', 'ekstra/takvim': 'kayıt haftası ekle sil son gün tatil dönem başlangıcı', 'ekstra/kadro': 'öğretim üyesi profesör ofis e-posta hoca',
+  'ekstra/ders': 'ders içeriği önkoşul kredi akts açıldığı dönemler hoca ortalama katalog', 'ekstra/acilan': 'şube ders programı oluştur kombinasyon çakışma plan kayıt hoca', 'ekstra/rezervasyon': 'kütüphane grup çalışma odası müzik stüdyosu', 'ekstra/takvim': 'kayıt haftası ekle sil son gün tatil dönem başlangıcı', 'ekstra/kadro': 'öğretim üyesi profesör ofis e-posta hoca',
   'ekstra/yabanci-diller': 'hazırlık muafiyet almanca', 'ekstra/mevzuat': 'yönetmelik yönerge kural madde kanun', 'ekstra/duyurular': 'öğrenci işleri haber', 'ekstra/cap': 'çift anadal yandal staj öğrenim hareketliliği erasmus başvuru mezun', arsiv: 'çıkmış sorular sınavlar notlar ödev lab kitap tobbetu bilgisayar topluluğu drive',
   'hakkinda/hakkimizda': 'sürüm güncelleme denetle açık kaynak github', 'hakkinda/sss': 'yardım soru', 'hakkinda/geri-bildirim': 'öneri hata bildir iletişim şikayet', 'hakkinda/siteler': 'bağlantılar adres', 'hakkinda/sorumluluk': 'koşullar gizlilik' };
 let araYerel = null;                       // { misafir, dizin }
@@ -2240,6 +2501,7 @@ function araDizin() {
     if (!n.items) { l.push({ g: 'sayfa', t: n.label, a: '', k: SAYFA_K[n.id], h: '#/' + n.id, ic: n.icon, oncelik: 6 }); continue; }
     for (const [id, label, ic] of n.items) l.push({ g: 'sayfa', t: label, a: n.label, k: SAYFA_K[`${n.id}/${id}`], h: `#/${n.id}/${id}`, ic: ic || n.icon, oncelik: 6 });
   }
+  l.push({ g: 'sayfa', t: 'Ders bilgisi gönder', a: 'Ders Bilgisi', k: 'katkı veri ekle düzelt', h: '#/ekstra/ders/gonder', ic: 'send', oncelik: 2 });
   if (!g) for (const [t, a, k, id, , kosul] of AYARLAR) if (!kosul || kosul()) l.push({ g: 'ayar', t, a, k: k + ' ayar', h: '#/hesap/ayar-' + id, ic: 'settings', oncelik: 4 });
   if (!IS_PLAY) l.push({ g: 'ayar', t: 'Güncellemeleri denetle', a: 'Hakkımızda', k: 'yeni sürüm güncelle ayar', h: '#/hakkinda/hakkimizda', ic: 'download', oncelik: 2 });
   SSS.forEach(([q, a], i) => l.push({ g: 'sss', t: q, a, h: '#/hakkinda/sss/' + i, ic: 'help' }));
@@ -2248,7 +2510,7 @@ function araDizin() {
   return araYerel.dizin;
 }
 const ARA_GRUP = { sayfa: ['Sayfalar', 'star'], ayar: ['Ayarlar', 'settings'], ders: ['Derslerin', 'calendar'], sinav: ['Sınavların', 'clipboard'], icerik: ['Ders içerikleri', 'file-text'], posta: ['E-postalar', 'mail'], yanit: ['Mevzuat: hızlı yanıtlar', 'scale'],
-  mevzuat: ['Mevzuat maddeleri', 'scale'], takvim: ['Akademik takvim', 'calendar'], arsiv: ['Ders arşivi', 'archive'], acilan: ['Açılan dersler', 'book'], hoca: ['Ders hocaları', 'user'], kadro: ['Akademik kadro', 'users'], ubs: ['UBS sayfaları', 'landmark'], sss: ['Sık sorulanlar', 'help'], site: ['Okulun siteleri', 'external'] };
+  mevzuat: ['Mevzuat maddeleri', 'scale'], takvim: ['Akademik takvim', 'calendar'], arsiv: ['Ders arşivi', 'archive'], acilan: ['Açılan dersler', 'book'], dersbilgi: ['Ders bilgisi', 'info'], hoca: ['Ders hocaları', 'user'], kadro: ['Akademik kadro', 'users'], ubs: ['UBS sayfaları', 'landmark'], sss: ['Sık sorulanlar', 'help'], site: ['Okulun siteleri', 'external'] };
 function araSatir(x, q) {
   const ic = x.ic || (x.g === 'arsiv' ? (x.klasor ? 'folder' : /\.pdf$/i.test(x.t) ? 'file-text' : /\.zip$/i.test(x.t) ? 'archive' : 'file') : ARA_GRUP[x.g]?.[1] || 'dot');
   const alt = [x.ust, x.a].filter(Boolean).join(' · ');
@@ -2279,7 +2541,7 @@ function araCiz() {
   const cips = m.size > 1 ? `<div class="tabs ara-g">${[['', 'Tümü', l.length], ...[...m].map(([g, x]) => [g, ARA_GRUP[g][0], x.length])].map(([g, ad, n]) =>
     `<button type="button" data-ara-grup="${g}" aria-pressed="${g === ara.grup}" class="${g === ara.grup ? 'on' : ''}">${ad} <small>${n}</small></button>`).join('')}</div>` : '';
   const goster = ara.grup && m.has(ara.grup) ? [[ara.grup, m.get(ara.grup)]] : [...m];
-  const e = encodeURIComponent(q), baska = [['#/ekstra/mevzuat/ara/' + e, 'Mevzuatta', 'scale'], ['#/ekstra/kadro/ara/' + e, 'Akademik kadroda', 'users'], ['#/ekstra/acilan/ara/' + e, 'Açılan derslerde', 'book']];
+  const e = encodeURIComponent(q), baska = [['#/ekstra/mevzuat/ara/' + e, 'Mevzuatta', 'scale'], ['#/ekstra/kadro/ara/' + e, 'Akademik kadroda', 'users'], ['#/ekstra/acilan/ara/' + e, 'Açılan derslerde', 'book'], ['#/ekstra/ders/ara/' + e, 'Ders bilgisinde', 'info']];
   // Geç gelen sonuçlar eklenirken klavyeyle seçilmiş sonuç seçili kalsın
   const odak = box.contains(document.activeElement) ? document.activeElement.getAttribute('href') ?? document.activeElement.dataset.file : null;
   if (odak) setTimeout(() => [...box.querySelectorAll('.ara-m')].find(x => (x.getAttribute('href') ?? x.dataset.file) === odak)?.focus({ preventScroll: true }), 0);
@@ -3862,7 +4124,7 @@ const views = {
   anasayfa: viewHome, 'donem/derslerim': viewDerslerim, 'donem/program': viewProgram, sinav: viewSinav,
   'profil/bilgilerim': viewBilgilerim, 'profil/program': viewProgram, 'profil/notlar': viewNotlar, 'profil/ortalama': viewPlan, 'profil/mufredat': viewMufredat,
   'profil/ortak': simpleView('ortak', 'Ortak Eğitim Bilgilerim'), 'profil/yabanci-dil': simpleView('yabanci-dil', 'İkinci Yabancı Dil Bilgilerim'),
-  'profil/odeme': simpleView('odeme', 'Ödeme Bilgilerim'), 'profil/adres': viewAdres, 'ekstra/liste': viewEkstraListe, 'ekstra/acilan': viewAcilan, 'ekstra/takvim': viewTakvim,
+  'profil/odeme': simpleView('odeme', 'Ödeme Bilgilerim'), 'profil/adres': viewAdres, 'ekstra/liste': viewEkstraListe, 'ekstra/acilan': viewAcilan, 'ekstra/ders': viewDers, 'ekstra/takvim': viewTakvim,
   'ekstra/kadro': viewKadro, 'ekstra/rezervasyon': viewRezervasyon, 'ekstra/yabanci-diller': viewYabanciDiller,
   'ekstra/cap': viewBasvuru,
   arsiv: viewArsiv, ara: viewAra, uzak: viewUzak,
@@ -3878,7 +4140,7 @@ function viewEkstraListe({ group }) {
 }
 
 // Misafir: giriş yapmadan yalnızca kişisel olmayan bölümler (okulun herkese açık bilgileri ve uygulamayla gelen veri) kullanılır.
-const GUEST_EKSTRA = ['acilan', 'takvim', 'kadro', 'yabanci-diller', 'mevzuat', 'duyurular'];
+const GUEST_EKSTRA = ['acilan', 'ders', 'takvim', 'kadro', 'yabanci-diller', 'mevzuat', 'duyurular'];
 const GUEST_HAKKINDA = ['hakkimizda', 'siteler', 'sss', 'sorumluluk'];
 const isGuest = () => hasAccount === false && stored('misafir', false) === true;
 function navNow() {

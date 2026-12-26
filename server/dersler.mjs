@@ -57,6 +57,12 @@ export function durum(k, mevsim) {
   return { s: '?', neden: 'Bu dönem için bilgi yok' };
 }
 
+// Bu dönem açılmayan dersin sıradaki beklenen dönemi: simdi 'G' ise önce Bahar'a, sonra Yaz'a, sonra gelecek Güz'e bakılır
+export function beklenen(k, simdi) {
+  const l = ['G', 'B', 'Y', 'G', 'B', 'Y'].slice('GBY'.indexOf(simdi) + 1).slice(0, 3).map(m => ({ mevsim: MEVSIM[m], s: durum(k, m).s }));
+  return l.find(x => x.s === 'b') ?? l.find(x => x.s === 'o') ?? null;
+}
+
 // Laboratuvarı ayrı kodla açılan ders ("BİL 362" + "BİL 362L"): seçmeli olarak tek seçimle, toplam krediyle alınır
 export const lab = k => (veri().dersler[k + 'L'] ? k + 'L' : null);
 export const hocalari = k => { const l = new Map(); for (const [d, hl] of Object.entries(veri().acildi[k] ?? {}).sort(([a], [b]) => donemSirasi(b) - donemSirasi(a))) for (const h of hl) if (!l.has(h)) l.set(h, d); return [...l].map(([ad, son]) => ({ ad, son })); };

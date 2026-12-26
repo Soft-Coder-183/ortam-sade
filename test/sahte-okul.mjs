@@ -22,9 +22,11 @@ export const okul = {
   passwords: {},                   // site -> şifre (verilmezse PASSWORD)
   down: new Set(),                 // yanıt vermeyen siteler
   takvim: null,                    // akademik takvim satırları: [tarih, ad]
+  ortam: {},                       // Ortam'da oturum açıkken yol -> sayfa
+  giden: [],                       // Webmail'den gönderilenler: { konu, metin }
   delay: 0,
   yavas: {},                       // site -> ek gecikme (ms)
-  reset() { pencere.reset(); this.log.length = 0; for (const s of Object.values(this.live)) s.clear(); this.passwords = {}; this.down.clear(); this.delay = 0; this.yavas = {}; },
+  reset() { pencere.reset(); this.log.length = 0; this.ortam = {}; this.giden.length = 0; for (const s of Object.values(this.live)) s.clear(); this.passwords = {}; this.down.clear(); this.delay = 0; this.yavas = {}; },
   expire(site) { this.live[site].clear(); },                    // oturumlar sunucuda düşer, uygulamadaki çerez kalır
   count(re) { return this.log.filter(x => re.test(x)).length; },
 };
@@ -65,13 +67,15 @@ globalThis.fetch = async (input, init = {}) => {
     if (!on) return go('/timeout.aspx?r=' + u.pathname + u.search);
     return res(200, /Ogr0204/.test(u.pathname) ? TRANSCRIPT : '<form><table></table></form>', { 'Content-Type': 'text/html' });
   }
-  if (site === 'ortam') return on ? res(200, '<title>Ortam</title><table></table>') : res(307, '', { Location: 'https://ortam.etu.edu.tr/giris-yap?rdr=' + u.pathname.slice(1) });
+  if (site === 'ortam') return on ? res(200, okul.ortam[u.pathname] ?? '<title>Ortam</title><table></table>') : res(307, '', { Location: 'https://ortam.etu.edu.tr/giris-yap?rdr=' + u.pathname.slice(1) });
   if (site === 'uzak') {
     if (u.pathname === '/login/index.php') return method === 'POST' && right(body.get('password')) ? go('https://uzak.etu.edu.tr/my/', open()) : res(200, MOODLE_LOGIN);
     return on ? res(200, '<title>Kontrol paneli</title>') : go('https://uzak.etu.edu.tr/login/index.php');
   }
   if (site === 'webmail') {
     if (body.get('_action') === 'login' && right(body.get('_pass'))) return go('/roundcube/?_task=mail', open());
+    if (on && u.searchParams.get('_action') === 'compose') return res(200, '<form name="form"><input name="_id" value="y1"><input name="_token" value="t"><input name="_is_html" value="0"></form><select name="_from"><option value="1" selected>Örnek</option></select><textarea name="_message"></textarea>');
+    if (on && body.get('_action') === 'send') { okul.giden.push({ konu: body.get('_subject'), metin: body.get('_message') }); return res(200, 'sent_successfully'); }
     return on ? res(200, '<title>Webmail</title>') : res(body.get('_action') === 'login' ? 401 : 200, '<form><input name="_token" value="t"><input name="_user"><input name="_pass"></form>');
   }
   if (u.pathname === '/main/csrf_token') return res(200, 'CSRF_TOKEN="c";');
