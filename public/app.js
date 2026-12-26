@@ -1,8 +1,11 @@
+import { Dizin, vurgula, eksiksiz } from './arama.js';
+
 // Arayüz (maske): her ekran yalnızca kendi /api/* ucunu, o da okulun tek sayfasını çağırır.
 // bottom: masaüstünde menünün en altında. rare: Ana Sayfa kısayollarında da var.
 // side: telefonda alt çubukta değil, "Menü" düğmesinin açtığı yan çekmecede.
 const NAV = [
   { id: 'anasayfa', label: 'Ana Sayfa', short: 'Anasayfa', icon: 'home' },
+  { id: 'ara', label: 'Ara', short: 'Ara', icon: 'search' },
   { id: 'profil', label: 'Profilim', short: 'Profilim', icon: 'user', side: true, items: [
     ['bilgilerim', 'Bilgilerim'], ['notlar', 'Not Görüntüleme'], ['program', 'Ders Programım'], ['ortalama', 'Ortalama ve Ders Planı'], ['mufredat', 'Müfredat Görüntüleme'],
     ['ortak', 'Ortak Eğitim Bilgilerim'], ['yabanci-dil', 'İkinci Yabancı Dil Bilgilerim'], ['odeme', 'Ödeme Bilgilerim'], ['adres', 'Adres ve İletişim Bilgilerim']] },
@@ -10,11 +13,12 @@ const NAV = [
   { id: 'sinav', label: 'Sınav Takvimi', short: 'Sınavlar', icon: 'clipboard' },
   { id: 'webmail', label: 'Webmail', short: 'Webmail', icon: 'mail' },
   { id: 'piazza', label: 'Piazza', short: 'Piazza', icon: 'message' },
+  { id: 'uzak', label: 'Uzak', short: 'Uzak', icon: 'cap', side: true },
   { id: 'ubs', label: 'UBS', short: 'UBS', icon: 'landmark', side: true },
   { id: 'uzakydb', label: 'UZAKYDB', short: 'YDB', icon: 'globe', side: true },
   // Ekstralar: telefonda alt çubukta yok (Menü'de); göze çarpsın diye renkli, dönen çerçeveyle (glow)
   { id: 'ekstra', label: 'Ekstralar', short: 'Ekstralar', icon: 'star', rare: true, side: true, glow: true, items: [
-    ['acilan', 'Açılan Dersler', 'book'], ['rezervasyon', 'Rezervasyon', 'door'], ['takvim', 'Akademik Takvim', 'calendar'], ['kadro', 'Akademik Kadro', 'users'],
+    ['acilan', 'Açılan Dersler', 'book'], ['arsiv', 'Ders Arşivi', 'archive'], ['rezervasyon', 'Rezervasyon', 'door'], ['takvim', 'Akademik Takvim', 'calendar'], ['kadro', 'Akademik Kadro', 'users'],
     ['yabanci-diller', 'Yabancı Diller', 'languages'], ['mevzuat', 'Mevzuat', 'scale'], ['duyurular', 'Öğrenci İşleri Duyuruları', 'megaphone'], ['cap', 'ÇAP/YAP - Başvurular', 'clipboard']] },
   { id: 'hakkinda', label: 'Hakkında ve SSS', short: 'Hakkında', icon: 'help', bottom: true, rare: true, side: true, items: [
     ['hakkimizda', 'Hakkımızda'], ['siteler', 'Okulun Siteleri'], ['sss', 'Sık Sorulan Sorular'], ['sorumluluk', 'Sorumluluk Reddi'], ['geri-bildirim', 'Geri Bildirim']] },
@@ -79,6 +83,7 @@ const ICONS = {
   dot: '<circle cx="12" cy="12" r="2.5" fill="currentColor"/>',
   send: '<path d="M21 3 10 14"/><path d="m21 3-6.5 18-4-7.5L3 9.5z"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
+  cap: '<path d="M2 9.5 12 5l10 4.5L12 14z"/><path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5M22 9.5V15"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   door: '<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18"/><path d="M15 12h.01"/>',
   languages: '<path d="M4 5h8M8 3v2M5.5 5c.8 3.5 3 6 5.5 7M10.5 5c-.8 3.5-3 6-6 7.5"/><path d="m12 21 4.5-10 4.5 10M13.6 17.5h5.8"/>',
@@ -494,6 +499,8 @@ async function viewCourse(r, ctx) {
   const base = `#/donem/derslerim/${encodeURIComponent(key)}`;
   const bar = `<div class="tabs">${avail.map(([id, label]) => `<a href="${base}/${id}" class="${id === tab ? 'on' : ''}">${label}${
     id === 'piazza' && c.piazza.fresh ? ` · ${c.piazza.fresh} yeni` : ''}</a>`).join('')}</div>`;
+  const ars = await api('arsiv-ders?kod=' + encodeURIComponent(key)).catch(() => null);
+  const arsLink = ars?.dosya ? `<a class="btn ghost ar-ders" href="#/ekstra/arsiv/${esc(ars.id)}">${icon('archive')}Ders arşivi · ${ars.dosya} dosya</a>` : '';
   const overview = async () => `<div class="card">${courseBody(await api('course?id=' + c.ortamId))}</div>`;
   let body;
   if (tab === 'tumu') {
@@ -515,7 +522,7 @@ async function viewCourse(r, ctx) {
   const news = courseNews.items;
   if (unread.length) post('/api/notifications/read', { course: c.key }).then(r => r.json()).then(j => { notif = j; renderNav(route()); }).catch(() => {});
   const newsBox = news.length ? `<div class="card news"><b>Yeni</b><ul>${news.map(n => `<li><span class="sdot src-${esc(n.source)}"></span><span><a href="${esc(n.link)}">${esc(n.source === 'piazza' ? 'Piazza' : 'Uzak')}</a> · ${esc(n.text)} <span class="muted small">${whenTR(n.t)}</span></span></li>`).join('')}</ul></div>` : '';
-  return back + header(`${c.code} · ${c.name}`) + newsBox + bar + body;
+  return back + header(`${c.code} · ${c.name}`) + newsBox + bar + arsLink + body;
 }
 
 // #/donem/derslerim/<ders>/piazza/<gönderi> ve .../uzak/<etkinlik>: bildirimden gelinince o gönderi açılır (yanıtlarıyla) ya da
@@ -532,6 +539,7 @@ async function focusCourseItem(tab, c, item) {
   // Bildirim bağlantısı bir kez kullanılır: adresten gönderi/etkinlik kısmı atılır, uygulama yeniden açılınca ya da sayfa
   // sessizce yenilenince aynı öğe tekrar vurgulanmaz (açık gönderi sessiz yenilemede açık kalır). Adres yeniden açılırsa yine vurgulanır.
   const seg = location.hash.split('/');
+  if (seg.length === 4 && seg[1] === 'uzak') history.replaceState(history.state, '', seg.slice(0, 3).join('/'));
   if (seg.length === 6 && seg[1] === 'donem' && seg[2] === 'derslerim') history.replaceState(history.state, '', seg.slice(0, 5).join('/'));
   // Turuncu vurgu, kullanıcı sayfada bir yere basana kadar kalır (kendiliğinden sönüp kafa karıştırmasın)
   el.classList.add('nt-hl');
@@ -598,7 +606,7 @@ const postView = p => `${p.role ? `<div class="muted small">Yazan: ${rolePill(p.
 const RES_KIND = { pdf: 'pdf', ppt: 'slayt', pptx: 'slayt', key: 'slayt', doc: 'belge', docx: 'belge', odt: 'belge', txt: 'belge', md: 'belge',
   xls: 'tablo', xlsx: 'tablo', csv: 'tablo', zip: 'arsiv', rar: 'arsiv', '7z': 'arsiv', tar: 'arsiv', gz: 'arsiv',
   png: 'resim', jpg: 'resim', jpeg: 'resim', gif: 'resim', mp4: 'video', mov: 'video', py: 'kod', c: 'kod', h: 'kod', java: 'kod', ipynb: 'kod', sh: 'kod', s: 'kod' };
-function resItem(r, i) {
+function resItem(r, i, src = `/api/file/piazza?nid=${r.nid}&rid=${i.id}`) {
   const m = i.name.match(/^(.*?)\.([a-z0-9]{1,5})$/i);
   const ext = i.type === 'link' ? 'bağlantı' : (m?.[2] || 'dosya').toLowerCase();
   const kind = i.type === 'link' ? 'link' : RES_KIND[ext] || 'dosya';
@@ -607,7 +615,7 @@ function resItem(r, i) {
   const meta = `<span class="res-ext k-${kind}">${esc(ext)}</span>${Number.isFinite(t) ? `<span class="res-date">${new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}</span>` : ''}`;
   const body = `<span class="res-name">${esc(label)}</span><span class="res-meta">${meta}</span>`;
   if (i.type === 'link') return /^https?:\/\//i.test(i.url || '') ? `<a class="res-item k-${kind}" href="${esc(i.url)}" target="_blank" rel="noopener" title="${esc(i.name)} · ${esc(i.url)}">${icon('link', 'res-ic')}${body}</a>` : '';
-  return `<div class="res-item k-${kind}" role="button" tabindex="0" title="${esc(i.name)}" data-file="/api/file/piazza?nid=${esc(r.nid)}&amp;rid=${esc(i.id)}" data-title="${esc(i.name)}">${icon(kind === 'pdf' || kind === 'belge' ? 'file-text' : kind === 'slayt' ? 'presentation' : kind === 'arsiv' ? 'archive' : kind === 'tablo' ? 'table' : kind === 'resim' ? 'image' : kind === 'video' ? 'video' : 'paperclip', 'res-ic')}${body}</div>`;
+  return `<div class="res-item k-${kind}" role="button" tabindex="0" title="${esc(i.name)}" data-file="${esc(src)}" data-title="${esc(i.name)}">${icon(kind === 'pdf' || kind === 'belge' ? 'file-text' : kind === 'slayt' ? 'presentation' : kind === 'arsiv' ? 'archive' : kind === 'tablo' ? 'table' : kind === 'resim' ? 'image' : kind === 'video' ? 'video' : 'paperclip', 'res-ic')}${body}</div>`;
 }
 // Bölümün toplu indirme düğmeleri (iki ve daha çok dosyada): Windows'ta klasöre, her yerde zip olarak; bölümde zip varsa
 // "Zipleri açarak" (Windows'ta klasöre, telefonda açılmış içerikli tek zip). İş sunucuda yapılır (server/toplu.mjs).
@@ -734,7 +742,7 @@ async function showFile(src, title, kind) {
   if (kind === 'pdf' || /\.pdf$/i.test(title || '')) return showPdf(src, title);
   try {
     const r = await fetch(src);
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Dosya alınamadı');
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.error || 'Dosya alınamadı'), { drive: j.drive }); }
     const name = decodeURIComponent(r.headers.get('X-File-Name') || '') || title || 'dosya';
     if (/pdf/i.test(r.headers.get('Content-Type') || '')) return showPdf(src, name);
     const url = URL.createObjectURL(await r.blob());
@@ -744,15 +752,17 @@ async function showFile(src, title, kind) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   } catch (e) {
-    toast(e.message);
+    toast(e.message, e.drive);
   }
 }
 
-function toast(msg) {
+// drive: arşiv dosyası uygulamada açılamadıysa Google Drive'daki adresi
+function toast(msg, drive) {
   const t = Object.assign(document.createElement('div'), { className: 'toast', textContent: msg });
+  if (drive) t.append(' ', Object.assign(document.createElement('a'), { href: drive, target: '_blank', rel: 'noopener', textContent: 'Drive\'da aç' }));
   t.setAttribute('role', 'status');
   document.body.append(t);
-  setTimeout(() => t.remove(), Math.max(4000, msg.length * 70));          // uzun metin okunacak kadar kalır
+  setTimeout(() => t.remove(), Math.max(drive ? 12_000 : 4000, msg.length * 70));          // uzun metin okunacak kadar kalır
 }
 
 // URL etkinliği: dış adres sunucuda çözülür. Pencere tıklama anında açılır (açılır pencere engelleyicisine takılmasın).
@@ -1247,7 +1257,9 @@ const plHidden = x => !!taslak.off?.[x.code]?.includes(x.id);
 const plEmpty = term => ({ v: 2, term, courses: [], picks: {}, off: {}, groups: {}, active: null });
 const plSet = () => (taslak.courses?.length || Object.keys(taslak.groups || {}).length ? { courses: taslak.courses, picks: taslak.picks, off: taslak.off, groups: taslak.groups } : null);
 
-async function viewAcilan() {
+async function viewAcilan(r) {
+  const [, tur, soz] = r?.param?.match(/^(ara|hoca)\/(.+)$/s) ?? [];        // aramadan gelindi: kutu dolu açılır (bir kez)
+  if (soz) { acilanMode = tur === 'hoca' ? 'hoca' : 'ders'; acilanQ = soz; acilanCursor = 0; history.replaceState(history.state, '', '#/ekstra/acilan'); }
   acilanData ??= prepProgram(await api('program'));
   const d = acilanData;
   if (taslak.v !== 2 || taslak.term !== d.term) { taslak = plEmpty(d.term); saveTaslak(); }
@@ -1814,6 +1826,7 @@ const kadroHref = p => {
 };
 const kadroSearch = () => `<div class="card ac-search"><input type="search" data-kadro-q placeholder="İsimle ara (ör. Eravcı)" value="${esc(kadroQ)}" autocomplete="off"><div id="kadro-hits">${kadroHits()}</div></div>`;
 async function viewKadro(r, ctx) {
+  if (r.param?.startsWith('ara/')) { kadroQ = r.param.slice(4); r = { ...r, param: null }; history.replaceState(history.state, '', '#/ekstra/kadro'); }
   const f = await api('etu-fakulteler');
   if (r.param) return viewKadroBolum(r, ctx, f);
   return header('Akademik Kadro', 'Bölümü seç ya da isimle ara') + kadroSearch() +
@@ -1999,6 +2012,307 @@ $view.addEventListener('input', e => {
 });
 // ---------- Açılan Dersler sonu ----------
 
+// ---------- Uzak (ana menü) ----------
+// #/uzak → dersler ve yaklaşan etkinlikler (tek istek); #/uzak/<ders>[/<etkinlik>] → dersin içeriği (Derslerim'deki Uzak sekmesiyle aynı).
+async function viewUzak(r, ctx) {
+  const u = await api('uzak');
+  if (r.param) {
+    const [id, item] = r.param.split('/');
+    const c = u.courses.find(x => String(x.id) === id) ?? { id, name: 'Ders' };
+    if (item) ctx.after = () => setTimeout(() => focusCourseItem('uzak', {}, item), 0);
+    return '<p><a href="#/uzak">← Bütün dersler</a></p>' + header(c.name, c.category || '') + await courseUzak({ uzak: { id: c.id } });
+  }
+  const now = Date.now(), old = u.courses.filter(c => c.end && c.end < now), act = u.courses.filter(c => !old.includes(c));
+  const row = c => `<a class="card course-row" href="#/uzak/${esc(c.id)}"><span><b>${esc(c.name)}</b> <span class="muted small">${esc(c.category)}</span></span>
+    <span class="badges">${c.progress !== null ? `<span class="pill gray">%${c.progress} tamamlandı</span>` : ''}${icon('chevron-right', 'go')}</span></a>`;
+  const ev = (u.events ?? []).slice(0, 8).map(x => {
+    const cm = /\/mod\//.test(x.url || '') && x.url.match(/[?&]id=(\d+)/)?.[1];
+    return `<div class="mi"><a class="mi-main uz-ev" href="#/uzak/${esc(x.courseId)}${cm ? '/' + cm : ''}">${icon(MOD_ICON[x.module] || 'clock')}<span><b>${esc(x.name)}</b> <span class="muted small">${esc(x.course)}</span></span>
+      <span class="pill ${x.overdue ? 'due-now' : 'due-soon'}">${x.overdue ? 'gecikti · ' : ''}${whenTR(x.time)}</span></a></div>`;
+  }).join('');
+  return header('Uzak', `${act.length} ders`) + (ev ? `<h2>Yaklaşanlar</h2><div class="card mitems">${ev}</div><h2>Dersler</h2>` : '') +
+    `<div class="list">${act.map(row).join('') || '<div class="card msg">Bu dönem Uzak\'ta ders yok.</div>'}</div>` +
+    (old.length ? `<details class="pz-old" data-keep="uz-old"><summary><span class="chev">›</span>Geçmiş dönemler <span class="muted">(${old.length})</span></summary><div class="list">${old.map(row).join('')}</div></details>` : '');
+}
+// ---------- Uzak (ana menü) sonu ----------
+
+// ---------- Ders Arşivi ----------
+// #/ekstra/arsiv[/<klasör>]: tobbetu.org/arsiv'in klasörleri (server/arsiv.mjs). Klasör canlı okunur; arama uygulamayla gelen dizinden.
+const ARSIV_URL = 'https://tobbetu.org/arsiv/';
+const BOLUM = { AIT: 'Atatürk İlkeleri ve İnkılap Tarihi', ALM: 'Almanca', BIL: 'Bilgisayar Mühendisliği', BMM: 'Biyomedikal Mühendisliği', ELE: 'Elektrik ve Elektronik Mühendisliği', END: 'Endüstri Mühendisliği', FIZ: 'Fizik', FRA: 'Fransızca',
+  IKT: 'İktisat', ING: 'İngilizce', ISL: 'İşletme', ISP: 'İspanyolca', JAP: 'Japonca', KIM: 'Kimya', MAK: 'Makine Mühendisliği', MAT: 'Matematik', MBN: 'Malzeme Bilimi ve Nanoteknoloji Mühendisliği', OEG: 'Ortak Eğitim',
+  PSI: 'Psikoloji', TAR: 'Tarih', TUR: 'Türk Dili', YAP: 'Yapay Zekâ Mühendisliği' };
+const sayi = n => Number(n).toLocaleString('tr-TR');
+const ARSIV_KUNYE = `<div class="card about ar-kunye"><h2>Arşiv hakkında</h2>
+  <p><b>Resmî site değildir. TOBB ETÜ ile bağlantısı yoktur.</b></p>
+  <p>Dosyaların kaynağı <a href="${ARSIV_URL}" target="_blank" rel="noopener">tobbetu.org/arsiv</a>. Uygulama bu arşivi hazırlamaz ve denetlemez; dosyalar arşivin herkese açık Google Drive klasöründen gelir.</p>
+  <ul><li>Yapımcı: <a href="https://www.linkedin.com/in/mtbbk" target="_blank" rel="noopener">Barbaros Köş (MTBBK)</a></li><li>Düzenleyen: Emre Karaduman</li><li>TOBB ETÜ Bilgisayar Topluluğu, <a href="mailto:bilgisayartoplulugu.etu@gmail.com">bilgisayartoplulugu.etu@gmail.com</a></li>
+  <li><a href="https://cezeri.xyz" target="_blank" rel="noopener">Cezeri Software</a> © 2026</li><li>Arşiv otomatik olarak güncellenmektedir.</li></ul>
+  <p class="ar-son"><a class="btn" href="https://drive.google.com/drive/folders/1S0LNASx37WMhRqa2uNxyMuqwzwncafBQ" target="_blank" rel="noopener">${icon('external')}Arşive dosya yükle</a>
+  <a class="btn" href="${ARSIV_URL}" target="_blank" rel="noopener">${icon('external')}Arşivin sitesi</a></p></div>`;
+let arsivQ = '';
+const arsivDosya = f => { const zip = /\.zip$/i.test(f.ad);
+  return `<div class="ar-f">${resItem({}, { id: f.id, name: f.ad, type: 'file', date: f.tarih }, '/api/file/arsiv?id=' + encodeURIComponent(f.id))}<span class="ar-ek">${
+    zip ? `<button type="button" class="btn ghost" data-ar-zip="${esc(f.id)}" data-ad="${esc(f.ad)}">${icon('archive')}Açarak indir</button>` : ''}<a class="btn ghost" href="https://drive.google.com/file/d/${esc(f.id)}/view" target="_blank" rel="noopener">${icon('external')}Drive</a></span></div>`; };
+const arsivKlasor = (k, kok) => `<a class="card ar-k" href="#/ekstra/arsiv/${esc(k.id)}">${icon('folder')}<span class="ar-ad"><b>${esc(k.ad)}</b>${(kok ? BOLUM[k.ad] : k.ders) ? `<span class="muted small">${esc(kok ? BOLUM[k.ad] : k.ders)}</span>` : ''}</span>${
+  k.dosya === null ? '' : `<span class="muted small ar-n">${k.dosya ? `${sayi(k.dosya)} dosya` : 'boş'}</span>`}</a>`;
+async function viewArsiv(r, ctx) {
+  const id = r.param || '';
+  const d = await api('arsiv' + (id ? '?id=' + encodeURIComponent(id) : ''));
+  const son = d.yol.at(-1), ders = d.yol[1];
+  if (arsivQ && ctx) ctx.after = () => arsivAra(id);
+  const kirinti = d.kok ? '' : `<nav class="ar-yol" aria-label="Klasör yolu"><a href="#/ekstra/arsiv">Ders Arşivi</a>${d.yol.map((y, i) => ` <span aria-hidden="true">›</span> ${i === d.yol.length - 1 ? `<span aria-current="page">${esc(y.ad)}</span>` : `<a href="#/ekstra/arsiv/${esc(y.id)}">${esc(y.ad)}</a>`}`).join('')}</nav>`;
+  const cok = d.toplam > d.enCok || d.toplamKlasor > d.enCokKlasor;
+  const indir = d.kok || d.toplam < 2 ? '' : cok ? `<p class="muted small">Bu klasörde ${sayi(d.toplam)} dosya var. Toplu indirme için içinden bir ders ya da alt klasör aç (tek seferde en çok ${d.enCok} dosya).</p>`
+    : `<div class="card ar-indir" data-id="${esc(id)}"><b>Hepsini indir <span class="muted">· ${sayi(d.toplam)} dosya${d.klasorler.length ? ', alt klasörlerle' : ''}</span></b>
+      <label class="check"><input type="checkbox" data-ar-ayikla${stored('arsiv-ayikla', false) ? ' checked' : ''}><span>Zip dosyalarını açarak indir</span></label>
+      <span class="ar-dl">${d.klasoreYaz ? `<button type="button" class="btn primary" data-ar-dl="klasor">${icon('folder')}Klasöre indir</button>` : ''}<button type="button" class="btn${d.klasoreYaz ? '' : ' primary'}" data-ar-dl="zip">${icon('download')}Tek zip olarak indir</button></span></div>`;
+  const bos = !d.klasorler.length && !d.dosyalar.length ? '<div class="card msg">Bu klasör boş.</div>' : '';
+  return kirinti + header(d.kok ? 'Ders Arşivi' : son.ad, d.kok ? `Çıkmış sınavlar, notlar, ödevler · ${sayi(d.toplam)} dosya` : (d.yol.length === 1 ? BOLUM[son.ad] : ders?.ders) || '') +
+    (d.kok ? '<div class="banner ar-uyari"><span><b>Resmî site değildir.</b> TOBB ETÜ ile bağlantısı yoktur. Hazırlayan: Barbaros Köş (MTBBK), TOBB ETÜ Bilgisayar Topluluğu.</span></div>' : '') +
+    (d.eski ? `<div class="banner">Google Drive'a şu an ulaşılamıyor; ${fmtDay(d.eski)} tarihli liste gösteriliyor.</div>` : '') +
+    `<label class="ara-kutu">${icon('search')}<input type="search" data-ar-q placeholder="${d.kok ? 'Arşivde ara (ör. BİL 212 final)' : 'Bu klasörde ara'}" aria-label="Arşivde ara" value="${esc(arsivQ)}" autocomplete="off" enterkeyhint="search"></label>
+    <div id="ar-sonuc" aria-live="polite" hidden></div><div id="ar-ic"${arsivQ ? ' hidden' : ''}>` +
+    (d.benim?.length ? `<h2>Derslerin</h2><div class="ar-kl">${d.benim.map(b => arsivKlasor({ id: b.id, ad: b.kod, ders: b.ad, dosya: b.dosya })).join('')}</div><h2>Bölümler</h2>` : '') +
+    indir + bos + (d.klasorler.length ? `<div class="ar-kl">${d.klasorler.map(k => arsivKlasor(k, d.kok)).join('')}</div>` : '') +
+    (d.dosyalar.length ? `${d.klasorler.length ? '<h2>Dosyalar</h2>' : ''}<div class="ar-fl">${d.dosyalar.map(arsivDosya).join('')}</div>` : '') + '</div>' +
+    (d.kok ? ARSIV_KUNYE : `<p class="muted small ar-alt">Kaynak: <a href="${ARSIV_URL}" target="_blank" rel="noopener">tobbetu.org/arsiv</a> (Barbaros Köş, TOBB ETÜ Bilgisayar Topluluğu). Resmî site değildir.</p>`);
+}
+let arsivTimer = null, arsivSeq = 0;
+async function arsivAra(id) {
+  const q = arsivQ.trim(), my = ++arsivSeq;
+  const s = document.getElementById('ar-sonuc'), ic = document.getElementById('ar-ic');
+  if (!s || !ic) return;
+  s.hidden = q.length < 2; ic.hidden = q.length >= 2;
+  if (q.length < 2) return;
+  const j = await api(`arsiv-ara?q=${encodeURIComponent(q)}${id ? '&id=' + encodeURIComponent(id) : ''}`).catch(e => ({ hata: e.message }));
+  if (my !== arsivSeq || !s.isConnected) return;
+  const l = j.sonuc ?? [];
+  s.innerHTML = l.length ? `<p class="muted small">${l[0].eksik ? 'Bütün sözler bir arada bulunamadı; en yakın sonuçlar' : l.length >= 100 ? 'En ilgili 100 sonuç' : `${l.length} sonuç`}</p><div class="card ara-l">${l.map(x => araSatir(x, q)).join('')}</div>`
+    : `<div class="card msg">${esc(j.hata || `“${q}” arşivde${id ? ' bu klasörün altında' : ''} bulunamadı.`)}${id ? ' <a href="#/ekstra/arsiv">Bütün arşivde ara</a>' : ''}</div>`;
+}
+$view.addEventListener('input', e => {
+  if (!e.target.matches('[data-ar-q]')) return;
+  arsivQ = e.target.value;
+  clearTimeout(arsivTimer);
+  arsivTimer = setTimeout(() => arsivAra(route().param || ''), 130);
+});
+// Klasör değişince arama kutusu boş başlar ("Bütün arşivde ara" sözü korur)
+$view.addEventListener('click', e => { if (e.target.closest('.ar-k, .ar-yol a, #ar-sonuc .ara-l a')) arsivQ = ''; }, true);
+$view.addEventListener('change', e => { if (e.target.matches('[data-ar-ayikla]')) store('arsiv-ayikla', e.target.checked); });
+
+const blobIndir = async (r, yedek) => {
+  const name = decodeURIComponent(r.headers.get('X-File-Name') || '') || yedek;
+  const url = URL.createObjectURL(await r.blob());
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 120_000);
+};
+// İndirme çubuğu sayfa değişse de altta durur: kaç dosya indi, durdur
+async function arsivIndir(b, klasore) {
+  if (document.getElementById('ar-is')) return toast('Bir indirme sürüyor. Bitmesini bekle ya da durdur.');
+  const bar = Object.assign(document.createElement('div'), { id: 'ar-is', className: 'sendbar' });
+  bar.setAttribute('role', 'status');
+  bar.innerHTML = `<span>${icon('loader', 'spin')} <span data-ar-yazi>Dosyalar listeleniyor…</span></span><button type="button" class="btn" data-ar-dur>Durdur</button>`;
+  document.body.append(bar);
+  const say = setInterval(async () => {
+    const s = await fetch('/api/arsiv-durum').then(r => (r.ok ? r.json() : null)).catch(() => null), y = bar.querySelector('[data-ar-yazi]');
+    if (s?.calisiyor && y) y.textContent = s.iptal ? 'Durduruluyor…' : s.toplam ? `${s.inen} / ${s.toplam} dosya · ${(s.bayt / 1048576).toFixed(1).replace('.', ',')} MB` : `Dosyalar listeleniyor…${s.klasor > 5 ? ` (${s.klasor} klasör)` : ''}`;
+  }, 700);
+  try {
+    const r = klasore ? await post('/api/arsiv-klasor', b)
+      : await fetch(`/api/file/arsiv-zip?id=${encodeURIComponent(b.id)}${b.dosya ? '&dosya=1&ad=' + encodeURIComponent(b.ad) : ''}${b.ayikla ? '&ayikla=1' : ''}`);
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.error || 'İndirilemedi'), { drive: j.drive }); }
+    if (klasore) { const j = await r.json(); toast(`${j.count} dosya indirildi: ${j.dir}${j.failed ? ` (${j.failed} dosya indirilemedi, klasördeki listeye bak)` : ''}`); }
+    else await blobIndir(r, 'arsiv.zip');
+  } catch (e) { toast(e.message, e.drive); }
+  clearInterval(say);
+  bar.remove();
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-ar-dur]')) { e.target.closest('button').disabled = true; post('/api/arsiv-durdur').catch(() => {}); return; }
+  const dl = e.target.closest('[data-ar-dl]');
+  if (dl) { const k = dl.closest('.ar-indir'); return arsivIndir({ id: k.dataset.id, ayikla: k.querySelector('[data-ar-ayikla]').checked }, dl.dataset.arDl === 'klasor'); }
+  const z = e.target.closest('[data-ar-zip]');
+  if (z) { e.preventDefault(); arsivIndir({ id: z.dataset.arZip, dosya: true, ad: z.dataset.ad, ayikla: true }, window.Native ? typeof window.Native.saveTo === 'function' : !IN_BROWSER); }
+});
+// ---------- Ders Arşivi sonu ----------
+
+// ---------- Arama ----------
+// #/ara/<söz>: uygulamadaki her şey tek kutudan. Sayfalar, ayarlar ve SSS burada (anında); dersler, içerikler, posta, arşiv vb.
+// sunucuda (server/ara.mjs, okula istek atmaz); mevzuat maddeleri mevzuat aramasından, yazma durunca gelir. Motor: arama.js.
+// Ayarlar: [ad, açıklama, başka adları, #/hesap/ayar-<kimlik>, sayfadaki yeri, koşul]
+const TEL = !!window.Native;
+const AYARLAR = [
+  ['E-posta ve şifre', 'Giriş bilgilerini değiştir', 'hesap giriş parola kullanıcı adı', 'giris', '#acct'],
+  ['Siteye özel şifreler', 'Şifresi farklı olan siteler', 'ubs uzak webmail piazza farklı parola', 'site-sifre', '#acct details.site-pw'],
+  ['Kayıtlı bilgileri sil', 'E-posta ve şifreyi bu cihazdan sil', 'çıkış yap hesabı kaldır unut beni hatırla logout', 'bilgi-sil', '[data-forget]'],
+  ['Oturumlar', 'Hangi siteye girildiği, yeniden giriş', 'site durumu bağlantı açık kapalı', 'oturumlar', '#acct-sessions'],
+  ['Oturumları açık tut', 'Arka planda düzenli sorgu', 'keep alive bildirim', 'acik-tut', '[data-sec=keepAlive]'],
+  ['Tüm oturumları sil', 'Çerezleri ve oturum verilerini sil', 'çıkış yap logout temizle', 'oturum-sil', '[data-logout=all]'],
+  ['Giriş PIN\'i', 'Uygulama açılırken PIN istensin', 'kilit güvenlik parola ekran kilidi', 'pin', '[data-pin-form]'],
+  ['Hareketsizlikte kilitle', 'PIN açıkken kendiliğinden kilitlenme', 'kilit süre güvenlik', 'kilit-sure', '[data-lock-idle], [data-pin-form]'],
+  ['Uygulamayı kapat', 'Tamamen kapat', 'çıkış tepsi durdur', 'kapat', '[data-shutdown]', () => !TEL],
+  ['Arka planda yapılanlar', 'Hangi iş ne sıklıkta çalışıyor', 'görev zamanlayıcı kontrol', 'arka-plan', '.sec-jobs'],
+  [TEL ? 'Telefon bildirimi' : 'Masaüstü bildirimi', 'Piazza ve Uzak\'taki yeni içerikler', 'bildirim aç kapat uyarı', 'bildirim', '[data-notif=toast]'],
+  ['Bildirim e-postası', 'Yenilikler okul adresine de gelsin', 'mail özet', 'bildirim-posta', '[data-notif=mail]'],
+  ['Akademik takvim hatırlatmaları', 'Kayıt, ekle-sil, başvuru ve sınav tarihleri', 'son gün uyarı bildirim', 'takvim-hatirlat', '[data-notif=takvim]'],
+  ['Deneme bildirimi', 'Bildirimler çalışıyor mu?', 'test', 'bildirim-dene', '[data-notif-test]'],
+  ['Pil kısıtlaması', 'Bildirimler gecikmesin', 'batarya optimizasyon izin', 'pil', '.phone-set', () => TEL],
+  ['Gönderimi geciktir', 'Gönderilen postayı geri alabilme süresi', 'geri al webmail e-posta', 'wm-gecikme', '[data-wm-delay]'],
+  ['Okunan e-postaları sil', 'Belirli süre sonra Çöp\'e taşı', 'otomatik silme webmail temizle', 'wm-sil', '[data-wm-auto]'],
+  ['Bildirim e-postalarını sil', 'Uygulamanın gönderdiği özetler', 'otomatik silme webmail', 'wm-bildirim', '[data-wm-notif]'],
+  ['Gereksiz e-postaları anında sil', 'Yabancı Diller giriş uyarıları', 'new sign in otomatik silme webmail', 'wm-anlik', '[data-wm-instant]'],
+  ['Piazza e-postalarını anında sil', 'Yeni gönderi e-postaları', 'otomatik silme webmail', 'wm-piazza', '[data-wm-instant-pz]'],
+  ['Çöp kutusunu boşalt', 'Süresi dolanlar kalıcı silinsin', 'otomatik silme webmail', 'wm-cop', '[data-wm-purge]'],
+  ['Görünüm', 'Aydınlık, karanlık ya da sistem', 'tema karanlık mod koyu gece renk', 'gorunum', '.theme-pick'],
+];
+// Sayfaların başka adları (aranınca bulunsun)
+const SAYFA_K = { anasayfa: 'başlangıç özet home', sinav: 'vize final bütünleme sınav yeri derslik ara sınav', webmail: 'e-posta mail gelen kutusu yıldızlılar gönderilmiş taslak çöp', piazza: 'soru cevap gönderi kaynak forum',
+  uzak: 'moodle ders içeriği ödev duyuru uzaktan', ubs: 'üniversite bilgi sistemi transkript ders kaydı belge', uzakydb: 'yabancı diller moodle ingilizce hazırlık', hesap: 'ayarlar seçenekler tercihler profil şifre',
+  'profil/bilgilerim': 'öğrenci numarası danışman bölüm sınıf kimlik', 'profil/notlar': 'harf notu puan başarı', 'profil/program': 'haftalık saat derslik', 'profil/ortalama': 'gno gano yano hesaplama simülasyon transkript plan hedef', 'profil/mufredat': 'zorunlu seçmeli kredi akts mezuniyet',
+  'profil/ortak': 'staj oeg işyeri', 'profil/yabanci-dil': 'iyd almanca fransızca ispanyolca', 'profil/odeme': 'harç ücret burs taksit borç', 'profil/adres': 'telefon ev iletişim', 'donem/derslerim': 'aldığım dersler', 'donem/program': 'haftalık ders programı saat derslik bugün',
+  'ekstra/acilan': 'şube ders programı oluştur kombinasyon çakışma plan kayıt hoca', 'ekstra/rezervasyon': 'kütüphane grup çalışma odası müzik stüdyosu', 'ekstra/takvim': 'kayıt haftası ekle sil son gün tatil dönem başlangıcı', 'ekstra/kadro': 'öğretim üyesi profesör ofis e-posta hoca',
+  'ekstra/yabanci-diller': 'hazırlık muafiyet almanca', 'ekstra/mevzuat': 'yönetmelik yönerge kural madde kanun', 'ekstra/duyurular': 'öğrenci işleri haber', 'ekstra/cap': 'çift anadal yandal staj öğrenim hareketliliği erasmus başvuru mezun', 'ekstra/arsiv': 'çıkmış sorular sınavlar notlar ödev lab kitap tobbetu bilgisayar topluluğu drive',
+  'hakkinda/hakkimizda': 'sürüm güncelleme denetle açık kaynak github', 'hakkinda/sss': 'yardım soru', 'hakkinda/geri-bildirim': 'öneri hata bildir iletişim şikayet', 'hakkinda/siteler': 'bağlantılar adres', 'hakkinda/sorumluluk': 'koşullar gizlilik' };
+let araYerel = null;                       // { misafir, dizin }
+function araDizin() {
+  const g = isGuest();
+  if (araYerel?.misafir === g) return araYerel.dizin;
+  const nav = navNow().filter(n => n.id !== 'ara'), l = [];
+  for (const n of nav) {
+    if (!n.items) { l.push({ g: 'sayfa', t: n.label, a: '', k: SAYFA_K[n.id], h: '#/' + n.id, ic: n.icon, oncelik: 6 }); continue; }
+    for (const [id, label, ic] of n.items) l.push({ g: 'sayfa', t: label, a: n.label, k: SAYFA_K[`${n.id}/${id}`], h: `#/${n.id}/${id}`, ic: ic || n.icon, oncelik: 6 });
+  }
+  if (!g) for (const [t, a, k, id, , kosul] of AYARLAR) if (!kosul || kosul()) l.push({ g: 'ayar', t, a, k: k + ' ayar', h: '#/hesap/ayar-' + id, ic: 'settings', oncelik: 4 });
+  if (!IS_PLAY) l.push({ g: 'ayar', t: 'Güncellemeleri denetle', a: 'Hakkımızda', k: 'yeni sürüm güncelle ayar', h: '#/hakkinda/hakkimizda', ic: 'download', oncelik: 2 });
+  SSS.forEach(([q, a], i) => l.push({ g: 'sss', t: q, a, h: '#/hakkinda/sss/' + i, ic: 'help' }));
+  for (const [grup, list] of SITE_LINKS) for (const [ad, url, not] of list) l.push({ g: 'site', t: ad, a: [not, grup].filter(Boolean).join(' · '), k: url.replace(/^https:\/\/|\W+/g, ' '), h: url, ic: 'external' });
+  araYerel = { misafir: g, dizin: new Dizin(l) };
+  return araYerel.dizin;
+}
+const ARA_GRUP = { sayfa: ['Sayfalar', 'star'], ayar: ['Ayarlar', 'settings'], ders: ['Derslerin', 'calendar'], sinav: ['Sınavların', 'clipboard'], icerik: ['Ders içerikleri', 'file-text'], posta: ['E-postalar', 'mail'], yanit: ['Mevzuat: hızlı yanıtlar', 'scale'],
+  mevzuat: ['Mevzuat maddeleri', 'scale'], takvim: ['Akademik takvim', 'calendar'], arsiv: ['Ders arşivi', 'archive'], acilan: ['Açılan dersler', 'book'], hoca: ['Ders hocaları', 'user'], kadro: ['Akademik kadro', 'users'], ubs: ['UBS sayfaları', 'landmark'], sss: ['Sık sorulanlar', 'help'], site: ['Okulun siteleri', 'external'] };
+function araSatir(x, q) {
+  const ic = x.ic || (x.g === 'arsiv' ? (x.klasor ? 'folder' : /\.pdf$/i.test(x.t) ? 'file-text' : /\.zip$/i.test(x.t) ? 'archive' : 'file') : ARA_GRUP[x.g]?.[1] || 'dot');
+  const alt = [x.ust, x.a].filter(Boolean).join(' · ');
+  const ic2 = `${icon(ic)}<span class="ara-t"><b>${vurgula(x.t, q, esc)}</b>${alt ? `<span class="muted small">${vurgula(alt, q, esc)}</span>` : ''}</span>`;
+  const dosya = x.dosya ? '/api/file/arsiv?id=' + encodeURIComponent(x.dosya) : x.ac;
+  if (dosya) return `<div class="ara-s"><button type="button" class="ara-m" data-file="${esc(dosya)}" data-title="${esc(x.t)}">${ic2}</button><a class="btn ghost" href="${esc(x.h)}" aria-label="Bulunduğu yeri aç: ${esc(x.t)}">${icon('folder')}<span class="ara-yer">Bulunduğu yer</span></a></div>`;
+  return `<div class="ara-s"><a class="ara-m" href="${esc(x.h)}"${/^https/.test(x.h) ? ' target="_blank" rel="noopener"' : ''}>${ic2}</a></div>`;
+}
+const ARA_ONCE = { ders: 9, sinav: 7, sayfa: 6, ayar: 4, yanit: 4 };
+let ara = { q: '', sonuc: [], bekleyen: 0, grup: '' }, araSeq = 0, araTimer = null, araMv = null;
+const araSonlar = () => { const l = stored('son-aramalar', []); return Array.isArray(l) ? l : []; };
+const araHatirla = q => { q = q.trim(); if (q.length > 1) store('son-aramalar', [q, ...araSonlar().filter(x => x !== q)].slice(0, 6)); };
+const ARA_ORNEK = () => (isGuest() ? ['BİL 212 final', 'dönem izni', 'ekle-sil'] : ['BİL 212 final', 'karanlık mod', 'dönem izni', 'ekle-sil', 'PIN']);
+function araCiz() {
+  const box = document.getElementById('ara-out');
+  if (!box) return;
+  const q = ara.q.trim();
+  if (q.length < 2) {
+    const son = araSonlar(), cip = l => `<div class="chips">${l.map(s => `<button type="button" class="chip" data-ara-soz="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
+    box.innerHTML = (son.length ? `<h2>Son aramalar <button type="button" class="btn ghost ara-tem" data-ara-temizle>Temizle</button></h2>${cip(son)}` : '') + `<h2>Örnek</h2>${cip(ARA_ORNEK())}`;
+    return;
+  }
+  const l = eksiksiz(ara.sonuc), m = new Map();
+  const sira = x => x.puan + (ARA_ONCE[x.g] ?? 0);                      // kendi derslerin, sınavların ve sayfalar üstte
+  for (const x of [...l].sort((a, b) => sira(b) - sira(a))) { if (!m.has(x.g)) m.set(x.g, []); m.get(x.g).push(x); }
+  if (ara.grup && !m.has(ara.grup) && !ara.bekleyen) ara.grup = '';
+  const bekle = ara.bekleyen ? `<p class="muted small" role="status">${icon('loader', 'spin')} ${ara.mv ? 'Mevzuat maddelerinde aranıyor… (ilk aramada 20 saniye kadar sürebilir)' : 'Aranıyor…'}</p>` : '';
+  const cips = m.size > 1 ? `<div class="tabs ara-g">${[['', 'Tümü', l.length], ...[...m].map(([g, x]) => [g, ARA_GRUP[g][0], x.length])].map(([g, ad, n]) =>
+    `<button type="button" data-ara-grup="${g}" aria-pressed="${g === ara.grup}" class="${g === ara.grup ? 'on' : ''}">${ad} <small>${n}</small></button>`).join('')}</div>` : '';
+  const goster = ara.grup && m.has(ara.grup) ? [[ara.grup, m.get(ara.grup)]] : [...m];
+  const e = encodeURIComponent(q), baska = [['#/ekstra/mevzuat/ara/' + e, 'Mevzuatta', 'scale'], ['#/ekstra/kadro/ara/' + e, 'Akademik kadroda', 'users'], ['#/ekstra/acilan/ara/' + e, 'Açılan derslerde', 'book']];
+  // Geç gelen sonuçlar eklenirken klavyeyle seçilmiş sonuç seçili kalsın
+  const odak = box.contains(document.activeElement) ? document.activeElement.getAttribute('href') ?? document.activeElement.dataset.file : null;
+  if (odak) setTimeout(() => [...box.querySelectorAll('.ara-m')].find(x => (x.getAttribute('href') ?? x.dataset.file) === odak)?.focus({ preventScroll: true }), 0);
+  box.innerHTML = cips + (l[0]?.eksik ? '<p class="muted small">Bütün sözler bir arada bulunamadı; en yakın sonuçlar:</p>' : '') +
+    (goster.length ? goster.map(([g, x]) => { const n = ara.grup ? 100 : 4;
+      return `<section><h2>${ARA_GRUP[g][0]}</h2><div class="card ara-l">${x.slice(0, n).map(s => araSatir(s, q)).join('')}${x.length > n ? `<button type="button" class="ara-hepsi" data-ara-grup="${g}">Tümünü göster (${x.length})</button>` : ''}</div></section>`; }).join('')
+      : ara.bekleyen ? '' : `<div class="card msg">“${esc(q)}” için sonuç yok. Daha kısa ya da farklı bir söz dene.</div>`) + bekle +
+    `<h2>Şurada da ara</h2><div class="chips">${baska.map(([h, t, ic]) => `<a class="chip" href="${h}">${icon(ic, 'sm')}${t}</a>`).join('')}</div>` +
+    (isGuest() ? '' : '<p class="muted small">Uzak, Piazza ve Webmail\'de daha önce açtığın ders ve klasörler aranır.</p>');
+}
+function araYap(q) {
+  const my = ++araSeq;
+  clearTimeout(araTimer); clearTimeout(araMv);
+  const s = q.trim();
+  if (s !== ara.q.trim()) ara.grup = '';
+  ara = { ...ara, q, mv: false, bekleyen: s.length < 2 ? 0 : 1, sonuc: s.length < 2 ? [] : araDizin().ara(s, { enCok: 40 }) };
+  araCiz();
+  if (s.length < 2) return;
+  const bitti = (ekle, kalan) => { if (my !== araSeq) return false; ara.sonuc = ara.sonuc.concat(ekle); ara.bekleyen = kalan; araCiz(); return true; };
+  araTimer = setTimeout(async () => {
+    const j = await api('ara?q=' + encodeURIComponent(s)).catch(() => null);
+    const mv = s.length >= 3;
+    ara.mv = mv;
+    if (!bitti(j?.sonuc ?? [], mv ? 1 : 0) || !mv) return;
+    // Mevzuat metinleri: yazma durunca. Puanı ayrı ölçekte olduğundan başlık eşleşmelerinin altına oturtulur.
+    araMv = setTimeout(async () => {
+      const m = await api('mevzuat-ara?q=' + encodeURIComponent(s)).catch(() => null);
+      bitti((m?.results ?? []).slice(0, 40).map((h, i) => ({ g: 'mevzuat', t: h.doc + (h.a ? ` · ${artLabel(h.a)}${h.t ? ' ' + h.t : ''}` : ''), a: h.snippet, h: mvHref(h.id, h.a ?? (h.b != null ? 'p' + h.b : '')), puan: 9 - i / 20 })), 0);
+    }, 450);
+  }, 120);
+}
+let araIsindi = false;
+function viewAra(r, ctx) {
+  const q = r.param ?? '';
+  ctx.after = () => {
+    const i = document.getElementById('ara-q');
+    if (i && (!q || !TEL)) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); }
+    araYap(q);
+    if (!araIsindi) { araIsindi = true; fetch('/api/mevzuat-ara?q=').catch(() => {}); }        // mevzuat metinleri arka planda hazırlansın (ilk aramada beklenmesin)
+  };
+  return `<h1 class="ara-h">Ara</h1><label class="ara-kutu buyuk">${icon('search')}<input id="ara-q" type="search" placeholder="${isGuest() ? 'Ders, hoca, mevzuat, dosya, sayfa…' : 'Ders, not, ayar, mevzuat, dosya…'}" aria-label="Uygulamada ara" value="${esc(q)}" autocomplete="off" enterkeyhint="search"></label>
+    <div id="ara-out" aria-live="polite"></div>`;
+}
+$view.addEventListener('input', e => {
+  if (e.target.id !== 'ara-q') return;
+  const q = e.target.value;
+  history.replaceState(history.state, '', '#/ara' + (q.trim() ? '/' + encodeURIComponent(q.trim()) : ''));     // geri dönünce aynı sonuçlar
+  lastPage = prevHash = location.hash;
+  araYap(q);
+});
+$view.addEventListener('keydown', e => {
+  const s = [...$view.querySelectorAll('#ara-out .ara-m')], i = s.indexOf(document.activeElement), kutu = e.target.id === 'ara-q';
+  if (!kutu && i < 0) return;
+  if (e.key === 'Enter' && kutu) { e.preventDefault(); araHatirla(e.target.value); if (TEL) e.target.blur(); else s[0]?.focus(); }
+  if (e.key === 'ArrowDown' && s.length) { e.preventDefault(); s[Math.min(i + 1, s.length - 1)].focus(); }
+  if (e.key === 'ArrowUp' && !kutu) { e.preventDefault(); (i ? s[i - 1] : document.getElementById('ara-q')).focus(); }
+});
+$view.addEventListener('click', e => {
+  if (e.target.closest('#ara-out .ara-m')) araHatirla(ara.q);
+  const g = e.target.closest('[data-ara-grup]');
+  if (g) { ara.grup = g.dataset.araGrup; araCiz(); return window.scrollTo(0, 0); }
+  const s = e.target.closest('[data-ara-soz]');
+  if (s) { const i = document.getElementById('ara-q'); i.value = s.dataset.araSoz; i.dispatchEvent(new Event('input', { bubbles: true })); return; }
+  if (e.target.closest('[data-ara-temizle]')) { store('son-aramalar', []); araCiz(); }
+}, true);
+// Her yerden: Ctrl+K ya da "/"
+document.addEventListener('keydown', e => {
+  const k = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k', bol = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input, textarea, select, [contenteditable]');
+  if ((!k && !bol) || document.body.matches('.welcome, .locked') || document.querySelector('dialog[open], [role=dialog][aria-modal=true]')) return;
+  e.preventDefault();
+  if (/^#\/ara/.test(location.hash)) { const i = document.getElementById('ara-q'); i?.focus(); i?.select(); } else location.hash = '#/ara';
+});
+const araKisayol = () => `<a class="ara-ac" href="#/ara">${icon('search')}<span>${isGuest() ? 'Ders, hoca, mevzuat, dosya ara…' : 'Ders, not, ayar, mevzuat, dosya ara…'}</span></a>`;
+// Aramadan gelinen ayar (#/hesap/ayar-<kimlik>): yerine kaydırılır ve basılana kadar vurgulanır. Webmail ayarları sonradan geldiği için beklenir.
+function ayaraGit(id, tries = 0) {
+  const a = AYARLAR.find(x => x[3] === id), el = a && $view.querySelector(a[4]);
+  if (!el) {
+    if (a && tries < 40 && document.getElementById('wm-settings')) return setTimeout(() => ayaraGit(id, tries + 1), 150);
+    if (a) (document.getElementById('wm-settings-h') && id.startsWith('wm-') ? document.getElementById('wm-settings-h') : $view.querySelector('h1'))?.scrollIntoView({ block: 'start' });
+    return;
+  }
+  if (el.matches('details')) el.open = true;
+  const kutu = el.closest('label.check, .wm-opt') ?? el;
+  kutu.scrollIntoView({ block: 'center' });
+  kutu.classList.add('nt-hl');
+  setTimeout(() => document.addEventListener('pointerdown', () => kutu.classList.remove('nt-hl'), { once: true, capture: true }), 300);
+}
+// ---------- Arama sonu ----------
+
 // ---------- UBS ----------
 // #/ubs → ana sayfa; #/ubs/<kodlanmış yol> → menüdeki sayfanın okunur hali (sunucu "Etiket : değer" satırlarını bilgi
 // listesine, ızgaraları tablolara, sekmeli sayfaları sekmelere çevirir). Sekme değiştirmek yeni istek atmaz.
@@ -2164,7 +2478,20 @@ async function mailQueue() {
   const j = await r.json(), skew = (j.now ?? Date.now()) - Date.now();      // sunucu ile arayüzün saati farklıysa
   return j.items.map(x => ({ ...x, at: x.at - skew }));
 }
-async function viewWebmail(r) {
+async function viewWebmail(r, ctx) {
+  // #/webmail/ileti/<uid>/<klasör>: aramadan gelindi, e-posta listede açılır
+  const ileti = r.param?.match(/^ileti\/([^/]+)\/(.+)$/);
+  if (ileti) {
+    state.mbox = ileti[2];
+    history.replaceState(history.state, '', '#/webmail');
+    r = { ...r, param: null };
+    ctx.after = () => {
+      const el = [...$view.querySelectorAll('details[data-mail]')].find(x => x.dataset.mail === ileti[1]);
+      if (!el) return toast('E-posta bu klasörün ilk sayfasında yok; taşınmış ya da silinmiş olabilir.');
+      el.open = true;
+      el.scrollIntoView({ block: 'start' });
+    };
+  }
   if (r.param) return viewCompose(r);
   const starredView = state.mbox === STARRED, queueView = state.mbox === QUEUE;
   const [m, q] = await Promise.all([api(starredView || queueView ? 'webmail?mbox=INBOX' : 'webmail?mbox=' + encodeURIComponent(state.mbox)).then(x => (starredView ? api('webmail-starred').then(s => ({ ...x, ...s })) : x)), mailQueue()]);
@@ -2534,7 +2861,7 @@ function recentGet() {
   try { const l = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(l) ? l.filter(x => x && x.h && x.l) : []; } catch { return []; }
 }
 function recentAdd(hash, label) {
-  if (!hash || !label || /^#?\/?(anasayfa)?$/.test(hash)) return;
+  if (!hash || !label || /^#?\/?(anasayfa|ara.*)?$/.test(hash)) return;
   const list = [{ h: hash, l: label.slice(0, 48) }, ...recentGet().filter(x => x.h !== hash)].slice(0, 12);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch {}
 }
@@ -2592,18 +2919,18 @@ async function viewHome(r, ctx) {
   const h = now.getHours();
   const greet = h < 5 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar';
   ctx.after = () => { HOME_CARDS.forEach(c => loadCard(c)); loadHomeNotices(); };
-  return header(greet, now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })) + '<div id="home-notices"></div>' +
+  return header(greet, now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })) + araKisayol() + '<div id="home-notices"></div>' +
     `<div class="home">${HOME_CARDS.map(c => `<section class="card hc" data-card="${c.id}">
       <div class="hc-h"><a href="${c.link}">${esc(c.title)}</a><a class="muted" href="${c.link}">Tümü →</a></div>
       <div class="hc-b">${homeData[c.id] ? c.body(homeData[c.id]) : '<p class="muted">Yükleniyor…</p>'}</div></section>`).join('')}</div>` +
     `<h2>Son kullanılanlar</h2><div class="chips">${shortcuts().map(([href, label]) => `<a class="chip" href="${esc(href)}">${esc(label)}</a>`).join('')}</div>` +
-    `<p class="muted small home-more">Diğer bölümler: <a href="#/ekstra/acilan">Ekstralar</a> · <a href="#/ekstra/mevzuat">Mevzuat</a> · <a href="#/ekstra/cap">ÇAP/YAP - Başvurular</a> · <a href="#/hakkinda/hakkimizda">Hakkında ve SSS</a></p>`;
+    `<p class="muted small home-more">Diğer bölümler: <a href="#/ekstra/acilan">Ekstralar</a> · <a href="#/ekstra/arsiv">Ders Arşivi</a> · <a href="#/ekstra/mevzuat">Mevzuat</a> · <a href="#/ekstra/cap">ÇAP/YAP - Başvurular</a> · <a href="#/hakkinda/hakkimizda">Hakkında ve SSS</a></p>`;
 }
 
 function viewGuestHome() {
-  const links = [['#/ekstra/acilan', 'Açılan Dersler', 'book'], ['#/ekstra/takvim', 'Akademik Takvim', 'calendar'], ['#/ekstra/kadro', 'Akademik Kadro', 'users'],
+  const links = [['#/ekstra/acilan', 'Açılan Dersler', 'book'], ['#/ekstra/arsiv', 'Ders Arşivi', 'archive'], ['#/ekstra/takvim', 'Akademik Takvim', 'calendar'], ['#/ekstra/kadro', 'Akademik Kadro', 'users'],
     ['#/ekstra/mevzuat', 'Mevzuat', 'scale'], ['#/ekstra/duyurular', 'Duyurular', 'megaphone'], ['#/ekstra/yabanci-diller', 'Yabancı Diller', 'languages']];
-  return header('Hoş geldin', 'Misafir olarak bakıyorsun') +
+  return header('Hoş geldin', 'Misafir olarak bakıyorsun') + araKisayol() +
     `<div class="card guest-card"><p style="margin-top:0">Giriş yapmadan okulun herkese açık bilgilerine bakabilirsin. Giriş yapınca notların, derslerin, sınavların, e-postaların ve bildirimlerin de burada olur.</p>
       <button type="button" class="btn primary" data-guest-login>${icon('login')}Giriş yap</button></div>
     <h2>Kullanabileceklerin</h2><div class="chips guest-links">${links.map(([h, l, ic]) => `<a class="chip" href="${h}">${icon(ic, 'sm')}${esc(l)}</a>`).join('')}</div>`;
@@ -2791,6 +3118,7 @@ async function viewHesap(r, ctx) {
   // #/hesap/<site>: bir sitenin "Giriş yap" düğmesinden gelindi. Kayıtlı bilgi yoksa e-posta ve şifreye, şifre kabul edilmediyse
   // o sitenin özel şifre alanına gidilir.
   const want = SITE_NAMES[r.param] ? r.param : null;
+  if (r.param?.startsWith('ayar-')) ctx.after = () => ayaraGit(r.param.slice(5));
   // #/hesap/giris: uygulama ilk açıldı, kayıtlı bilgi yok: e-posta (doluysa şifre) alanına gidilir
   if (r.param === 'giris' && !a.email) ctx.after = () => document.querySelector('#acct input[name=email]')?.focus();
   const banner = r.param === 'giris' && !a.email ? '<div class="banner">Başlamak için okul e-postanı ve şifreni gir.</div>' : want ? `<div class="banner">${esc(SITE_NAMES[want])} için giriş: ${a.email
@@ -3009,8 +3337,11 @@ const viewSiteler = () => header('Okulun Siteleri') +
     `<div class="mi"><a class="mi-main" href="${esc(url)}" target="_blank" rel="noopener">${icon('external')}<span>${esc(name)}</span></a>
       <div class="muted small">${esc(url.replace(/^https:\/\//, '').replace(/\/$/, ''))}${note ? ` · ${esc(note)}` : ''}</div></div>`).join('')}</div>`).join('');
 
-const viewSss = () => header('Sık Sorulan Sorular') +
-  `<div class="list">${SSS.map(([q, a]) => `<details class="card faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
+const viewSss = (r, ctx) => {
+  if (r?.param) ctx.after = () => $view.querySelectorAll('.faq')[+r.param]?.scrollIntoView({ block: 'center' });
+  return header('Sık Sorulan Sorular') +
+  `<div class="list">${SSS.map(([q, a], i) => `<details class="card faq"${r?.param === String(i) ? ' open' : ''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
+};
 // Sorumluluk metni hem Hakkında sayfasında hem ilk açılıştaki onay ekranında aynıdır. Metin değişirse AGREE_VER'i artır (herkesten yeniden onay istenir).
 const AGREE_VER = 3;
 const SORUMLULUK = `<ul>
@@ -3476,6 +3807,7 @@ const views = {
   'profil/odeme': simpleView('odeme', 'Ödeme Bilgilerim'), 'profil/adres': viewAdres, 'ekstra/liste': viewEkstraListe, 'ekstra/acilan': viewAcilan, 'ekstra/takvim': viewTakvim,
   'ekstra/kadro': viewKadro, 'ekstra/rezervasyon': viewRezervasyon, 'ekstra/yabanci-diller': viewYabanciDiller,
   'ekstra/cap': viewBasvuru,
+  'ekstra/arsiv': viewArsiv, ara: viewAra, uzak: viewUzak,
   ubs: viewUbs, uzakydb: viewUzakydb, webmail: viewWebmail, piazza: viewPiazza, hesap: viewHesap,
   'ekstra/mevzuat': viewMevzuat, 'ekstra/duyurular': viewMvDuyurular,
   'hakkinda/hakkimizda': viewHakkimizda, 'hakkinda/siteler': viewSiteler, 'hakkinda/sss': viewSss, 'hakkinda/sorumluluk': viewSorumluluk, 'hakkinda/geri-bildirim': viewGeriBildirim,
@@ -3483,17 +3815,17 @@ const views = {
 
 // Misafirin Ekstralar'ı: alt sayfalar liste olarak (Açılan Dersler gerektiğinde menüdeki gibi parlar)
 function viewEkstraListe({ group }) {
-  return header(group.label) + `<div class="ex-list">${group.items.map(([id, label, ic]) =>
+  return header(group.label) + araKisayol() + `<div class="ex-list">${group.items.map(([id, label, ic]) =>
     `<a href="#/${group.id}/${id}" class="card ex-item${glowSub(group, id) ? ' glow' : ''}">${ic ? icon(ic) : ''}<span>${esc(label)}</span><span class="chev">›</span></a>`).join('')}</div>`;
 }
 
 // Misafir: giriş yapmadan yalnızca kişisel olmayan bölümler (okulun herkese açık bilgileri ve uygulamayla gelen veri) kullanılır.
-const GUEST_EKSTRA = ['acilan', 'takvim', 'kadro', 'yabanci-diller', 'mevzuat', 'duyurular'];
+const GUEST_EKSTRA = ['acilan', 'arsiv', 'takvim', 'kadro', 'yabanci-diller', 'mevzuat', 'duyurular'];
 const GUEST_HAKKINDA = ['hakkimizda', 'siteler', 'sss', 'sorumluluk'];
 const isGuest = () => hasAccount === false && stored('misafir', false) === true;
 function navNow() {
   if (!isGuest()) return NAV;
-  return NAV.filter(n => ['anasayfa', 'ekstra', 'hakkinda', 'hesap'].includes(n.id)).map(n =>
+  return NAV.filter(n => ['anasayfa', 'ara', 'ekstra', 'hakkinda', 'hesap'].includes(n.id)).map(n =>
     n.id === 'ekstra' ? { ...n, side: false, list: true, items: n.items.filter(i => GUEST_EKSTRA.includes(i[0])) }
     : n.id === 'hakkinda' ? { ...n, label: 'Hakkında', side: false, items: n.items.filter(i => GUEST_HAKKINDA.includes(i[0])) }
     : n.id === 'hesap' ? { ...n, label: 'Giriş yap', short: 'Giriş', icon: 'login', side: false } : n);
@@ -3520,7 +3852,7 @@ function route() {
   if (cap) location.replace(`#/ekstra/cap${cap[1] && cap[1] !== 'capyap' ? '/' + cap[1] : ''}`);
   const [g, s, ...rest] = location.hash.replace(/^#\/?/, '').split('/');
   const nav = navNow();
-  const group = nav.find(n => n.id === g) || nav.find(n => n.id === 'anasayfa');
+  const group = nav.find(n => n.id === g) || nav.find(n => n.id === (isGuest() ? 'ekstra' : 'anasayfa'));     // misafir Ekstralar'la başlar
   // Liste gruplarında (misafirin Ekstralar'ı) alt sayfa seçilmediyse alt sayfaların listesi açılır
   if (group.list && !group.items.some(i => i[0] === s)) return { group, sub: null, param: null, key: group.id + '/liste' };
   const item = group.items && (group.items.find(i => i[0] === s) || group.items[0]);
@@ -3626,6 +3958,7 @@ async function render(quiet = false, tries = 0) {
   const r = route();
   if (isGuest() && r.key === 'hesap') return openLoginScreen(lastPage);
   lastPage = location.hash;
+  document.body.dataset.ev = r.key === (isGuest() ? 'ekstra/liste' : 'anasayfa') ? '1' : '';       // başlangıç sayfası: telefonda geri tuşu uygulamadan çıkar
   const my = ++seq;
   if (!quiet) renderNav(r);
   const loading = quiet ? null : setTimeout(() => { if (my === seq) $view.innerHTML = subnav(r) + '<div class="msg" role="status">Yükleniyor…</div>'; }, 200);
@@ -3933,7 +4266,7 @@ function loginBack() {
   document.getElementById('agree')?.remove();
   if (!document.getElementById('lock')) document.body.classList.remove('locked');
   if (isGuest() && welcomeStep !== 3) {
-    const to = loginReturn || '#/anasayfa';
+    const to = loginReturn || '#/ekstra';
     loginReturn = null;
     welcomeStep = 1;
     location.hash = to;
@@ -3952,8 +4285,8 @@ const welcomeChoose = `<h1>Hoş geldin</h1>
 const welcomeGuest = `<h1>Misafir olarak</h1>
   <p class="lg-lead">Giriş yapmadan kullanabileceklerin ve sınırlar:</p>
   <ul class="wc-list">
-    <li>${icon('book')}<span><b>Kullanabileceklerin:</b> Açılan Dersler (Müfredattan getir hariç), Akademik Takvim, Akademik Kadro, Mevzuat, Duyurular ve Yabancı Diller.</span></li>
-    <li>${icon('lock')}<span><b>Giriş gerektirenler:</b> notlar, dersler ve program, sınavlar, Webmail, Piazza, UBS, UZAKYDB, başvurular ve bildirimler.</span></li>
+    <li>${icon('book')}<span><b>Kullanabileceklerin:</b> Açılan Dersler (Müfredattan getir hariç), Ders Arşivi, Arama, Akademik Takvim, Akademik Kadro, Mevzuat, Duyurular ve Yabancı Diller.</span></li>
+    <li>${icon('lock')}<span><b>Giriş gerektirenler:</b> notlar, dersler ve program, sınavlar, Webmail, Piazza, Uzak, UBS, UZAKYDB, başvurular ve bildirimler.</span></li>
     <li>${icon('help')}<span>Bilgiler bilgi amaçlıdır; resmî konularda okulun kendi sistemleri esastır. İstediğin zaman menüden giriş yapabilirsin.</span></li></ul>
   <button type="button" class="btn primary wc-btn" data-wc-guest-ok>Anladım, devam et</button>
   <button type="button" class="btn wc-back" data-wc-back>${icon('chevron-left')}Geri</button>`;
@@ -3994,6 +4327,7 @@ function renderWelcome() {
   if (/^#\/giris/.test(location.hash)) { welcomeStep = 2; checkAgreement(true); }   // giriş seçilince kullanım koşulları sorulur
   else if (welcomeStep === 2) welcomeStep = 1;
   document.body.classList.add('welcome');
+  document.body.dataset.ev = '';
   document.body.classList.toggle('lgs', !phone);
   seq++;                                 // yüklenmekte olan bir ekran giriş ekranının üzerine yazmasın
   lastHtml = '';
@@ -4014,7 +4348,7 @@ $view.addEventListener('click', e => {
   if (e.target.closest('[data-wc-login]')) return openLoginScreen('');
   if (e.target.closest('[data-wc-guest]')) { welcomeStep = 3; return renderWelcome(); }
   if (e.target.closest('[data-wc-back]')) { e.preventDefault(); return loginBack(); }
-  if (e.target.closest('[data-wc-guest-ok]')) { store('misafir', true); location.hash = '#/anasayfa'; return; }
+  if (e.target.closest('[data-wc-guest-ok]')) { store('misafir', true); location.hash = '#/ekstra'; return; }
   const eye = e.target.closest('[data-pw-toggle]');
   if (eye) {
     const inp = eye.parentElement.querySelector('input'), show = inp.type === 'password';

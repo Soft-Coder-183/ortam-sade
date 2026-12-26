@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 import tls from 'node:tls';
 import path from 'node:path';
+import { doldur } from './doldur.mjs';
 
 // Giriş penceresi ve PDF için tarayıcı: Chrome yoksa Windows'ta her zaman bulunan Edge kullanılır.
 const CHROME = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean)
@@ -33,7 +34,7 @@ async function pageLoggedIn(page, s) {
   try {
     const u = new URL(page.url());
     if (u.origin !== s.base) return false;
-    const [ready, pass, user] = await page.evaluate(([p, f]) => [document.readyState === 'complete', !!document.querySelector(p), !!(f && document.querySelector(f))], [s.passwordField, s.userField ?? null]);
+    const [ready, pass, user] = await page.evaluate(([p, f]) => [document.readyState !== 'loading' && !!document.body, !!document.querySelector(p), !!(f && document.querySelector(f))], [s.passwordField, s.userField ?? null]);
     return ready && (!pass || (!!s.userField && !user && !s.loginRedirect.test(u.pathname + u.search)));
   } catch { return false; }       // sayfa o an yönleniyorsa
 }
@@ -83,23 +84,20 @@ export function seedCookies(s) {
   });
 }
 
-// Kayıtlı bilgiler (fill) varsa giriş formuna yazılır ve düğmeye basılır. Ortam'ın görünmez reCAPTCHA'sı gerçek tarayıcıda
-// kendi kontrolünü yapar; soru gösterirse kullanıcı pencerede yanıtlar (atlatılmaz, çözülmez). Doğrulama kodu kutusu olan
-// sayfalarda (UBS) yalnızca doldurulur, kodu kullanıcı yazar. Doldurulamazsa kullanıcı her şeyi kendisi girer.
-async function autofill(page, s, { user, password }) {
-  await page.waitForSelector(s.passwordField, { timeout: 15_000 });
-  await page.fill(s.userField, user);
-  await page.fill(s.passwordField, password);
-  if (s.submit && !(s.captchaField && (await page.$(s.captchaField)))) {
-    // Düğme görünmez reCAPTCHA'lıysa, reCAPTCHA düğmeye bağlanana kadar beklenir (yoksa form belirteçsiz gönderilir)
-    const captcha = await page.$eval(s.submit, b => b.classList.contains('g-recaptcha')).catch(() => false);
-    if (captcha) {
-      const hazir = () => !!(window.grecaptcha && window.___grecaptcha_cfg && Object.keys(window.___grecaptcha_cfg.clients || {}).length > 0);
-      await page.waitForFunction(hazir, null, { timeout: 10_000, polling: 300 }).catch(() => null);
-      if (!(await page.evaluate(hazir).catch(() => false))) return;
-    }
-    await page.click(s.submit);
-  }
+// Kayıtlı bilgiler (fill) varsa giriş formuna, alanlar sayfada belirir belirmez yazılır ve düğmeye bir kez basılır (doldur.mjs).
+// Ortam'ın görünmez reCAPTCHA'sı gerçek tarayıcıda kendi kontrolünü yapar; soru gösterirse kullanıcı pencerede yanıtlar (atlatılmaz,
+// çözülmez). Doğrulama kodu kutusu olan sayfalarda (UBS) kodu kullanıcı yazar. dolum.adim() pencere açıkken sık sık çağrılır.
+function dolum(page, s, fill) {
+  let bas = true;
+  return {
+    async adim() {
+      if (!fill || !s.userField) return 'yok';
+      const r = await page.evaluate(doldur, { base: s.base, u: s.userField, p: s.passwordField, s: s.submit ?? null, c: s.captchaField ?? null,
+        user: fill.user, password: fill.password, press: bas }).catch(() => 'yok');        // sayfa değişirken evaluate düşebilir
+      if (r === 'basildi') bas = false;
+      return r;
+    },
+  };
 }
 
 // Sitenin giriş sayfasını görünür pencerede açar (fill varsa bilgileri doldurur); gerisini kullanıcı tamamlar.
@@ -109,20 +107,22 @@ export async function visibleLogin(s, fill = null) {
   const ctx = await acquireVisible();
   const page = await ctx.newPage();
   try {
-    await page.goto(s.base + s.home, { waitUntil: 'load' });
+    if (s.skip) await page.route(s.skip, r => r.fulfill({ status: 200, body: '' })).catch(() => {});
+    await page.goto(s.base + s.home, { waitUntil: 'commit' });
     await page.bringToFront();
-    if (fill && s.userField && !(await pageLoggedIn(page, s))) await autofill(page, s, fill).catch(() => {});
-    const until = Date.now() + LOGIN_TIMEOUT;
+    const until = Date.now() + LOGIN_TIMEOUT, d = dolum(page, s, fill);
     let streak = 0, typed = null;
-    while (streak < 2) {
+    for (let i = 0; streak < 2; i++) {
       if (page.isClosed()) throw new Error('Giriş penceresi kapatıldı');
       if (Date.now() > until) throw new Error('Giriş için süre doldu');
+      await d.adim();
+      if (i % 7) { await new Promise(r => setTimeout(r, 150)); continue; }        // giriş bitti mi: saniyede bir
       streak = (await pageLoggedIn(page, s)) ? streak + 1 : 0;
       if (!streak && s.userField) {
         const v = await page.evaluate(([u, p]) => ({ user: document.querySelector(u)?.value, password: document.querySelector(p)?.value }), [s.userField, s.passwordField]).catch(() => null);
         if (v?.user && v?.password) typed = v;
       }
-      await new Promise(r => setTimeout(r, 1000));
+      await new Promise(r => setTimeout(r, 150));
     }
     return { cookies: await ctx.cookies(s.base), typed };
   } finally {
@@ -139,16 +139,14 @@ export async function openPage(s, url, { fill = null, cookies = [] } = {}) {
   try {
     if (cookies.length) await ctx.addCookies(cookies.map(c => ({ name: c.name, value: c.value, url: s.base }))).catch(() => {});
     const page = await ctx.newPage();
-    await page.goto(url, { waitUntil: 'load' }).catch(() => {});
+    await page.goto(url, { waitUntil: 'commit' }).catch(() => {});
     await page.bringToFront().catch(() => {});
     const until = Date.now() + 60 * 60_000;
+    const d = dolum(page, s, fill);
     let filled = false;
     while (!page.isClosed() && Date.now() < until) {
-      if (!filled && fill && s.userField && (await page.$(s.passwordField).catch(() => null))) {
-        filled = true;
-        await autofill(page, s, fill).catch(() => {});
-      }
-      await new Promise(r => setTimeout(r, 1000));
+      if ((await d.adim()) !== 'yok') filled = true;
+      await new Promise(r => setTimeout(r, filled ? 1000 : 200));
     }
     const back = filled ? await ctx.cookies(s.base).catch(() => null) : null;
     await page.close().catch(() => {});

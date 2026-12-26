@@ -18,7 +18,10 @@ export const SITES = {
   // userField/submit: giriş penceresinde kayıtlı bilgilerin otomatik doldurulması için (bkz. login()).
   ortam: { name: 'Ortam', base: 'https://ortam.etu.edu.tr', home: '/bilgilerim', ping: { method: 'HEAD', path: '/bilgilerim', every: 10 }, // oturum ~15 dk
     loginRedirect: /giris-yap/, loginPage: /<title>Giriş Yap/, passwordField: 'input[name="password"]', user: 'email',
-    userField: '#login_form input[name="email"]', submit: '#login_form button' },
+    userField: '#login_form input[name="email"]', submit: '#login_form button',
+    // Giriş penceresinde inmesi beklenmeyen dosyalar (menü/grafik betikleri, ziyaret sayacı): yavaş hatta girişi 10 saniye geciktiriyorlardı.
+    // reCAPTCHA ve sayfanın kendi koruması (security-csrf.js) olduğu gibi çalışır.
+    skip: /googletagmanager\.com|google-analytics\.com|\/prismjs\.bundle\.|\/plugins\.bundle\.js|\/scripts\.bundle\.js|\/login-general\.js/ },
   ubs: { name: 'UBS', base: 'https://ubs.etu.edu.tr', home: '/', ping: { every: 15 }, noKeep: true,                  // açık tutulmaz: ekran açılınca kayıtlı bilgiyle girilir
     // Düşen oturumu login.aspx'e değil "Session expired" yazan timeout.aspx'e gönderir (tanınmayınca o sayfa içerik sanılıyor, ekranlar boş geliyordu)
     loginRedirect: /\/(login|timeout)\.aspx/i, loginPage: /name="txtPassword"|<title>\s*Session expired/i, passwordField: 'input[name="txtPassword"]', user: 'email',

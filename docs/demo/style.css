@@ -1469,3 +1469,53 @@ body.no-drawer #nav .menu-btn { display: none !important; }
   .mdel::after, .mail .star::after { content: ""; position: absolute; inset: -7px -5px; }
   #acct-sessions .btn.sm { padding-inline: 10px; }
 }
+
+/* Arama kutusu (Ara, Ders Arşivi) ve Ana Sayfa'daki kısayolu */
+.ara-kutu, .ara-ac { display: flex; align-items: center; gap: 10px; min-height: 46px; margin: 0 0 16px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); color: var(--muted); }
+.ara-kutu input { flex: 1; min-width: 0; padding: 11px 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 1rem; }
+.ara-kutu:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.ara-kutu.buyuk { min-height: 52px; box-shadow: var(--shadow); }
+.ara-kutu.buyuk:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.ara-ac { text-decoration: none; max-width: 640px; }
+.ara-ac:hover { border-color: var(--accent); color: var(--accent); }
+.ara-h { margin-bottom: 12px; }
+.ara-l { padding: 4px; }
+.ara-s { display: flex; align-items: center; gap: 4px; }
+.ara-s + .ara-s, .ara-hepsi { border-top: 1px solid var(--line); }
+.ara-m { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 12px; padding: 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.ara-m:hover, .ara-m:focus-visible { background: var(--accent-soft); }
+.ara-m .ic { margin-top: 2px; color: var(--accent); }
+.ara-t { display: grid; gap: 1px; min-width: 0; }
+.ara-t b { font-weight: 600; }
+.ara-t b, .ara-t span { overflow-wrap: anywhere; }
+.ara-s .btn { flex: none; margin: 0 6px 0 0; }
+.ara-hepsi { width: 100%; padding: 11px; border-width: 1px 0 0; border-style: solid; border-color: var(--line); background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.ara-l mark, .ara-t mark { padding: 0 1px; border-radius: 3px; background: var(--hi-soft); color: var(--hi-ink); }
+.ara-g small { opacity: .75; }
+.ara-tem { min-height: 28px; margin: 0; padding: 2px 9px; font-size: .8rem; }
+button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
+@media (max-width: 800px) { .ara-g { flex-wrap: nowrap; overflow-x: auto; margin-left: -16px; margin-right: -16px; padding: 0 16px 4px; } .ara-g button { flex: none; } .ara-yer { display: none; } }
+/* Ders Arşivi */
+.ar-yol { margin: 0 0 8px; font-size: .92rem; line-height: 1.9; overflow-wrap: anywhere; color: var(--muted); }
+.ar-kl { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin: 0 0 16px; }
+.ar-k { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 14px; color: var(--ink); text-decoration: none; }
+.ar-k:hover { border-color: var(--accent); }
+.ar-k > .ic { color: var(--accent); }
+.ar-ad { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.ar-n { margin-left: auto; flex: none; white-space: nowrap; }
+.ar-fl { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; align-items: start; }
+.ar-f { display: grid; gap: 2px; }
+.ar-ek { display: flex; justify-content: flex-end; gap: 2px; }
+.ar-ek .btn { min-height: 32px; margin: 0; padding: 3px 9px; font-size: .8rem; }
+.ar-indir { display: grid; gap: 10px; margin: 0 0 16px; }
+.ar-indir .check { display: flex; align-items: center; gap: 8px; margin: 0; }
+.ar-dl { display: flex; flex-wrap: wrap; gap: 8px; }
+.ar-dl .btn, .ar-son .btn { margin: 0; }
+.ar-son { display: flex; flex-wrap: wrap; gap: 8px; }
+.ar-kunye { margin-top: 26px; }
+.ar-alt { margin-top: 22px; }
+.ar-alt a, .ar-kunye p > a:not(.btn), .ar-kunye li a { text-decoration: underline; }
+.btn.ar-ders { margin: 0 0 14px; }
+.uz-ev { width: 100%; }
+.uz-ev .pill { margin-left: auto; flex: none; }
+.toast a { color: inherit; font-weight: 700; text-decoration: underline; }

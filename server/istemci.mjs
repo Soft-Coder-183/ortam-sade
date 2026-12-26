@@ -17,6 +17,7 @@ export const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 
 const BASE_WAIT = 15_000, MAX_WAIT = 30 * 60_000, OFFLINE_WAIT = 30_000;
 const HEAD_WAIT = 45_000;           // yanıt başlamazsa istek bırakılır (gövdenin inmesi beklenir)
 const PER_MINUTE = 120;
+const GENIS = { 'drive.google.com': 900, 'drive.usercontent.google.com': 900 };     // Ders Arşivi: okulun sunucusu değil, toplu indirmede çok küçük istek
 const hosts = new Map();            // host -> { fails, until, times: [] }
 
 export class Braked extends Error {
@@ -41,7 +42,7 @@ export function before(host, now = Date.now()) {
   const s = stateOf(host);
   if (s.until > now) throw new Braked(host, s.until - now);
   s.times = s.times.filter(t => now - t < 60_000);
-  if (s.times.length >= PER_MINUTE) throw new Braked(host, 60_000 - (now - s.times[0]), 'için son bir dakikada çok fazla istek gönderildi');
+  if (s.times.length >= (GENIS[host] ?? PER_MINUTE)) throw new Braked(host, 60_000 - (now - s.times[0]), 'için son bir dakikada çok fazla istek gönderildi');
   s.times.push(now);
 }
 

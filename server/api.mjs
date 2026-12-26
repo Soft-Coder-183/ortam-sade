@@ -25,6 +25,8 @@ import * as mevzuat from './mevzuat.mjs';
 import * as program from './program.mjs';
 import * as rez from './rezervasyon.mjs';
 import * as toplu from './toplu.mjs';
+import * as arsiv from './arsiv.mjs';
+import * as arama from './ara.mjs';
 
 const CACHE_DIR = '.cache/api';
 const CACHE_VER = 22;            // ayrıştırıcıların çıktısı değişince artır: eski kayıtlar açılışta silinir
@@ -54,6 +56,9 @@ const files = {
   'piazza': q => piazza.file({ nid: q.get('nid'), rid: q.get('rid'), path: q.get('path') }),
   // Piazza kaynaklarının bir bölümü tek zip'te (ayikla=1: bölümdeki zipler açılmış)
   'piazza-zip': q => toplu.zip({ nid: q.get('nid'), s: q.get('s'), ayikla: q.get('ayikla') === '1' }),
+  // Ders Arşivi (herkese açık): tek dosya; klasörün tamamı ya da açılmış tek zip, zip olarak
+  'arsiv': q => arsiv.dosya(q.get('id')),
+  'arsiv-zip': q => arsiv.indir({ id: q.get('id'), dosya: q.get('dosya') === '1', ad: q.get('ad'), ayikla: q.get('ayikla') === '1' }),
   'rez-kod': () => rez.captcha(),                           // rezervasyon güvenlik kodu görseli (kodu kullanıcı yazar)
 };
 
@@ -122,6 +127,7 @@ const memo = new Map();       // anahtar -> { t, data }
 const inflight = new Map();   // anahtar -> Promise
 const fileOf = key => path.join(CACHE_DIR, `v${CACHE_VER}-${encodeURIComponent(key)}.json`);
 
+let onbellekSurum = 0;        // önbellekteki veri değişince artar (arama dizini yeniden kurulur)
 async function cached(key) {
   if (memo.has(key)) return memo.get(key);
   const e = await vault.read(fileOf(key));              // okuldan alınan kişisel veri: diskte AES-256-GCM ile şifreli
@@ -140,6 +146,7 @@ function refresh(key, site, fn) {
       if (site === 'ortam') etu.noteLevel(data);          // akademik takvimin sekmesi için öğrencinin düzeyi
       const e = { t: Date.now(), data };
       memo.set(key, e);
+      onbellekSurum++;
       await vault.write(fileOf(key), e).catch(() => {});
       AFTER[key.split('?')[0]]?.();
       return e;
@@ -175,8 +182,25 @@ async function claimOwner(email, results = {}) {
   await notify.reset();
 }
 
+// Aramanın baktığı önbellek: daha önce açılmış ekranların kayıtlı verisi (bellek + disk). Okula istek atılmaz.
+const aramaKaynagi = () => ({
+  surum: onbellekSurum, hesap: credentials.get()?.email ?? null,
+  async kayitlar() {
+    const adlar = new Set(memo.keys()), bas = `v${CACHE_VER}-`;
+    for (const f of await fs.readdir(CACHE_DIR).catch(() => [])) if (f.startsWith(bas) && f.endsWith('.json')) try { adlar.add(decodeURIComponent(f.slice(bas.length, -5))); } catch {}
+    const out = [];
+    for (const k of adlar) {
+      if (!arama.ONBELLEK.includes(k.split('?')[0])) continue;
+      const e = memo.get(k) ?? await vault.read(fileOf(k)).catch(() => null);
+      if (e?.data) out.push([k, e.data]);
+    }
+    return out;
+  },
+});
+
 // Önbellekten anahtarı prefix ile başlayan kayıtları siler (bellek + disk).
 async function invalidate(prefix) {
+  onbellekSurum++;
   for (const k of memo.keys()) if (k.startsWith(prefix)) memo.delete(k);
   const head = `v${CACHE_VER}-${encodeURIComponent(prefix)}`;
   for (const f of await fs.readdir(CACHE_DIR).catch(() => [])) if (f.startsWith(head)) await fs.rm(path.join(CACHE_DIR, f), { force: true });
@@ -213,6 +237,9 @@ async function accountStatus(fast = false) {
   const sessions = Object.fromEntries(await Promise.all(Object.keys(SITES).map(async s => [s, knownAlive(s) ?? (fast ? null : await isAlive(s).catch(() => false))])));
   return { email: credentials.get()?.email ?? null, remembered: await credentials.remembered(), sessions, custom: Object.keys(credentials.get()?.sites ?? {}), ...autologin.status() };
 }
+
+// Arşiv okulun sitesinde değil, Google Drive'dadır: ağ hatasının metni ona göre
+const arsivHata = e => hataMetni(e).replace('Okulun sitesine ulaşılamadı (internet bağlantısı ya da okulun sitesi)', 'Google Drive\'a ulaşılamadı (internet bağlantını denetle)').replace('Okulun sitesi geç', 'Google Drive geç');
 
 export const hooks = { shutdown: () => {} };
 
@@ -378,6 +405,28 @@ export async function handleApi(req) {
     }
   }
 
+  // Ders Arşivi (tobbetu.org/arsiv, herkese açık Google Drive klasörü; giriş gerekmez) ve uygulama içi arama
+  if (name === 'arsiv' && req.method === 'GET') {
+    try {
+      const id = url.searchParams.get('id') || '', d = await arsiv.klasor(id);
+      // İlk sayfada "Derslerin": yalnızca kayıtlı ders listesinden (okula istek atılmaz)
+      if (d.kok && credentials.get()) {
+        const hepsi = arsiv.dersler(), l = (await cached('derslerim').catch(() => null))?.data?.courses ?? [];
+        d.benim = l.filter(c => hepsi[c.key]).map(c => ({ kod: c.code.replace(/\.\d+$/, ''), ad: c.name, id: hepsi[c.key].id, dosya: hepsi[c.key].dosya }));
+      }
+      return send(200, d);
+    } catch (e) { return send(502, { error: 'Arşiv açılamadı: ' + arsivHata(e) }); }
+  }
+  if (name === 'arsiv-ders' && req.method === 'GET') return send(200, arsiv.dersler()[url.searchParams.get('kod')] ?? {});
+  if (name === 'arsiv-ara' && req.method === 'GET') return send(200, { sonuc: arama.arsivAra(url.searchParams.get('q') || '', url.searchParams.get('id')) });
+  if (name === 'arsiv-durum' && req.method === 'GET') return send(200, arsiv.is);
+  if (name === 'arsiv-durdur' && req.method === 'POST') return send(200, arsiv.durdur());
+  if (name === 'arsiv-klasor' && req.method === 'POST') {
+    try { const b = await readJson(req); return send(200, await arsiv.indir({ id: String(b.id || ''), dosya: !!b.dosya, ad: b.ad, ayikla: !!b.ayikla, klasor: true })); }
+    catch (e) { return send(502, { error: arsivHata(e), drive: e.drive }); }
+  }
+  if (name === 'ara' && req.method === 'GET') return send(200, await arama.ara(url.searchParams.get('q'), aramaKaynagi()));
+
   // Geri bildirim: kullanıcının okul postasından geliştiriciye (yalnızca "Gönder"e basınca)
   if (name === 'feedback' && req.method === 'POST') {
     try {
@@ -506,7 +555,7 @@ export async function handleApi(req) {
     } catch (e) {
       if (e instanceof LoginRequired) return send(401, { error: e.message, site: e.site, siteName: SITES[e.site].name });
       console.error(name, e.message);
-      return send(502, { error: hataMetni(e) });
+      return send(502, { error: name.startsWith('file/arsiv') ? arsivHata(e) : hataMetni(e), drive: e.drive });
     }
   }
   if (name === 'raw') {            // geliştirme aracı: bir sitenin sayfasını oturumla ham HTML olarak verir

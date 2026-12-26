@@ -340,6 +340,9 @@ export async function yanitla(route, d) {
     'piazza-post': () => gonderi(q.get('nid'), q.get('cid')),
     'piazza-resources': () => kaynaklar(q.get('nid')),
     'uzak-course': () => uzakDers(Number(q.get('id')), 'uzak'), 'uzakydb-course': () => uzakDers(Number(q.get('id')), 'uzakydb'),
+    uzak: () => ({ courses: [...derslerim().courses.filter(c => c.uzak).map((c, i) => ({ id: c.uzak.id, name: c.uzak.name, short: c.code, category: '2026-2027 Güz', url: '', progress: [38, 55, 47, 61][i % 4], end: 0 })),
+      { id: 3101, name: '[BİL 142.1] Bilgisayar Programlama II', short: 'BİL 142.1', category: '2025-2026 Bahar', url: '', progress: 100, end: SIMDI - 120 * 864e5 }],
+      events: [{ name: 'Ödev 3 teslimi', course: '[BİL 214.2] Sistem Programlama', courseId: 4102, time: SIMDI + 2 * 864e5, url: 'https://uzak.etu.edu.tr/mod/assign/view.php?id=77', action: 'Gönderim ekle', overdue: false, module: 'assign' }] }),
     'uzak-page': () => uzakSayfa(q.get('path')), 'uzakydb-page': () => uzakSayfa(q.get('path')),
     course: () => { const x = DERSLER.find(c => c.oid === q.get('id')) ?? DERSLER[0];
       return { id: x.oid, section: String(x.sube), credit: String(x.kr), students: '84', avgGno: '2.87', instructor: x.hoca, instructorEmail: 'ornek.hoca@etu.edu.tr',

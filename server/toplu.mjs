@@ -1,13 +1,13 @@
-// Piazza kaynaklarını bölüm bölüm toplu indirme (Kaynaklar > bölüm başlığındaki düğmeler).
+// Toplu indirme: Piazza kaynak bölümleri (Kaynaklar > bölüm başlığındaki düğmeler) ve Ders Arşivi klasörleri (arsiv.mjs).
 //  - zip:    bölümün bütün dosyaları tek zip'te ("BİL 214 - Lecture Notes.zip")
 //  - ayıkla: aynı, ama bölümdeki zip dosyaları açılmış hâlde (her zip kendi adında bir klasöre, içindeki klasörlerle)
-//  - klasör: (yalnızca Windows) dosyalar İndirilenler'de "BİL 214 - Lecture Notes" klasörüne yazılır ve klasör açılır;
+//  - klasör: dosyalar İndirilenler'de "BİL 214 - Lecture Notes" klasörüne yazılır, Windows'ta klasör açılır;
 //            ayıkla seçilirse zipler orada açılır.
-// Dosyalar sırayla, tek tek indirilir (Piazza'yı yormamak için); hata freni sınırına takılırsa beklenip yeniden denenir.
+// Piazza dosyaları sırayla, tek tek indirilir (yormamak için); hata freni sınırına takılırsa beklenip yeniden denenir.
 // Bağlantı türündeki kaynaklar dosya değildir: adresleri "Bağlantılar.txt"ye yazılır.
 import fs from 'node:fs';
 import path from 'node:path';
-import * as cp from 'node:child_process';        // Android karşılığında yalnızca execFile var (orada klasöre indirme yok)
+import * as cp from 'node:child_process';        // Android karşılığında yalnızca execFile var (kullanılmaz)
 import { zipSync, unzipSync } from 'fflate';
 import * as piazza from './piazza.mjs';
 
@@ -37,52 +37,65 @@ async function section(nid, s) {
   return { sec, base: safe(`${await piazza.codeOf(nid)} - ${sec.title}`) };
 }
 
-async function fetchOne(nid, id) {
+// Hata freni (istemci.mjs) araya girdiyse beklenip yeniden denenir.
+export async function freni(fn) {
   for (let tries = 0; ; tries++) {
-    try { return await piazza.file({ nid, rid: id }); }
-    catch (e) { if (!e.braked || tries >= 3) throw e; await bekle(15_000); }
+    try { return await fn(); }
+    catch (e) { if (!e.braked || tries >= 6) throw e; await bekle(15_000); }
   }
 }
 
-// Bölümün dosyaları: [{ path, data: Uint8Array }]. ayikla: .zip dosyaları açılıp içerikleri "<zip adı>/..." altına konur.
-async function collect(nid, s, ayikla) {
-  const { sec, base } = await section(nid, s);
-  const out = [], used = new Set(), links = [], failed = [];
-  let total = 0;
-  for (const it of sec.items) {
-    if (it.type === 'link') { if (it.url) links.push(`${it.name}\r\n${it.url}\r\n`); continue; }
-    let f;
-    try { f = await fetchOne(nid, it.id); }
-    catch (e) { failed.push(`${it.name}: ${e.message}`); continue; }
-    total += f.body.length;
-    if (total > MAX_TOTAL) throw new Error('Bölüm 1 GB\'tan büyük; dosyaları tek tek indir.');
-    const name = safe(f.name);
-    if (ayikla && /\.zip$/i.test(name)) {
-      try {
-        const dir = unique(name.replace(/\.zip$/i, ''), used);
-        const inner = unzipSync(new Uint8Array(f.body));
-        for (const [p, data] of Object.entries(inner)) {
-          if (p.endsWith('/') || JUNK.test(p)) continue;
-          const sp = safePath(p);
-          if (sp) out.push({ path: `${dir}/${sp}`, data });
-        }
-        continue;
-      } catch { /* açılamayan zip olduğu gibi konur */ }
+// Ortak toplama: ogeler [{ ad, dizin: 'alt/klasör/', al: async () => ({ name, body }) }] indirilir, her dosya yaz(yol, veri) ile verilir.
+// ayikla: .zip dosyaları açılıp içerikleri "<zip adı>/..." altına konur (duz: tek zip, kendi klasörü açılmaz).
+async function topla({ ogeler, baglantilar = [], ayikla, duz, paralel = 1, sinir = MAX_TOTAL, iptal = () => false, ilerle = () => {} }, yaz) {
+  const used = new Set(), failed = [], sira = [...ogeler];
+  let total = 0, count = 0;
+  const koy = (p, data) => { yaz(p, data); count++; };
+  const ekle = boy => { total += boy; if (total > sinir) throw Object.assign(new Error(`İndirilecekler ${Math.round(sinir / 2 ** 20)} MB'tan büyük; dosyaları ya da alt klasörleri ayrı ayrı indir.`), { dur: true }); };
+  const isci = async () => {
+    while (sira.length) {
+      if (iptal()) throw Object.assign(new Error('İndirme durduruldu.'), { dur: true });
+      const it = sira.shift(), dizin = it.dizin ? safePath(it.dizin) + '/' : '';
+      let f;
+      try { f = await freni(it.al); }
+      catch (e) { failed.push(`${dizin}${it.ad}: ${e.message}`); ilerle(0); continue; }
+      ekle(f.body.length);
+      ilerle(f.body.length);
+      const name = safe(f.name);
+      if (ayikla && /\.zip$/i.test(name)) {
+        try {
+          const inner = unzipSync(new Uint8Array(f.body), { filter: x => { ekle(x.originalSize); return !x.name.endsWith('/') && !JUNK.test(x.name); } });
+          const dir = duz ? '' : unique(dizin + name.replace(/\.zip$/i, ''), used) + '/';
+          for (const [p, data] of Object.entries(inner)) { const sp = safePath(p); if (sp) koy(unique(dir + sp, used), data); }
+          continue;
+        } catch (e) { if (e.dur) throw e; }                 // açılamayan zip olduğu gibi konur
+      }
+      koy(unique(dizin + name, used), new Uint8Array(f.body));
     }
-    out.push({ path: unique(name, used), data: new Uint8Array(f.body) });
-  }
-  if (links.length) out.push({ path: unique('Bağlantılar.txt', used), data: new TextEncoder().encode(links.join('\r\n')) });
-  if (failed.length) out.push({ path: unique('İndirilemeyenler.txt', used), data: new TextEncoder().encode(failed.join('\r\n')) });
-  if (!out.length) throw new Error('Bu bölümde indirilecek dosya yok.');
-  return { base, files: out, failed: failed.length };
+  };
+  await Promise.all(Array.from({ length: paralel }, isci));
+  const metin = l => new TextEncoder().encode(l.join('\r\n'));
+  if (baglantilar.length) koy(unique('Bağlantılar.txt', used), metin(baglantilar));
+  if (!count) throw new Error(failed.length ? `Hiçbir dosya indirilemedi. ${failed[0]}` : 'İndirilecek dosya yok.');
+  if (failed.length) yaz(unique('İndirilemeyenler.txt', used), metin(failed));
+  return { count, failed: failed.length };
 }
 
-// /api/file/piazza-zip?nid=&s=&ayikla=1 → tek zip (sıkıştırmasız: PDF ve zip zaten sıkıştırılmış).
-export async function zip({ nid, s, ayikla }) {
-  const { base, files } = await collect(nid, s, ayikla);
-  const tree = Object.fromEntries(files.map(f => [f.path, [f.data, { level: 0 }]]));
-  return { body: Buffer.from(zipSync(tree)), name: `${base}${ayikla ? ' (açılmış)' : ''}.zip`, type: 'application/zip' };
+// Tek zip (sıkıştırmasız: PDF ve zip zaten sıkıştırılmış).
+export async function zipe(is) {
+  const tree = {};
+  await topla({ ...is, sinir: globalThis.Native ? 80 * 2 ** 20 : MAX_TOTAL }, (p, data) => { tree[p] = [data, { level: 0 }]; });
+  return { body: Buffer.from(zipSync(tree)), name: `${safe(is.ad)}${is.ayikla ? ' (açılmış)' : ''}.zip`, type: 'application/zip' };
 }
+
+// Piazza kaynak bölümü
+async function piazzaIsi({ nid, s, ayikla }) {
+  const { sec, base } = await section(nid, s);
+  return { ad: base, ayikla, baglantilar: sec.items.filter(i => i.type === 'link' && i.url).map(i => `${i.name}\r\n${i.url}\r\n`),
+    ogeler: sec.items.filter(i => i.type !== 'link').map(i => ({ ad: i.name, al: () => piazza.file({ nid, rid: i.id }) })) };
+}
+// /api/file/piazza-zip?nid=&s=&ayikla=1
+export const zip = async q => zipe(await piazzaIsi(q));
 
 // Windows'ta İndirilenler klasörü (kullanıcı taşımış olabilir: kayıt defterindeki yer, yoksa %USERPROFILE%\Downloads).
 function downloadsDir() {
@@ -95,21 +108,32 @@ function downloadsDir() {
   return path.join(process.env.USERPROFILE || process.env.HOME || '.', 'Downloads');
 }
 
-export const canSaveFolder = () => process.platform === 'win32' && !globalThis.Native;
+// Klasöre yazma: Windows'ta İndirilenler'e doğrudan, telefonda MediaStore ile (Native.saveTo; eski sürümde yok).
+export const canSaveFolder = () => (globalThis.Native ? typeof globalThis.Native.saveTo === 'function' : process.platform === 'win32');
 
-// POST /api/piazza-klasor { nid, s, ayikla } → dosyalar İndirilenler'de yeni klasöre yazılır, klasör Gezgin'de açılır.
-export async function folder({ nid, s, ayikla }) {
-  if (!canSaveFolder()) throw new Error('Klasöre indirme yalnızca Windows\'ta var; zip olarak indir.');
-  const { base, files, failed } = await collect(nid, s, ayikla);
+// Dosyalar İndirilenler'de yeni klasöre yazılır (bilgisayarda klasör Gezgin'de açılır). Dosyalar indikçe yazılır, bellekte birikmez.
+export async function klasore(is) {
+  if (!canSaveFolder()) throw new Error('Bu cihazda klasöre indirme yok; zip olarak indir.');
+  const base = safe(is.ad), sinir = 3 * MAX_TOTAL;
+  if (globalThis.Native) {
+    const r = await topla({ ...is, sinir }, (p, data) => {
+      const i = p.lastIndexOf('/');
+      const hata = globalThis.Native.saveTo(i < 0 ? base : `${base}/${p.slice(0, i)}`, p.slice(i + 1), Buffer.from(data).toString('base64'));
+      if (hata) throw Object.assign(new Error(hata), { dur: true });
+    });
+    return { ok: true, dir: `İndirilenler/${base}`, ...r };
+  }
   const root = downloadsDir();
   let dir = path.join(root, base);
   for (let i = 2; fs.existsSync(dir); i++) dir = path.join(root, `${base} (${i})`);
-  for (const f of files) {
-    const to = path.join(dir, ...f.path.split('/'));
-    if (!to.startsWith(dir + path.sep)) continue;              // safePath'ten sonra olmamalı; yine de klasör dışına yazılmaz
+  const r = await topla({ ...is, sinir }, (p, data) => {
+    const to = path.join(dir, ...p.split('/'));
+    if (!to.startsWith(dir + path.sep)) return;              // safePath'ten sonra olmamalı; yine de klasör dışına yazılmaz
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.writeFileSync(to, f.data);
-  }
-  cp.execFile('explorer.exe', [dir], { windowsHide: false }, () => {});
-  return { ok: true, dir, count: files.length, failed };
+    fs.writeFileSync(to, data);
+  });
+  if (process.platform === 'win32') cp.execFile('explorer.exe', [dir], { windowsHide: false }, () => {});
+  return { ok: true, dir, ...r };
 }
+// POST /api/piazza-klasor { nid, s, ayikla }
+export const folder = async b => klasore(await piazzaIsi(b));

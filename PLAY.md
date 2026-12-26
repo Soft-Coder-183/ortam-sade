@@ -72,6 +72,8 @@ Neler var?
 • Webmail: okul e-postanı oku, yaz, yanıtla
 • Piazza: derslerinin gönderileri ve kaynakları
 • Bildirimler: yeni Piazza gönderisi, Uzak'a eklenen içerik, yaklaşan sınav
+• Arama: dersler, notlar, e-postalar, ayarlar ve mevzuat tek kutudan
+• Ders Arşivi: tobbetu.org/arsiv'deki herkese açık ders dosyaları (resmî site değildir)
 • Açılan Dersler planlayıcısı, akademik takvim, akademik kadro, mevzuat
 • Giriş yapmadan da kullanılabilen misafir modu
 

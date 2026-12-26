@@ -140,6 +140,21 @@ class Native(private val context: Context, private val onBackgroundDone: () -> U
             runCatching { context.startActivity(open) }
         } catch (e: Exception) { showToast(e.message ?: "Dosya kaydedilemedi") }
     }
+    /** Toplu indirme: dosya İndirilenler'de bir klasöre yazılır (dir: "BİL 214 - Sınavlar/20Güz"), açılmaz. Hata metni döner, sorun yoksa boş. */
+    @JavascriptInterface fun saveTo(dir: String, name: String, b64: String): String = try {
+        val safe = { s: String -> s.replace(Regex("[\\\\:*?\"<>|\\x00-\\x1f]"), "_").trim().trim('.') }
+        val clean = safe(name.replace("/", "_")).ifEmpty { "dosya" }
+        val path = (listOf(Environment.DIRECTORY_DOWNLOADS) + dir.split("/").map(safe).filter { it.isNotEmpty() }).joinToString("/")
+        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(clean.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, clean)
+            put(MediaStore.Downloads.MIME_TYPE, mime)
+            put(MediaStore.Downloads.RELATIVE_PATH, path)
+        }
+        val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("Dosya kaydedilemedi")
+        context.contentResolver.openOutputStream(uri)!!.use { it.write(Base64.decode(b64, Base64.NO_WRAP)) }
+        ""
+    } catch (e: Exception) { e.message ?: "Dosya kaydedilemedi" }
     @JavascriptInterface fun htmlToPdf(id: Int, html: String) = main.post {
         Pdf.fromHtml(context, html) { r ->
             r.onSuccess { bodies[id] = Base64.encodeToString(it, Base64.NO_WRAP); done(id, JSONObject().put("id", id)) }.onFailure { fail(id, it) }

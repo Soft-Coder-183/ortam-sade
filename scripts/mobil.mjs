@@ -64,10 +64,10 @@ index = index.replace(theme[0], `<meta http-equiv="Content-Security-Policy" cont
 fs.writeFileSync(path.join(WWW, 'index.html'), index);
 fs.writeFileSync(path.join(WWW, 'arka-plan.html'), '<!doctype html><meta charset="utf-8"><script>window.__ARKA_PLAN = true; window.onerror = () => Native.backgroundDone();</script><script src="core.js"></script>\n');
 
-// PDF görüntüleyici ve ders verisi
+// PDF görüntüleyici, ders verisi ve ders arşivi dizini
 const PDFJS = path.join(ROOT, 'node_modules/pdfjs-dist');
 for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) copy(path.join(PDFJS, 'legacy/build', f), path.join(WWW, 'vendor/pdfjs/legacy/build', f));
 for (const d of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) if (fs.existsSync(path.join(PDFJS, d))) copyDir(path.join(PDFJS, d), path.join(WWW, 'vendor/pdfjs', d));
-copy(path.join(ROOT, 'data/ders-programi.json'), path.join(ASSETS, 'app/data/ders-programi.json'));
+for (const f of ['ders-programi.json', 'arsiv.json']) copy(path.join(ROOT, 'data', f), path.join(ASSETS, 'app/data', f));
 
 console.log('Android web içeriği hazır:', path.relative(ROOT, ASSETS), `(core.js ${(fs.statSync(path.join(WWW, 'core.js')).size / 1024).toFixed(0)} KB)`);

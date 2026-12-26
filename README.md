@@ -23,7 +23,8 @@ Bilgisayarda **ETÜ Ortam** (Windows), telefonda **ETÜ Cep'te** (Android) adıy
    Kendin okuyabilir ya da bir yapay zekâ asistanına inceletebilirsin: yeşil **Code → Download ZIP** ile depoyu indir, asistana
    ver ve örneğin şunu sor: *"Bu uygulama şifremi ya da okul verilerimi okulun siteleri dışında bir yere gönderiyor mu?"*
    Uygulamanın bağlandığı adresler yalnızca şunlardır: okulun siteleri (`*.etu.edu.tr`), `piazza.com`, mevzuat kaynakları
-   (`mevzuat.gov.tr`, Resmî Gazete) ve yeni sürüm denetimi için `github.com`.
+   (`mevzuat.gov.tr`, Resmî Gazete), Ders Arşivi için Google Drive (`drive.google.com`, `drive.usercontent.google.com`; hesap
+   gerekmez) ve yeni sürüm denetimi için `github.com`.
    - Şifrenin saklandığı yer: [`server/credentials.mjs`](server/credentials.mjs), [`server/vault.mjs`](server/vault.mjs)
    - Şifrenin kullanıldığı tek yer (sitelere giriş): [`server/autologin.mjs`](server/autologin.mjs)
 3. **İndirdiğin exe, zip ve apk tam olarak bu koddan üretilir.** Dosyaları kimse elle yüklemez: her sürümü GitHub'ın kendi
@@ -56,6 +57,10 @@ e-posta gönderme/silme) yalnızca senin tıklamanla ya da açtığın bir ayarl
 4. **Sade ve düzenli arayüz.** Okul sitelerindeki gereksiz menüler, tekrarlar ve kalabalık ayıklandı; her şey aynı düzende,
    açık ve koyu temayla, telefonda da düzgün görünür. Sınav takvimi tek satır tek sınav; Webmail'de okulun gereksiz e-postaları
    (Piazza bildirimleri, Yabancı Diller giriş uyarıları) kendiliğinden temizlenir.
+
+5. **Arama ve Ders Arşivi.** Dersler, notlar, e-postalar, ayarlar, mevzuat ve daha fazlası tek kutudan aranır (Ctrl+K).
+   [tobbetu.org/arsiv](https://tobbetu.org/arsiv/)'deki çıkmış sınavlar ve notlar uygulamada; klasörler toplu, zipler açılmış iner.
+   Arşivi Barbaros Köş (MTBBK) ve TOBB ETÜ Bilgisayar Topluluğu hazırlar; resmî site değildir.
 
 Ayrıca: Piazza kaynaklarını bölüm bölüm tek tuşla indirme (klasöre, zip olarak ya da içindeki zipler açılmış),
 ortalama ve ders planı hesabı, yönetmelikler arasında arama ve maddeye dayalı hızlı yanıtlar, kütüphane odası
@@ -184,7 +189,9 @@ The program runs entirely on the user's device; it has no server of its own and 
 - **The school's sites** (`*.etu.edu.tr`) and **piazza.com**, with the user's own account, after the user signs in. The password
   is sent only to these sites' login pages and is stored, if the user chooses "remember me", encrypted on the device
   (Windows DPAPI / Android Keystore).
-- **Legislation sources** (`mevzuat.gov.tr`, Resmî Gazete), only when the user opens the legislation screen.
+- **Legislation sources** (`mevzuat.gov.tr`, Resmî Gazete), only when the user opens the legislation screen or the app's search screen.
+- **Google Drive** (`drive.google.com`, `drive.usercontent.google.com`), only when the user opens the course archive (the public folder listed at
+  tobbetu.org/arsiv) or downloads a file from it. No Google account, API key or personal data is used.
 - **GitHub** (`api.github.com`, `github.com`), to check for a new release (every 2 hours on Windows, every 6 hours on Android). No personal data is sent. Updates are
   downloaded and installed only when the user clicks "Update". The Google Play version does not contact GitHub; Google Play updates it.
 - **The user's own school e-mail account**: optional notification summaries are sent from the user's address to the same address
@@ -197,7 +204,7 @@ optional desktop shortcuts, an optional start-at-login entry (a checkbox in the 
 type under the current user. When updating from a version released under the old name "Ortam Sade" (before 1.11.0), the
 installer removes only the app's own old-named shortcuts. The uninstaller removes all of these and asks before deleting the user's saved data. The portable zip version installs
 nothing; it only registers the `ortamsade:` link type for the current user when first started. Downloaded files are written only
-when the user asks: to the user's Downloads folder (a bulk Piazza download "to a folder" creates a new subfolder there and opens it
+when the user asks: to the user's Downloads folder (a bulk Piazza or course archive download "to a folder" creates a new subfolder there and opens it
 in Explorer).
 
 ## Lisans

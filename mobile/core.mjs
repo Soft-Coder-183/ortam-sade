@@ -117,10 +117,10 @@ if (globalThis.__ARKA_PLAN) {
   ready = startBackground().catch(e => console.error('başlangıç', e));
   // Uygulama öne geldi: arka plan kontrolünün yazdıkları (çerezler, bildirimler) diskten okunur
   globalThis.__resume = () => { reloadJars(); notify.reload().then(() => globalThis.dispatchEvent(new Event('app-resume'))); };
-  // Geri tuşu: açık PDF'i kapatır ya da bir önceki sayfaya döner; Ana Sayfa'daysa uygulama arka plana iner
+  // Geri tuşu: açık PDF'i kapatır ya da bir önceki sayfaya döner; başlangıç sayfasındaysa (Ana Sayfa, misafirde Ekstralar) uygulama arka plana iner
   globalThis.__back = () => {
     if (document.body.classList.contains('drawer-open')) { document.body.classList.remove('drawer-open'); return true; }
-    if (history.state?.pdfv || !/^#?\/?(anasayfa)?$/.test(location.hash)) { history.back(); return true; }
+    if (history.state?.pdfv || !document.body.dataset.ev) { history.back(); return true; }
     return false;
   };
   // Dosya bağlantıları ve indirme: Blob adresleri WebView'de inmez, dosya telefonun İndirilenler klasörüne yazılıp açılır

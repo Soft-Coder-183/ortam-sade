@@ -3,6 +3,9 @@
 // çıkmaz. Herkese açık veriden yalnızca ders programı verisi ve akademik takvim, derleme anındaki kopyasıyla gelir
 // (tanitim/demo.mjs). Saat, sahte verinin "şimdi"sine (SIMDI) kaydırılır ki dersler, sınavlar ve bildirimler tutarlı görünsün.
 import { yanitla, yeniDurum, SIMDI } from './veri.mjs';
+import { kayitlar } from './ara-veri.mjs';
+import { Dizin, parca, eksiksiz } from '../public/arama.js';
+import { acilanlar, belgeler } from '../server/ara-belge.mjs';
 import ANLIK from 'demo:anlik';
 
 // ---------- saat ----------
@@ -19,6 +22,13 @@ const d = yeniDurum({ email: 'ada.ornek@etu.edu.tr', ortam: true, gecikme: 150 }
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 const KAPALI = { error: 'Tanıtım sürümünde bu bölüm kapalı: gerçek uygulamada okulun herkese açık sitesinden gelir.' };
 
+// Uygulama içi arama: sahte öğrencinin verisi, açılan dersler ve akademik takvim (gerçekte server/ara.mjs)
+let dizin = null;
+async function demoAra(q) {
+  dizin ??= new Dizin([...belgeler([...await kayitlar(d), ['etu-takvim', ANLIK.takvim]], 'demo'), ...acilanlar(ANLIK.program)]);
+  return { q, sonuc: q.trim().length < 2 ? [] : eksiksiz(dizin.ara(q, { enCok: 120 })).map(({ k, oncelik, a, ...x }) => ({ ...x, a: parca(a, q, 170) })) };
+}
+
 async function sahte(url, init = {}) {
   const u = new URL(url, location.origin);
   const ad = u.pathname.slice(5);
@@ -26,6 +36,9 @@ async function sahte(url, init = {}) {
   if (method === 'GET') {
     if (ad === 'program') return json(ANLIK.program);
     if (ad === 'etu-takvim') return json(ANLIK.takvim);
+    if (ad === 'ara') return json(await demoAra(u.searchParams.get('q') || ''));
+    if (ad === 'arsiv-ders') return json({});
+    if (ad.startsWith('arsiv')) return json({ error: 'Tanıtım sürümünde arşiv kapalı: gerçek uygulamada dosyalar tobbetu.org/arsiv\'den gelir.' }, 503);
     if (ad === 'hatirlatmalar') return json({ days: 10, items: [] });
   }
   if (/^(etu-|mevzuat|rezervasyon)/.test(ad)) return json(KAPALI, 503);
