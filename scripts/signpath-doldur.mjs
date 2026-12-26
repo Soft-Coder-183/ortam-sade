@@ -8,7 +8,7 @@ const Y = {
   repository_url: 'https://github.com/Soft-Coder-183/ortam-sade',
   homepage_url: 'https://soft-coder-183.github.io/ortam-sade/',
   download_url: 'https://soft-coder-183.github.io/ortam-sade/',   // sayfada SignPath Foundation başvurusu belirtilir
-  privacy_policy_url: 'https://github.com/Soft-Coder-183/ortam-sade#privacy-policy',
+  privacy_policy_url: 'https://github.com/Soft-Coder-183/ortam-sade/blob/main/POLICY.md#privacy-policy',
   tagline: 'A free, open-source app that brings the student websites of TOBB University of Economics and Technology into one simple interface.',
   category: ['Education', 'Productivity', 'Utilities'],     // listede ilk bulunan seçilir
   description: 'ETÜ Ortam (formerly "Ortam Sade") is a free, open-source Windows and Android app that brings the student websites of TOBB University of Economics and Technology (Ortam, UBS, Uzak/Moodle, Webmail, Piazza) into one simple interface. It runs entirely on the student\'s own device with no server of its own: it signs in to the school\'s sites with the student\'s own account, shows a simplified view, and notifies the student about new course content. Passwords never leave the device except to the school\'s own login pages. Source: MIT-licensed; releases are built only by GitHub Actions with build provenance attestations.',

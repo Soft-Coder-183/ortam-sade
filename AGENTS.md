@@ -63,14 +63,15 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - Okul sunucularını yorma: yalnızca açılan ekranın verisini çek. Derslik boş/dolu durumu hiçbir yerde gösterilmez.
 - Sayısal ya da hukuki bilgi kaynaksız yazılmaz; Mevzuat yanıtları maddeden alıntıya dayanır.
 - Görünmez güncelleme yok: uygulamada hiçbir şey kullanıcı onayı olmadan kurulmaz.
-- README'deki "Code signing policy" ve "Privacy policy" (İngilizce) SignPath koşuludur: uygulama yeni bir adrese bağlanırsa ya da
+- README kısa kalır (kullanıcı istedi, 1.14.0): İngilizce özet, beta notu ve uzun açıklama eklenmez; ayrıntı uygulamada SSS'ye yazılır.
+- `POLICY.md`'deki "Code signing policy" ve "Privacy policy" (İngilizce) kod imzası başvurusunun koşuludur: uygulama yeni bir adrese bağlanırsa ya da
   kurulum sistemde yeni bir şey değiştirirse oraya yaz.
 - Görünür tarayıcı penceresi yalnızca giriş ve okulun sitesinde yapılması gereken işler (ör. Ortam anketi) için açılır.
 - `.cache`, `.profile`, `dump`, `tools`, `yeni`, `arsiv`, `mobile/android/imza/` yayımlanmaz (gitignore).
 
 ## Commit ve sürüm (global G2, G6, G7)
 - **Dil:** proje baştan sona Türkçedir: arayüz, belgeler (`AGENTS.md`, `HANDOVER.md`, notlar), kod yorumları ve commit
-  mesajları Türkçe (global G8 istisnası). Yalnızca README'deki "Code signing policy" ve "Privacy policy" İngilizce.
+  mesajları Türkçe (global G8 istisnası). Yalnızca `POLICY.md` İngilizce.
 - Her istek commit'le biter; yalnızca değişen dosyalar adıyla eklenir; push serbest; `main`'de çalışılır.
 - Sürüm numarasının tek kaynağı `package.json` (Android `versionCode` ondan türer). Yayımlanmamış değişiklikler sıradaki
   `notlar/vX.Y.Z.md`'de birikir; notlar kullanıcıya dönük, başta kalın tek cümle ve kısa özet maddeleri
