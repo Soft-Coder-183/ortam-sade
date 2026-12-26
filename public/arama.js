@@ -14,6 +14,22 @@ export function sozcukler(s) {
   return out;
 }
 
+// Akademik kadro: birden çok bölümün sayfasında görünen kişi tek kayıt olur, bölümleri birlikte yazılır. Adı aynı olan iki kişi karışmasın
+// diye e-posta ya da (ofis + unvan) da aynı olmalı; ikisi de karşılaştırılamıyorsa unvan yeter. Bağlantı ilk bölümünkidir.
+export function kadroBirlestir(kisiler) {
+  const ad = p => duz(p.name).trim().replace(/ +/g, ' '), ayni = (a, b) => !!a && a === b;
+  const kisi = (a, b) => ad(a) === ad(b) && (ayni(a.email, b.email) || (a.title === b.title && (ayni(a.office, b.office) || (!(a.email && b.email) && !(a.office && b.office)))));
+  const l = [];
+  for (const p of kisiler) {
+    const v = l.find(x => kisi(x, p));
+    if (!v) { l.push({ ...p, units: [p.unit] }); continue; }
+    if (!v.units.includes(p.unit)) v.units.push(p.unit);
+    v.unit = v.units.filter(Boolean).join(', ');
+    v.office ||= p.office; v.email ||= p.email;
+  }
+  return l;
+}
+
 // Eş anlamlılar: yazılan söz -> ayrıca aranan sözler (biri yetiyorsa eşleşmiş sayılır)
 const ES = [['sinav', 'vize', 'final', 'butunleme', 'midterm', 'exam'], ['odev', 'homework', 'assignment', 'hw'], ['not', 'puan', 'harf'], ['ortalama', 'gano', 'gno', 'yano', 'gpa'],
   ['posta', 'mail', 'eposta', 'webmail', 'email'], ['sifre', 'parola', 'password'], ['ayar', 'ayarlar', 'secenek', 'tercih'], ['tema', 'karanlik', 'gorunum', 'koyu', 'dark'],
