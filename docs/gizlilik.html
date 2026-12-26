@@ -32,7 +32,7 @@ uygulaması değildir. Kodun tamamı herkese açıktır: <a href="https://github
 <div class="card">
 <h2>Kısaca</h2>
 <ul>
-  <li>Uygulamanın kendi sunucusu yoktur. Geliştiriciye hiçbir veri gönderilmez (yalnızca sen Geri Bildirim'de "Gönder"e basarsan).</li>
+  <li>Uygulamanın kendi sunucusu yoktur. Geliştiriciye hiçbir veri gönderilmez (yalnızca sen Geri Bildirim'de ya da ders bilgisi formunda "Gönder"e basarsan).</li>
   <li>Reklam, analiz ya da izleme aracı yoktur.</li>
   <li>Şifren yalnızca okulun kendi giriş sayfalarına gönderilir. "Beni hatırla" seçiliyse cihazında şifreli saklanır.</li>
 </ul>
@@ -66,7 +66,8 @@ uygulaması değildir. Kodun tamamı herkese açıktır: <a href="https://github
 <h2>E-posta</h2>
 <ul>
   <li>İstersen bildirim özetleri kendi okul e-posta adresinden yine kendine gönderilir. Ayarlardan kapatılabilir.</li>
-  <li>Geri Bildirim formu, yalnızca "Gönder"e basınca, kendi okul e-postandan geliştiriciye bir ileti gönderir.</li>
+  <li>Geri Bildirim ve ders bilgisi formları, yalnızca "Gönder"e basınca, kendi okul e-postandan geliştiriciye bir ileti gönderir. Ders bilgisi formu
+    göndermeden önce metnin tamamını gösterir; kendi notun eklenmez.</li>
   <li>Bildirimlerin cihazların arasında okundu kalması için kendi Taslaklar klasöründe alıcısız, hiç gönderilmeyen tek bir taslak tutulur.
     İçinde yalnızca okunan bildirimlerin kısa özetleri ve zamanları vardır.</li>
 </ul>
@@ -102,7 +103,7 @@ app of TOBB ETÜ. The full source code is public: <a href="https://github.com/So
 
 <ul>
   <li><b>No server, no tracking:</b> the app has no server of its own and contains no ads, analytics or tracking. No data is sent to the developer,
-    except a feedback message the user explicitly sends.</li>
+    except a feedback or course information message the user explicitly sends.</li>
   <li><b>Account:</b> the user's school e-mail address and password are used only to sign in to the school's sites and are sent only to their
     login pages. If the user chooses "remember me", they are stored encrypted on the device (Android Keystore / Windows DPAPI).</li>
   <li><b>School data:</b> courses, grades, schedules, exams, announcements, Piazza posts, school e-mail and profile details are fetched from the

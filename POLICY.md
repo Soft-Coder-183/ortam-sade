@@ -12,7 +12,8 @@ The program runs entirely on the user's device; it has no server of its own and 
 - **GitHub** (`api.github.com`, `github.com`), to check for a new release (every 2 hours on Windows, every 6 hours on Android). No personal data is sent. Updates are
   downloaded and installed only when the user clicks "Update". The Google Play version does not contact GitHub; Google Play updates it.
 - **The user's own school e-mail account**: optional notification summaries are sent from the user's address to the same address
-  (can be turned off in settings); the feedback form sends a message to the developer only when the user clicks "Send". To keep notifications read on all of the
+  (can be turned off in settings); the feedback form and the course information form send a message to the developer only when the user clicks "Send". The course
+  information form shows the full text first and contains course codes, terms, instructors and class averages, not the user's own grades. To keep notifications read on all of the
   user's devices, the app keeps one unsent draft ("[ETÜ Ortam · Eşitleme]") in the user's own Drafts folder holding only
   short hashes of read notifications and their times; it has no recipient and is never sent.
 

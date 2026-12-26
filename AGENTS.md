@@ -18,6 +18,8 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - **Testler:** `npm test` (giriş, oturum, önbellek, hatırlatma; sahte okul siteleri, gerçek istek yok, birkaç saniye). `server/` değişince koş.
 - Sözdizimi: `node --check public/app.js` (ve değişen `.mjs`)
 - **Ders arşivi dizini:** `node scripts/arsiv.mjs` → `data/arsiv.json` (tobbetu.org/arsiv'in aranan listesi, ~1 dakika). Yayından önce yenile.
+- **Ders veri seti:** `node scripts/dersler.mjs` → `data/dersler.json` (bütün bölümlerin dersleri, müfredatları, açılma dönemleri; okulun açık sayfaları, ~1 dakika).
+  Gelen kullanıcı bilgisi `data/ders-katki.json`'a eklenir, betik yeniden koşulur (HANDOVER > Ders planı, Ders Bilgisi ve veri seti)
 - **Tanıtım videosu:** `npm run tanitim` → `dist\tanitim\OrtamSade-tanitim.mp4` (sahte veri, 3100 portu; ffmpeg ve uv gerekir).
   Tek sahne: `node tanitim/yap.mjs kayit 04-dersler`, sonra `node tanitim/yap.mjs birlestir`
 - **Tanıtım sayfası:** `docs/index.html` (GitHub Pages, soft-coder-183.github.io/ortam-sade); README ile aynı içerik, kısa hâli.
@@ -36,6 +38,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
   `rezervasyon`), oturum (`session.mjs`, `autologin.mjs`, `browser.mjs`), `notify.mjs`, `update.mjs`; `server.mjs` Windows HTTP sarmalı
 - `server/ara.mjs` + `public/arama.js`: uygulama içi arama; `server/arsiv.mjs`: Ders Arşivi (HANDOVER > Arama, Ders Arşivi, Uzak). Yeni ayar ya da sayfa eklenince
   `app.js`'teki `AYARLAR` / `SAYFA_K` listesine de ekle, yoksa aramada çıkmaz
+- `server/plan.mjs` + `server/dersler.mjs`: ders planı ve ders veri seti; `server/ders-gecmisi.mjs`, `ders-katki.mjs`: Ders Bilgisi
 - `public/`: tek sayfalık arayüz; `app.js` tek dosyadır (üst düzey adlar çakışabilir, yeni ad eklemeden önce arat), `style.css`
 - `mobile/`: Android (`core.mjs`, `shim/`, `metinler.mjs` = telefona özgü metin değişimleri, `android/` Kotlin projesi)
 - `masaustu/`: `OrtamSade.exe` (C#, .NET Framework 4.8, WinForms + WebView2) · `kurulum/`: Inno Setup betiği ve simge
@@ -90,6 +93,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 ## HANDOVER.md'de
 - **Mimari, Dosya haritası:** yeni modül ya da uç eklerken
 - **Özellikler:** bir ekranı değiştirmeden önce o ekranın paragrafı (planlayıcı, rezervasyon, webmail, masaüstü, ilk açılış…)
+- **Ders planı, Ders Bilgisi ve veri seti:** planlayıcıda, açılma beklentisinde, ders verisini yenilerken
 - **Arka plan işleri ve bildirimler:** zamanlayıcı, bildirim, otomatik silme işlerinde
 - **Arama, Ders Arşivi, Uzak:** aramaya veri eklerken, arşiv ve toplu indirmede
 - **Android (ETÜ Cep'te):** telefon tarafında, imza ve derlemede

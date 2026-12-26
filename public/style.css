@@ -570,7 +570,7 @@ dl.u-kv.u-form dt { flex-basis: 180px; }
 .plan-lej { margin: -4px 0 12px; line-height: 1.9; } .plan-lej .muted { margin-left: 4px; }
 .ac-d { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: .76rem; font-weight: 650; line-height: 1.5; white-space: nowrap; background: var(--gray-soft); color: var(--gray-ink); }
 .ac-d.ac-b { background: var(--green-soft); color: var(--green); }
-.ac-d.ac-o { background: var(--orange-soft); color: var(--orange-ink); }
+.ac-d.ac-o { background: var(--info-soft); color: var(--info); }
 .ac-d.ac-x { background: var(--red-soft); color: var(--red); }
 .plan-chip .ac-d { align-self: center; }
 .ps { margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; }
@@ -1614,10 +1614,10 @@ button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
 .db-ust { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
 .db-ust .btn { margin: 0; } .db-ust a.pill { text-decoration: none; } .db-ust a.pill:hover { text-decoration: underline; }
 .db-kv { margin: 0; }
-.db-kv > div:not(.db-g) { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 2px 14px; padding: 7px 0; }
+.db-kv > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 2px 14px; padding: 7px 0; }
 .db-kv > div + div { border-top: 1px solid var(--line); }
 .db-kv dt { color: var(--muted); } .db-kv dd { margin: 0; overflow-wrap: anywhere; } .db-kv dd a, .db-not a { text-decoration: underline; }
-.db-g { padding: 8px 0 4px; font-weight: 650; }
+.db-g { margin: 0; padding: 8px 0 4px; font-weight: 650; border-bottom: 1px solid var(--line); } .db-kv + .db-g { margin-top: 10px; }
 .db-kv + .db-i { margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
 .db-i { margin: 0; line-height: 1.6; }
 .db-t { list-style: none; margin: 0; padding: 0; }
@@ -1647,6 +1647,7 @@ button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
 .dg-pre { max-height: 46vh; overflow: auto; margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); font-size: .84rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   .dg-g { grid-template-columns: minmax(0, 1fr); } .dg-n { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .db-kv > div:not(.db-g) { grid-template-columns: 96px minmax(0, 1fr); }
+  .hk-git a, .db-ust a.pill { min-height: 40px; }
+  .db-kv > div { grid-template-columns: 96px minmax(0, 1fr); }
   .db-d { grid-template-columns: minmax(0, 1fr) auto; } .db-d > .pill { grid-column: 2; } .db-hoca { grid-column: 1 / -1; grid-row: 2; } .db-h { margin-left: 0; }
 }

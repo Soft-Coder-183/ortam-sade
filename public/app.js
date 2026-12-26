@@ -2369,7 +2369,7 @@ function dbMufredat(d) {
   for (const x of d.secmeli) ekle(s, (DB_TIP[x.tip] ?? 'Seçmeli') + (x.ad ? ` · ${x.ad}` : ''), x.bolum);
   if (!z.size && !s.size) return '';
   const satir = ([k, l]) => `<div><dt>${esc(k)}</dt><dd>${esc(l.join(', '))}</dd></div>`;
-  return `<h2>Müfredattaki yeri</h2><div class="card"><dl class="db-kv">${z.size ? `<div class="db-g">Zorunlu</div>${[...z].map(satir).join('')}` : ''}${s.size ? `<div class="db-g">Seçmeli</div>${[...s].map(satir).join('')}` : ''}</dl></div>`;
+  return `<h2>Müfredattaki yeri</h2><div class="card">${z.size ? `<p class="db-g">Zorunlu</p><dl class="db-kv">${[...z].map(satir).join('')}</dl>` : ''}${s.size ? `<p class="db-g">Seçmeli</p><dl class="db-kv">${[...s].map(satir).join('')}</dl>` : ''}</div>`;
 }
 async function viewDersSayfa(kod) {
   const geri = '<p><a href="#/ekstra/ders">← Ders Bilgisi</a></p>';
@@ -3898,6 +3898,7 @@ const SSS = [
   ['Uygulama nasıl güncellenir?', IS_PLAY ? 'Google Play güncellemeleri kendisi yapar. Şifren, oturumların ve ayarların korunur.'
     : 'Yeni sürüm çıkınca uygulama sorar; onaylamadan hiçbir şey indirilmez. Şifren, oturumların ve ayarların korunur.'],
   ['Mevzuat yanıtları ne kadar güvenilir?', 'Her yanıtın altında dayandığı madde yazar; madde değişirse uyarı çıkar. Resmî işlemlerde Öğrenci İşleri esastır.'],
+  ['Bir dersin açılıp açılmayacağını nereden biliyorsunuz?', 'Müfredattan, bölüm çizelgelerinden ve dersin geçmişte açıldığı dönemlerden tahmin edilir. Kesin değildir; o dönemin dersleri ders kayıtlarında belli olur. Eksik ya da yanlış görürsen Ders Bilgisi sayfasından gönderebilirsin.'],
   ['Açılan Dersler\'deki şube ve saatler ne kadar güncel?', 'Sayfada son güncelleme tarihi yazar. Kayıttan önce okulun programından kontrol et.'],
   ['Uygulama arka planda çalışıyor mu?', 'Pencereyi kapatınca tepside çalışmaya devam eder, bildirimler gelir. Tamamen kapatmak için tepsideki simgeden Kapat\'ı ya da Hesap ve Ayarlar > Uygulama > "Uygulamayı kapat"ı kullan.'],
   ['Oturumların açık tutulması güvenli mi?', 'Oturumlar yalnızca bu bilgisayarda şifreli saklanır. İstersen Hesap ve Ayarlar\'dan oturumları silebilir ya da PIN koyabilirsin.'],
@@ -4020,7 +4021,7 @@ const geriBildirimHtml = () => `<div class="card about hk-fb"><p><b>Hata mı gö
     <div class="row"><button type="submit" class="btn primary">${icon('send')}Gönder</button></div>
     <p class="muted small">Mesaj okul e-posta adresinden gönderilir, yanıt da oraya gelir.</p>
     <div id="fb-out" aria-live="polite"></div>
-  </form>`}</div>`;
+  </form>`}<p class="muted small">Bir dersin hocasını, dönemini ya da ortalamasını biliyorsan <a href="#/ekstra/ders/gonder">ders bilgisi gönder</a>.</p></div>`;
 $view.addEventListener('submit', async e => {
   if (e.target.id !== 'fb-form') return;
   e.preventDefault();
