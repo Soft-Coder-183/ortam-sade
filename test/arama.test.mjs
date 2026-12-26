@@ -66,11 +66,15 @@ test('ders arşivi: canlı liste, çevrimdışı liste, toplu ve açılmış zip
     return f ? new Response(f[1], { headers: { 'content-disposition': `attachment; filename="${f[0]}"; filename*=UTF-8''${encodeURIComponent(f[0])}`, 'content-length': String(f[1].length) } }) : new Response('<html>Quota exceeded</html>');
   };
   try {
-    const l = await arsiv.klasor(F);
-    assert.deepEqual(l.klasorler.map(x => x.ad), ['Sınavlar']);
-    assert.deepEqual(l.dosyalar, [{ id: id('pdf'), ad: 'a & b.pdf', tarih: '2025-10-26' }]);
+    assert.equal(arsiv.sayfa(F).agac.k, null);               // dizinde yok: içi Drive'dan okununca gelir
+    await arsiv.canli(F);
+    const l = arsiv.sayfa(F).agac;
+    assert.deepEqual(l.k.map(x => [x.ad, x.k]), [['Sınavlar', null]]);
+    assert.deepEqual(l.f, [[id('pdf'), 'a & b.pdf']]);
     assert.deepEqual(arsiv.yol(ALT).map(x => x.ad).at(-1), 'Sınavlar');
-    await assert.rejects(arsiv.klasor('../etc'), /Geçersiz/);
+    await arsiv.canli(ALT);
+    assert.deepEqual(arsiv.sayfa(ALT).agac.f.map(x => x[1]), ['kota.pdf', 'lab.zip']);
+    assert.throws(() => arsiv.sayfa('../etc'), /Geçersiz/);
     await assert.rejects(arsiv.dosya(id('kota')), e => /indirtmiyor/.test(e.message) && e.drive.includes(id('kota')));
     await assert.rejects(arsiv.dosya(id('pdf'), { sinir: 2 }), /büyük/);
     const z = async b => Object.fromEntries(Object.entries(unzipSync(new Uint8Array((await arsiv.indir(b)).body))).map(([k, v]) => [k, strFromU8(v)]));
@@ -87,7 +91,17 @@ test('ders arşivi: canlı liste, çevrimdışı liste, toplu ve açılmış zip
     await assert.rejects(p, /durduruldu/);
     assert.equal(arsiv.is.calisiyor, false);
     globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
-    const c = await arsiv.klasor('');                         // Drive'a ulaşılamıyor: dizindeki kök liste
-    assert.ok(c.eski && c.klasorler.some(x => x.ad === 'BIL' && x.dosya > 1000));
+    // Drive'a ulaşılamasa da ekranlar dizinden gelir; ders bütün ağacıyla, alt klasöre giden yolla
+    const c = arsiv.sayfa(''), bil = c.klasorler.find(x => x.ad === 'BIL');
+    assert.ok(bil.dosya > 1000);
+    const ders = arsiv.sayfa(bil.id).klasorler.find(x => x.ad === 'BIL212-013'), a = arsiv.sayfa(ders.id).agac;
+    assert.equal(a.n, ders.dosya);
+    const alt = a.k.find(x => x.k.length), s = arsiv.sayfa(alt.k[0].id);
+    assert.deepEqual([s.agac.id, s.ac], [ders.id, [alt.id, alt.k[0].id]]);
+    await assert.rejects(arsiv.canli(alt.id));
+    // Okunan klasörde yeni dosya görünür, silinen gider
+    globalThis.fetch = async () => new Response(`<div class="flip-entries">${giris(id('yeni'), 'yeni.pdf')}</div>`);
+    await arsiv.canli(alt.id);
+    assert.deepEqual(arsiv.sayfa(ders.id).agac.k.find(x => x.id === alt.id), { id: alt.id, ad: alt.ad, n: 1, m: 0, k: [], f: [[id('yeni'), 'yeni.pdf']] });
   } finally { globalThis.fetch = asil; }
 });

@@ -1503,11 +1503,31 @@ button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
 .ar-k > .ic { color: var(--accent); }
 .ar-ad { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .ar-n { margin-left: auto; flex: none; white-space: nowrap; }
-.ar-fl { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; align-items: start; }
-.ar-f { display: grid; gap: 2px; }
-.ar-ek { display: flex; justify-content: flex-end; gap: 2px; }
-.ar-ek .btn { min-height: 32px; margin: 0; padding: 3px 9px; font-size: .8rem; }
-.ar-indir { display: grid; gap: 10px; margin: 0 0 16px; }
+/* Ders ağacı: klasörler yerinde açılır, solda düzey çizgisi */
+.at, .at ul { list-style: none; margin: 0; padding: 0; }
+.at.card { padding: 6px; }
+.at ul { margin-left: 21px; padding-left: 8px; border-left: 2px solid var(--line-2); }
+.at-r { display: flex; align-items: center; border-radius: 10px; }
+.at-r:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.at-b { flex: 1; display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 42px; margin: 0; padding: 6px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.at-b > .ic { flex: none; color: var(--accent); }
+.at-b > span:not(.at-n) { min-width: 0; overflow-wrap: anywhere; }
+.at-k > span:not(.at-n) { font-weight: 600; }
+.at-d > .ic { color: var(--muted); }
+.at-b > .at-ok { width: 1em; color: var(--muted); transition: transform .12s; }
+.at-k[aria-expanded=true] > .at-ok { transform: rotate(90deg); }
+.at-n { margin-left: auto; flex: none; }
+.at-k:only-child .at-n { margin-right: 42px; }
+.at-i { flex: none; display: grid; place-items: center; width: 42px; min-height: 42px; margin: 0; padding: 0; border: 0; background: none; color: var(--muted); border-radius: 10px; cursor: pointer; }
+.at-i:hover, .at-i[aria-expanded=true] { color: var(--accent); }
+.btn.at-z { flex: none; min-height: 34px; margin: 0; padding: 3px 9px; font-size: .8rem; }
+.at-bos { padding: 10px; }
+.at-kutu { margin: 2px 0 8px 29px; }
+.at-ust { margin: 0 0 6px; text-align: right; }
+.at-ust .btn { margin: 0; }
+.ar-hepsi { display: grid; gap: 10px; margin: 0 0 12px; }
+.ar-cok { margin: 0; }
+.ar-indir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .ar-indir .check { display: flex; align-items: center; gap: 8px; margin: 0; }
 .ar-dl { display: flex; flex-wrap: wrap; gap: 8px; }
 .ar-dl .btn, .ar-son .btn { margin: 0; }

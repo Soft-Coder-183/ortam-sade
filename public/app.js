@@ -2052,36 +2052,89 @@ const ARSIV_KUNYE = `<div class="card about ar-kunye"><h2>Arşiv hakkında</h2>
   <p class="ar-son"><a class="btn" href="https://drive.google.com/drive/folders/1S0LNASx37WMhRqa2uNxyMuqwzwncafBQ" target="_blank" rel="noopener">${icon('external')}Arşive dosya yükle</a>
   <a class="btn" href="${ARSIV_URL}" target="_blank" rel="noopener">${icon('external')}Arşivin sitesi</a></p></div>`;
 let arsivQ = '';
-const arsivDosya = f => { const zip = /\.zip$/i.test(f.ad);
-  return `<div class="ar-f">${resItem({}, { id: f.id, name: f.ad, type: 'file', date: f.tarih }, '/api/file/arsiv?id=' + encodeURIComponent(f.id))}<span class="ar-ek">${
-    zip ? `<button type="button" class="btn ghost" data-ar-zip="${esc(f.id)}" data-ad="${esc(f.ad)}">${icon('archive')}Açarak indir</button>` : ''}<a class="btn ghost" href="https://drive.google.com/file/d/${esc(f.id)}/view" target="_blank" rel="noopener">${icon('external')}Drive</a></span></div>`; };
+let arsivD = null, arsivAdres = '';          // açık sayfanın verisi; arama sonucundan gelinen adres (yolu bir kez açılır)
+const arsivAcik = new Set();                 // açık klasörler: başka sayfaya gidip dönünce de açık kalır
 const arsivKlasor = (k, kok) => `<a class="card ar-k" href="#/arsiv/${esc(k.id)}">${icon('folder')}<span class="ar-ad"><b>${esc(k.ad)}</b>${(kok ? BOLUM[k.ad] : k.ders) ? `<span class="muted small">${esc(kok ? BOLUM[k.ad] : k.ders)}</span>` : ''}</span>${
   k.dosya === null ? '' : `<span class="muted small ar-n">${k.dosya ? `${sayi(k.dosya)} dosya` : 'boş'}</span>`}</a>`;
+const DOSYA_IC = { pdf: 'file-text', belge: 'file-text', slayt: 'presentation', arsiv: 'archive', tablo: 'table', resim: 'image', video: 'video' };
+const arsivDosya = ([id, ad]) => `<li><div class="at-r"><button type="button" class="at-b at-d" data-file="/api/file/arsiv?id=${esc(id)}" data-title="${esc(ad)}">${icon(DOSYA_IC[RES_KIND[ad.split('.').pop().toLowerCase()]] || 'file')}<span>${esc(ad)}</span></button>${
+  /\.zip$/i.test(ad) ? `<button type="button" class="btn ghost at-z" data-ar-zip="${esc(id)}" data-ad="${esc(ad)}">Açarak indir</button>` : ''}<a class="at-i" href="https://drive.google.com/file/d/${esc(id)}/view" target="_blank" rel="noopener" title="Google Drive'da aç" aria-label="${esc(ad)}: Google Drive'da aç">${icon('external')}</a></div></li>`;
+const arsivIci = n => (n.k === null ? '<li class="muted small at-bos">Yükleniyor…</li>' : n.k.map(arsivDal).join('') + n.f.map(arsivDosya).join('') || '<li class="muted small at-bos">Bu klasör boş.</li>');
+const arsivDal = n => { const acik = arsivAcik.has(n.id);
+  return `<li data-at="${esc(n.id)}"><div class="at-r"><button type="button" class="at-b at-k" data-at-ac aria-expanded="${acik}">${icon('chevron-right', 'at-ok')}${icon('folder')}<span>${esc(n.ad)}</span>${n.n ? `<span class="muted small at-n">${sayi(n.n)}</span>` : ''}</button>${
+    n.n > 1 ? `<button type="button" class="at-i" data-at-indir aria-expanded="false" title="Bu klasörü indir" aria-label="${esc(n.ad)} klasörünü indir">${icon('download')}</button>` : ''}</div>${acik ? `<ul>${arsivIci(n)}</ul>` : ''}</li>`; };
+const arsivBul = (n, id) => { if (n.id === id) return n; for (const x of n.k ?? []) { const y = arsivBul(x, id); if (y) return y; } return null; };
+// Toplu indirme kutusu: dersin tamamı (sayfanın üstünde) ya da bir klasör (satırındaki indirme simgesi)
+const arsivKutu = (n, d, ad) => (n.n > d.enCok || n.m > d.enCokKlasor ? `<p class="muted small ar-cok">${ad} ${sayi(n.n)} dosya var; tek seferde en çok ${d.enCok} dosya iner. Klasörlerin yanındaki indirme simgesini kullan.</p>`
+  : `<div class="ar-indir" data-id="${esc(n.id)}"><span class="ar-dl">${d.klasoreYaz ? `<button type="button" class="btn primary" data-ar-dl="klasor">${icon('folder')}Klasöre indir</button>` : ''}<button type="button" class="btn${d.klasoreYaz ? '' : ' primary'}" data-ar-dl="zip">${icon('download')}Tek zip olarak indir</button></span>
+    <label class="check"><input type="checkbox" data-ar-ayikla${stored('arsiv-ayikla', false) ? ' checked' : ''}><span>Zip dosyalarını açarak indir</span></label></div>`);
+const arsivAgac = d => { const a = d.agac, acik = a.k?.some(x => arsivAcik.has(x.id));
+  return (a.n > 1 ? `<div class="card ar-hepsi"><b>Hepsini indir <span class="muted">· ${sayi(a.n)} dosya</span></b>${arsivKutu(a, d, 'Bu derste')}</div>` : '') +
+    (a.k?.length ? `<p class="at-ust"><button type="button" class="btn ghost" data-at-hepsi="${acik ? 0 : 1}">${acik ? 'Klasörleri kapat' : 'Klasörleri aç'}</button></p>` : '') + `<ul class="at card">${arsivIci(a)}</ul>`; };
+function arsivCiz() { const ic = document.getElementById('ar-ic'); if (ic && arsivD?.agac) ic.innerHTML = arsivAgac(arsivD); }
+// Ekran hazır listeden çizildi; klasör arkadan Drive'dan okunur, değişen bir şey varsa yerinde güncellenir
+async function arsivTazele(id) {
+  const adres = location.hash, taze = await api(`arsiv?canli=1&id=${encodeURIComponent(id)}`).catch(e => ({ hata: e.message }));
+  if (location.hash !== adres || !arsivD) return;
+  const bilinmeyen = arsivD.agac && arsivBul(arsivD.agac, id)?.k === null;
+  if (taze.hata) {
+    if (bilinmeyen) for (const x of document.querySelectorAll('.at .at-bos')) x.textContent = 'Bu klasör açılamadı. Google Drive\'a ulaşılamıyor olabilir.';
+    return;
+  }
+  const oz = d => JSON.stringify(d.agac ?? [d.klasorler, d.dosyalar]);
+  if (oz(taze) === oz(arsivD)) return;
+  if (!arsivD.agac) return render(true);
+  arsivD = { ...arsivD, agac: taze.agac };
+  arsivCiz();
+}
 async function viewArsiv(r, ctx) {
   const id = r.param || '';
-  const d = await api('arsiv' + (id ? '?id=' + encodeURIComponent(id) : ''));
-  const son = d.yol.at(-1), ders = d.yol[1];
-  if (arsivQ && ctx) ctx.after = () => arsivAra(id);
+  const d = arsivD = await api('arsiv' + (id ? '?id=' + encodeURIComponent(id) : ''));
+  const git = d.ac?.length && arsivAdres !== location.hash ? d.ac.at(-1) : null;
+  if (git) d.ac.forEach(x => arsivAcik.add(x));
+  arsivAdres = location.hash;
+  if (ctx) ctx.after = () => {
+    if (arsivQ) arsivAra();
+    const x = git && $view.querySelector(`[data-at="${CSS.escape(git)}"]`);
+    if (x) { const s = x.firstElementChild; s.classList.add('nt-hl'); s.scrollIntoView({ block: 'center' }); document.addEventListener('pointerdown', () => s.classList.remove('nt-hl'), { once: true, capture: true }); }
+    arsivTazele(id);
+  };
+  const son = d.yol.at(-1);
   const kirinti = d.kok ? '' : `<nav class="ar-yol" aria-label="Klasör yolu"><a href="#/arsiv">Ders Arşivi</a>${d.yol.map((y, i) => ` <span aria-hidden="true">›</span> ${i === d.yol.length - 1 ? `<span aria-current="page">${esc(y.ad)}</span>` : `<a href="#/arsiv/${esc(y.id)}">${esc(y.ad)}</a>`}`).join('')}</nav>`;
-  const cok = d.toplam > d.enCok || d.toplamKlasor > d.enCokKlasor;
-  const indir = d.kok || d.toplam < 2 ? '' : cok ? `<p class="muted small">Bu klasörde ${sayi(d.toplam)} dosya var. Toplu indirme için içinden bir ders ya da alt klasör aç (tek seferde en çok ${d.enCok} dosya).</p>`
-    : `<div class="card ar-indir" data-id="${esc(id)}"><b>Hepsini indir <span class="muted">· ${sayi(d.toplam)} dosya${d.klasorler.length ? ', alt klasörlerle' : ''}</span></b>
-      <label class="check"><input type="checkbox" data-ar-ayikla${stored('arsiv-ayikla', false) ? ' checked' : ''}><span>Zip dosyalarını açarak indir</span></label>
-      <span class="ar-dl">${d.klasoreYaz ? `<button type="button" class="btn primary" data-ar-dl="klasor">${icon('folder')}Klasöre indir</button>` : ''}<button type="button" class="btn${d.klasoreYaz ? '' : ' primary'}" data-ar-dl="zip">${icon('download')}Tek zip olarak indir</button></span></div>`;
-  const bos = !d.klasorler.length && !d.dosyalar.length ? '<div class="card msg">Bu klasör boş.</div>' : '';
-  return kirinti + header(d.kok ? 'Ders Arşivi' : son.ad, d.kok ? `Çıkmış sınavlar, notlar, ödevler · ${sayi(d.toplam)} dosya` : (d.yol.length === 1 ? BOLUM[son.ad] : ders?.ders) || '') +
+  return kirinti + header(d.kok ? 'Ders Arşivi' : son.ad, d.kok ? `Çıkmış sınavlar, notlar, ödevler · ${sayi(d.toplam)} dosya` : (d.agac ? son.ders : BOLUM[son.ad]) || '') +
     (d.kok ? '<div class="banner ar-uyari"><span><b>Resmî site değildir.</b> TOBB ETÜ ile bağlantısı yoktur. Hazırlayan: Barbaros Köş (MTBBK), TOBB ETÜ Bilgisayar Topluluğu.</span></div>' : '') +
-    (d.eski ? `<div class="banner">Google Drive'a şu an ulaşılamıyor; ${fmtDay(d.eski)} tarihli liste gösteriliyor.</div>` : '') +
-    `<label class="ara-kutu">${icon('search')}<input type="search" data-ar-q placeholder="${d.kok ? 'Arşivde ara (ör. BİL 212 final)' : 'Bu klasörde ara'}" aria-label="Arşivde ara" value="${esc(arsivQ)}" autocomplete="off" enterkeyhint="search"></label>
+    `<label class="ara-kutu">${icon('search')}<input type="search" data-ar-q="${esc(d.agac?.id ?? id)}" placeholder="${d.kok ? 'Arşivde ara (ör. BİL 212 final)' : d.agac ? 'Bu derste ara' : 'Bu bölümde ara'}" aria-label="Arşivde ara" value="${esc(arsivQ)}" autocomplete="off" enterkeyhint="search"></label>
     <div id="ar-sonuc" aria-live="polite" hidden></div><div id="ar-ic"${arsivQ ? ' hidden' : ''}>` +
-    (d.benim?.length ? `<h2>Derslerin</h2><div class="ar-kl">${d.benim.map(b => arsivKlasor({ id: b.id, ad: b.kod, ders: b.ad, dosya: b.dosya })).join('')}</div><h2>Bölümler</h2>` : '') +
-    indir + bos + (d.klasorler.length ? `<div class="ar-kl">${d.klasorler.map(k => arsivKlasor(k, d.kok)).join('')}</div>` : '') +
-    (d.dosyalar.length ? `${d.klasorler.length ? '<h2>Dosyalar</h2>' : ''}<div class="ar-fl">${d.dosyalar.map(arsivDosya).join('')}</div>` : '') + '</div>' +
+    (d.agac ? arsivAgac(d) : (d.benim?.length ? `<h2>Derslerin</h2><div class="ar-kl">${d.benim.map(b => arsivKlasor({ id: b.id, ad: b.kod, ders: b.ad, dosya: b.dosya })).join('')}</div><h2>Bölümler</h2>` : '') +
+      `<div class="ar-kl">${d.klasorler.map(k => arsivKlasor(k, d.kok)).join('')}</div>` + (d.dosyalar.length ? `<ul class="at card">${d.dosyalar.map(arsivDosya).join('')}</ul>` : '')) + '</div>' +
     (d.kok ? ARSIV_KUNYE : `<p class="muted small ar-alt">Kaynak: <a href="${ARSIV_URL}" target="_blank" rel="noopener">tobbetu.org/arsiv</a> (Barbaros Köş, TOBB ETÜ Bilgisayar Topluluğu). Resmî site değildir.</p>`);
 }
+$view.addEventListener('click', e => {
+  const b = e.target.closest('[data-at-ac], [data-at-indir], [data-at-hepsi]');
+  if (!b || !arsivD?.agac) return;
+  if (b.dataset.atHepsi) {
+    if (b.dataset.atHepsi === '1') for (const x of arsivD.agac.k) arsivAcik.add(x.id);
+    else (function kapat(n) { arsivAcik.delete(n.id); n.k?.forEach(kapat); })(arsivD.agac);
+    arsivCiz();
+    return $view.querySelector('[data-at-hepsi]')?.focus({ preventScroll: true });
+  }
+  const li = b.closest('li[data-at]'), n = arsivBul(arsivD.agac, li.dataset.at);
+  if (!n) return;
+  if (b.matches('[data-at-indir]')) {
+    const kutu = li.querySelector(':scope > .at-kutu');
+    if (kutu) kutu.remove(); else b.parentElement.insertAdjacentHTML('afterend', `<div class="at-kutu">${arsivKutu(n, arsivD, 'Bu klasörde')}</div>`);
+    return b.setAttribute('aria-expanded', String(!kutu));
+  }
+  const ac = !arsivAcik.has(n.id);
+  b.setAttribute('aria-expanded', String(ac));
+  if (ac) { arsivAcik.add(n.id); li.insertAdjacentHTML('beforeend', `<ul>${arsivIci(n)}</ul>`); arsivTazele(n.id); }
+  else { arsivAcik.delete(n.id); li.querySelector(':scope > ul')?.remove(); }
+  const h = $view.querySelector('[data-at-hepsi]'), acik = arsivD.agac.k.some(x => arsivAcik.has(x.id));
+  if (h) { h.dataset.atHepsi = acik ? 0 : 1; h.textContent = acik ? 'Klasörleri kapat' : 'Klasörleri aç'; }
+});
 let arsivTimer = null, arsivSeq = 0;
-async function arsivAra(id) {
-  const q = arsivQ.trim(), my = ++arsivSeq;
+async function arsivAra() {
+  const q = arsivQ.trim(), my = ++arsivSeq, id = $view.querySelector('[data-ar-q]')?.dataset.arQ;
   const s = document.getElementById('ar-sonuc'), ic = document.getElementById('ar-ic');
   if (!s || !ic) return;
   s.hidden = q.length < 2; ic.hidden = q.length >= 2;
@@ -2090,13 +2143,15 @@ async function arsivAra(id) {
   if (my !== arsivSeq || !s.isConnected) return;
   const l = j.sonuc ?? [];
   s.innerHTML = l.length ? `<p class="muted small">${l[0].eksik ? 'Bütün sözler bir arada bulunamadı; en yakın sonuçlar' : l.length >= 100 ? 'En ilgili 100 sonuç' : `${l.length} sonuç`}</p><div class="card ara-l">${l.map(x => araSatir(x, q)).join('')}</div>`
-    : `<div class="card msg">${esc(j.hata || `“${q}” arşivde${id ? ' bu klasörün altında' : ''} bulunamadı.`)}${id ? ' <a href="#/arsiv">Bütün arşivde ara</a>' : ''}</div>`;
+    : `<div class="card msg">${esc(j.hata || `“${q}” arşivde${id ? ' burada' : ''} bulunamadı.`)}${id ? ' <a href="#/arsiv">Bütün arşivde ara</a>' : ''}</div>`;
 }
+// Kutuya basınca arama dizini hazırlanır (ilk aramada beklenmesin)
+$view.addEventListener('focusin', e => { if (e.target.matches('[data-ar-q]') && !arsivQ) setTimeout(() => fetch('/api/arsiv-ara?q=').catch(() => {}), 0); });
 $view.addEventListener('input', e => {
   if (!e.target.matches('[data-ar-q]')) return;
   arsivQ = e.target.value;
   clearTimeout(arsivTimer);
-  arsivTimer = setTimeout(() => arsivAra(route().param || ''), 130);
+  arsivTimer = setTimeout(arsivAra, 130);
 });
 // Klasör değişince arama kutusu boş başlar ("Bütün arşivde ara" sözü korur)
 $view.addEventListener('click', e => { if (e.target.closest('.ar-k, .ar-yol a, #ar-sonuc .ara-l a')) arsivQ = ''; }, true);

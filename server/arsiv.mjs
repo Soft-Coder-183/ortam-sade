@@ -1,7 +1,7 @@
 // Ders Arşivi: tobbetu.org/arsiv (TOBB ETÜ Bilgisayar Topluluğu'nun herkese açık ders arşivi). Resmî okul sitesi değildir.
 // Site bir Google Drive klasörünü listeler; burada da aynı klasör, Drive'ın herkese açık gömülü klasör görünümünden (anahtar ve
-// giriş gerekmez) okunur, dosyalar Drive'ın indirme adresinden gelir. Klasör içeriği canlıdır; data/arsiv.json (scripts/arsiv.mjs)
-// arama, dosya sayıları ve çevrimdışı görünüm içindir.
+// giriş gerekmez) okunur, dosyalar Drive'ın indirme adresinden gelir. Ekranlar ve arama data/arsiv.json'dan (scripts/arsiv.mjs)
+// anında gelir, açılan klasör arkadan Drive'dan tazelenir.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,7 +68,7 @@ export function yol(id) {
 export const kodlar = ad => { const m = ad.match(/^([A-ZÇĞİÖŞÜ]{3})\s?(\d{3})(?:-(\d{3}))?/); return m ? [m[2], m[3]].filter(Boolean).map(n => m[1] + n) : []; };
 const sade = s => s.replace(/\s/g, '').replace(/[ÇĞİÖŞÜ]/g, c => ({ Ç: 'C', Ğ: 'G', İ: 'I', Ö: 'O', Ş: 'S', Ü: 'U' }[c]));
 let adlar = null;
-export const dersAdi = ad => { adlar ??= new Map(program.get().courses.map(c => [sade(c.c), c.n])); return kodlar(ad).map(k => adlar.get(sade(k))).find(Boolean) ?? ''; };
+export const dersAdi = ad => { const k = kodlar(ad); if (!k.length) return ''; adlar ??= new Map(program.get().courses.map(c => [sade(c.c), c.n])); return k.map(k => adlar.get(sade(k))).find(Boolean) ?? ''; };
 
 // Ders kodu -> arşiv klasörü (ders sayfasındaki "Ders arşivi" bağlantısı ve "Derslerin" listesi için)
 export function dersler() {
@@ -77,24 +77,53 @@ export function dersler() {
   return out;
 }
 
-const siraAd = (a, b) => a.ad.localeCompare(b.ad, 'tr', { numeric: true });
-export async function klasor(id) {
-  id = id || KOK;
+// Ekranlar dizinden anında çizilir (her tıklamada Google Drive'ı beklemek arşivi ağırlaştırıyordu). Açılan klasör arkadan Drive'dan
+// okunur (canli); okunmuş klasörde artık o liste geçerlidir: yeni dosyalar gelir, silinenler gider.
+const okunan = new Map();                                    // klasör -> { t, ic: [{ id, ad, klasor }] }
+const TAZE = 10 * 60_000;
+const harf = new Intl.Collator('tr', { numeric: true });
+const siraAd = (a, b) => harf.compare(a.ad, b.ad);
+let cocuklar = null;                                         // dizindeki klasör sırası -> içi (ada göre sıralı)
+function ici(id) {
+  const c = okunan.get(id);
+  if (c) return c.ic;
   const d = dizin(), i = d.sira.get(id);
-  let ic, eski = null;
-  try { ic = (await klasorOku(id)).filter(gorunur); }
-  catch (e) {                         // Drive'a ulaşılamıyor: dizindeki hâli gösterilir
-    if (i === undefined) throw e;
-    eski = d.guncel;
-    ic = [...d.klasorler.filter(k => k[1] === i && k[0] !== KOK).map(k => ({ id: k[0], ad: k[2], klasor: true, tarih: null })),
-      ...d.dosyalar.filter(f => f[1] === i).map(f => ({ id: f[0], ad: f[2], klasor: false, tarih: null }))];
+  if (i === undefined) return null;
+  if (!cocuklar) {
+    cocuklar = d.klasorler.map(() => []);
+    d.klasorler.forEach(([k, ust, ad]) => { if (ust >= 0) cocuklar[ust].push({ id: k, ad, klasor: true }); });
+    for (const [f, ust, ad] of d.dosyalar) cocuklar[ust].push({ id: f, ad, klasor: false });
+    for (const l of cocuklar) l.sort(siraAd);
   }
-  for (const x of ic) if (x.klasor && !d.sira.has(x.id)) ustler.set(x.id, { ust: id, ad: x.ad });
-  const say = k => { const n = d.sira.get(k); return n === undefined ? null : d.dosya[n]; };
-  const dosyalar = ic.filter(x => !x.klasor).sort(siraAd).map(({ id, ad, tarih }) => ({ id, ad, tarih }));
-  const klasorler = ic.filter(x => x.klasor).sort(siraAd).map(({ id, ad }) => ({ id, ad, ders: dersAdi(ad), dosya: say(id) }));
-  return { id, kok: id === KOK, yol: yol(id).map((y, n) => (n === 1 ? { ...y, ders: dersAdi(y.ad) } : y)), klasorler, dosyalar, eski, enCok: EN_COK, enCokKlasor: EN_COK_KLASOR, klasoreYaz: toplu.canSaveFolder(),
-    toplam: Math.max(dosyalar.length, i === undefined ? 0 : d.dosya[i]), toplamKlasor: i === undefined ? klasorler.length : d.klasor[i] };
+  return cocuklar[i];
+}
+// Klasörün bütün alt ağacı: { id, ad, n: dosya sayısı, m: alt klasör sayısı, k: [alt klasörler], f: [[kimlik, ad]] }; içi bilinmiyorsa k null
+function dugum(id, ad, derin = 0) {
+  const ic = derin < 20 ? ici(id) : null;
+  if (!ic) return { id, ad, n: 0, m: 0, k: null, f: [] };
+  const k = ic.filter(x => x.klasor).map(x => dugum(x.id, x.ad, derin + 1)), f = ic.filter(x => !x.klasor).map(x => [x.id, x.ad]);
+  return { id, ad, n: k.reduce((t, x) => t + x.n, f.length), m: k.reduce((t, x) => t + x.m + 1, 0), k, f };
+}
+export async function canli(id) {
+  id = id || KOK;
+  if (Date.now() - (okunan.get(id)?.t ?? 0) < TAZE) return;
+  const ic = (await klasorOku(id)).filter(gorunur).map(({ id, ad, klasor }) => ({ id, ad, klasor })).sort(siraAd);
+  for (const x of ic) if (x.klasor && !dizin().sira.has(x.id)) ustler.set(x.id, { ust: id, ad: x.ad });
+  okunan.set(id, { t: Date.now(), ic });
+}
+// Kök ve bölüm: klasör listesi. Ders ve altı: dersin bütün ağacı (agac) ve istenen klasöre giden yol (ac).
+export function sayfa(id) {
+  id = id || KOK;
+  if (!KIMLIK.test(id)) throw new Error('Geçersiz klasör');
+  const y = yol(id).map((x, n) => (n === 1 ? { ...x, ders: dersAdi(x.ad) } : x));
+  const ortak = { id, kok: id === KOK, yol: y, guncel: dizin().guncel, enCok: EN_COK, enCokKlasor: EN_COK_KLASOR, klasoreYaz: toplu.canSaveFolder() };
+  if (id === KOK || (y.length === 1 && dizin().sira.has(id))) {
+    const d = dizin(), ic = ici(id), i = d.sira.get(id);
+    return { ...ortak, toplam: d.dosya[i], dosyalar: ic.filter(x => !x.klasor).map(x => [x.id, x.ad]),
+      klasorler: ic.filter(x => x.klasor).map(({ id, ad }) => ({ id, ad, ders: dersAdi(ad), dosya: d.dosya[d.sira.get(id)] ?? null })) };
+  }
+  const ders = y[1] ?? y[0];
+  return { ...ortak, yol: y.slice(0, 2), agac: dugum(ders.id, ders.ad), ac: y.slice(2).map(x => x.id) };
 }
 
 // ---------- dosya ----------
@@ -136,7 +165,7 @@ async function ogeler(id, iptal, ilerle) {
     const alt = [];
     if ((n += tur.length) > EN_COK_KLASOR * 1.2) throw new Error('Bu klasörde çok fazla alt klasör var; alt klasörlerden birini indir.');
     const sira = [...tur];
-    await Promise.all(Array.from({ length: 6 }, async () => {
+    await Promise.all(Array.from({ length: 10 }, async () => {
       while (sira.length) {
         if (iptal()) throw new Error('İndirme durduruldu.');
         const [k, yer] = sira.shift(), ic = (await toplu.freni(() => klasorOku(k))).filter(gorunur);
@@ -165,7 +194,7 @@ export async function indir(b) {
   try {
     const o = tek ? [{ ad: String(b.ad || 'arşiv.zip'), dizin: '', al: () => dosya(b.id) }] : await ogeler(b.id, () => is.iptal, n => { is.klasor = n; });
     is.toplam = o.length;
-    const ayar = { ad, ogeler: o, ayikla: !!b.ayikla || tek, duz: tek, paralel: 4, iptal: () => is.iptal, ilerle: boy => { is.inen++; is.bayt += boy; } };
+    const ayar = { ad, ogeler: o, ayikla: !!b.ayikla || tek, duz: tek, paralel: telefon() ? 4 : 6, iptal: () => is.iptal, ilerle: boy => { is.inen++; is.bayt += boy; } };
     return b.klasor ? await toplu.klasore(ayar) : await toplu.zipe(ayar);
   } finally { is.calisiyor = false; }
 }

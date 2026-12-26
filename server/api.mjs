@@ -411,7 +411,10 @@ export async function handleApi(req) {
   // Ders Arşivi (tobbetu.org/arsiv, herkese açık Google Drive klasörü; giriş gerekmez) ve uygulama içi arama
   if (name === 'arsiv' && req.method === 'GET') {
     try {
-      const id = url.searchParams.get('id') || '', d = await arsiv.klasor(id);
+      // canli=1: klasör önce Drive'dan tazelenir (arayüz ekranı çizdikten sonra ister)
+      const id = url.searchParams.get('id') || '';
+      if (url.searchParams.get('canli') === '1') await arsiv.canli(id);
+      const d = arsiv.sayfa(id);
       // İlk sayfada "Derslerin": yalnızca kayıtlı ders listesinden (okula istek atılmaz)
       if (d.kok && credentials.get()) {
         const hepsi = arsiv.dersler(), l = (await cached('derslerim').catch(() => null))?.data?.courses ?? [];
