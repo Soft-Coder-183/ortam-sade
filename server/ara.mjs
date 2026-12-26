@@ -25,9 +25,9 @@ function sabit() {
     if (!i) return;
     dersi[i] = d.klasorler[ust][1] === 0 ? [...arsiv.kodlar(ad), arsiv.dersAdi(ad)].join(' ') : dersi[ust];
     const ders = arsiv.dersAdi(ad), derin = yollar[i].split(' › ').length;
-    if (d.dosya[i]) ar.push({ g: 'arsiv', t: ad + (ders ? ` · ${ders}` : ''), a: `${yollar[ust] ? yollar[ust] + ' · ' : ''}${d.dosya[i]} dosya`, k: dersi[i], h: '#/ekstra/arsiv/' + id, klasor: true, oncelik: derin <= 2 ? 3 : 0.5 });
+    if (d.dosya[i]) ar.push({ g: 'arsiv', t: ad + (ders ? ` · ${ders}` : ''), a: `${yollar[ust] ? yollar[ust] + ' · ' : ''}${d.dosya[i]} dosya`, k: dersi[i], h: '#/arsiv/' + id, klasor: true, oncelik: derin <= 2 ? 3 : 0.5 });
   });
-  const dosya = d.dosyalar.map(([id, ust, ad]) => ({ g: 'arsiv', t: ad, a: yollar[ust], k: dersi[ust], h: '#/ekstra/arsiv/' + d.klasorler[ust][0], dosya: id }));
+  const dosya = d.dosyalar.map(([id, ust, ad]) => ({ g: 'arsiv', t: ad, a: yollar[ust], k: dersi[ust], h: '#/arsiv/' + d.klasorler[ust][0], dosya: id }));
   return sabitMemo = { genel: new Dizin([...acilan, ...yanit]), arsiv: new Dizin([...ar, ...dosya]) };
 }
 

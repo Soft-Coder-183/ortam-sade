@@ -16,9 +16,10 @@ const NAV = [
   { id: 'uzak', label: 'Uzak', short: 'Uzak', icon: 'cap', side: true },
   { id: 'ubs', label: 'UBS', short: 'UBS', icon: 'landmark', side: true },
   { id: 'uzakydb', label: 'UZAKYDB', short: 'YDB', icon: 'globe', side: true },
+  { id: 'arsiv', label: 'Ders Arşivi', short: 'Arşiv', icon: 'archive', side: true },
   // Ekstralar: telefonda alt çubukta yok (Menü'de); göze çarpsın diye renkli, dönen çerçeveyle (glow)
   { id: 'ekstra', label: 'Ekstralar', short: 'Ekstralar', icon: 'star', rare: true, side: true, glow: true, items: [
-    ['acilan', 'Açılan Dersler', 'book'], ['arsiv', 'Ders Arşivi', 'archive'], ['rezervasyon', 'Rezervasyon', 'door'], ['takvim', 'Akademik Takvim', 'calendar'], ['kadro', 'Akademik Kadro', 'users'],
+    ['acilan', 'Açılan Dersler', 'book'], ['rezervasyon', 'Rezervasyon', 'door'], ['takvim', 'Akademik Takvim', 'calendar'], ['kadro', 'Akademik Kadro', 'users'],
     ['yabanci-diller', 'Yabancı Diller', 'languages'], ['mevzuat', 'Mevzuat', 'scale'], ['duyurular', 'Öğrenci İşleri Duyuruları', 'megaphone'], ['cap', 'ÇAP/YAP - Başvurular', 'clipboard']] },
   { id: 'hakkinda', label: 'Hakkında ve SSS', short: 'Hakkında', icon: 'help', bottom: true, rare: true, side: true, items: [
     ['hakkimizda', 'Hakkımızda'], ['siteler', 'Okulun Siteleri'], ['sss', 'Sık Sorulan Sorular'], ['sorumluluk', 'Sorumluluk Reddi'], ['geri-bildirim', 'Geri Bildirim']] },
@@ -500,7 +501,7 @@ async function viewCourse(r, ctx) {
   const bar = `<div class="tabs">${avail.map(([id, label]) => `<a href="${base}/${id}" class="${id === tab ? 'on' : ''}">${label}${
     id === 'piazza' && c.piazza.fresh ? ` · ${c.piazza.fresh} yeni` : ''}</a>`).join('')}</div>`;
   const ars = await api('arsiv-ders?kod=' + encodeURIComponent(key)).catch(() => null);
-  const arsLink = ars?.dosya ? `<a class="btn ghost ar-ders" href="#/ekstra/arsiv/${esc(ars.id)}">${icon('archive')}Ders arşivi · ${ars.dosya} dosya</a>` : '';
+  const arsLink = ars?.dosya ? `<a class="btn ghost ar-ders" href="#/arsiv/${esc(ars.id)}">${icon('archive')}Ders arşivi · ${ars.dosya} dosya</a>` : '';
   const overview = async () => `<div class="card">${courseBody(await api('course?id=' + c.ortamId))}</div>`;
   let body;
   if (tab === 'tumu') {
@@ -2037,7 +2038,7 @@ async function viewUzak(r, ctx) {
 // ---------- Uzak (ana menü) sonu ----------
 
 // ---------- Ders Arşivi ----------
-// #/ekstra/arsiv[/<klasör>]: tobbetu.org/arsiv'in klasörleri (server/arsiv.mjs). Klasör canlı okunur; arama uygulamayla gelen dizinden.
+// #/arsiv[/<klasör>]: tobbetu.org/arsiv'in klasörleri (server/arsiv.mjs). Klasör canlı okunur; arama uygulamayla gelen dizinden.
 const ARSIV_URL = 'https://tobbetu.org/arsiv/';
 const BOLUM = { AIT: 'Atatürk İlkeleri ve İnkılap Tarihi', ALM: 'Almanca', BIL: 'Bilgisayar Mühendisliği', BMM: 'Biyomedikal Mühendisliği', ELE: 'Elektrik ve Elektronik Mühendisliği', END: 'Endüstri Mühendisliği', FIZ: 'Fizik', FRA: 'Fransızca',
   IKT: 'İktisat', ING: 'İngilizce', ISL: 'İşletme', ISP: 'İspanyolca', JAP: 'Japonca', KIM: 'Kimya', MAK: 'Makine Mühendisliği', MAT: 'Matematik', MBN: 'Malzeme Bilimi ve Nanoteknoloji Mühendisliği', OEG: 'Ortak Eğitim',
@@ -2054,14 +2055,14 @@ let arsivQ = '';
 const arsivDosya = f => { const zip = /\.zip$/i.test(f.ad);
   return `<div class="ar-f">${resItem({}, { id: f.id, name: f.ad, type: 'file', date: f.tarih }, '/api/file/arsiv?id=' + encodeURIComponent(f.id))}<span class="ar-ek">${
     zip ? `<button type="button" class="btn ghost" data-ar-zip="${esc(f.id)}" data-ad="${esc(f.ad)}">${icon('archive')}Açarak indir</button>` : ''}<a class="btn ghost" href="https://drive.google.com/file/d/${esc(f.id)}/view" target="_blank" rel="noopener">${icon('external')}Drive</a></span></div>`; };
-const arsivKlasor = (k, kok) => `<a class="card ar-k" href="#/ekstra/arsiv/${esc(k.id)}">${icon('folder')}<span class="ar-ad"><b>${esc(k.ad)}</b>${(kok ? BOLUM[k.ad] : k.ders) ? `<span class="muted small">${esc(kok ? BOLUM[k.ad] : k.ders)}</span>` : ''}</span>${
+const arsivKlasor = (k, kok) => `<a class="card ar-k" href="#/arsiv/${esc(k.id)}">${icon('folder')}<span class="ar-ad"><b>${esc(k.ad)}</b>${(kok ? BOLUM[k.ad] : k.ders) ? `<span class="muted small">${esc(kok ? BOLUM[k.ad] : k.ders)}</span>` : ''}</span>${
   k.dosya === null ? '' : `<span class="muted small ar-n">${k.dosya ? `${sayi(k.dosya)} dosya` : 'boş'}</span>`}</a>`;
 async function viewArsiv(r, ctx) {
   const id = r.param || '';
   const d = await api('arsiv' + (id ? '?id=' + encodeURIComponent(id) : ''));
   const son = d.yol.at(-1), ders = d.yol[1];
   if (arsivQ && ctx) ctx.after = () => arsivAra(id);
-  const kirinti = d.kok ? '' : `<nav class="ar-yol" aria-label="Klasör yolu"><a href="#/ekstra/arsiv">Ders Arşivi</a>${d.yol.map((y, i) => ` <span aria-hidden="true">›</span> ${i === d.yol.length - 1 ? `<span aria-current="page">${esc(y.ad)}</span>` : `<a href="#/ekstra/arsiv/${esc(y.id)}">${esc(y.ad)}</a>`}`).join('')}</nav>`;
+  const kirinti = d.kok ? '' : `<nav class="ar-yol" aria-label="Klasör yolu"><a href="#/arsiv">Ders Arşivi</a>${d.yol.map((y, i) => ` <span aria-hidden="true">›</span> ${i === d.yol.length - 1 ? `<span aria-current="page">${esc(y.ad)}</span>` : `<a href="#/arsiv/${esc(y.id)}">${esc(y.ad)}</a>`}`).join('')}</nav>`;
   const cok = d.toplam > d.enCok || d.toplamKlasor > d.enCokKlasor;
   const indir = d.kok || d.toplam < 2 ? '' : cok ? `<p class="muted small">Bu klasörde ${sayi(d.toplam)} dosya var. Toplu indirme için içinden bir ders ya da alt klasör aç (tek seferde en çok ${d.enCok} dosya).</p>`
     : `<div class="card ar-indir" data-id="${esc(id)}"><b>Hepsini indir <span class="muted">· ${sayi(d.toplam)} dosya${d.klasorler.length ? ', alt klasörlerle' : ''}</span></b>
@@ -2089,7 +2090,7 @@ async function arsivAra(id) {
   if (my !== arsivSeq || !s.isConnected) return;
   const l = j.sonuc ?? [];
   s.innerHTML = l.length ? `<p class="muted small">${l[0].eksik ? 'Bütün sözler bir arada bulunamadı; en yakın sonuçlar' : l.length >= 100 ? 'En ilgili 100 sonuç' : `${l.length} sonuç`}</p><div class="card ara-l">${l.map(x => araSatir(x, q)).join('')}</div>`
-    : `<div class="card msg">${esc(j.hata || `“${q}” arşivde${id ? ' bu klasörün altında' : ''} bulunamadı.`)}${id ? ' <a href="#/ekstra/arsiv">Bütün arşivde ara</a>' : ''}</div>`;
+    : `<div class="card msg">${esc(j.hata || `“${q}” arşivde${id ? ' bu klasörün altında' : ''} bulunamadı.`)}${id ? ' <a href="#/arsiv">Bütün arşivde ara</a>' : ''}</div>`;
 }
 $view.addEventListener('input', e => {
   if (!e.target.matches('[data-ar-q]')) return;
@@ -2173,7 +2174,7 @@ const SAYFA_K = { anasayfa: 'başlangıç özet home', sinav: 'vize final bütü
   'profil/bilgilerim': 'öğrenci numarası danışman bölüm sınıf kimlik', 'profil/notlar': 'harf notu puan başarı', 'profil/program': 'haftalık saat derslik', 'profil/ortalama': 'gno gano yano hesaplama simülasyon transkript plan hedef', 'profil/mufredat': 'zorunlu seçmeli kredi akts mezuniyet',
   'profil/ortak': 'staj oeg işyeri', 'profil/yabanci-dil': 'iyd almanca fransızca ispanyolca', 'profil/odeme': 'harç ücret burs taksit borç', 'profil/adres': 'telefon ev iletişim', 'donem/derslerim': 'aldığım dersler', 'donem/program': 'haftalık ders programı saat derslik bugün',
   'ekstra/acilan': 'şube ders programı oluştur kombinasyon çakışma plan kayıt hoca', 'ekstra/rezervasyon': 'kütüphane grup çalışma odası müzik stüdyosu', 'ekstra/takvim': 'kayıt haftası ekle sil son gün tatil dönem başlangıcı', 'ekstra/kadro': 'öğretim üyesi profesör ofis e-posta hoca',
-  'ekstra/yabanci-diller': 'hazırlık muafiyet almanca', 'ekstra/mevzuat': 'yönetmelik yönerge kural madde kanun', 'ekstra/duyurular': 'öğrenci işleri haber', 'ekstra/cap': 'çift anadal yandal staj öğrenim hareketliliği erasmus başvuru mezun', 'ekstra/arsiv': 'çıkmış sorular sınavlar notlar ödev lab kitap tobbetu bilgisayar topluluğu drive',
+  'ekstra/yabanci-diller': 'hazırlık muafiyet almanca', 'ekstra/mevzuat': 'yönetmelik yönerge kural madde kanun', 'ekstra/duyurular': 'öğrenci işleri haber', 'ekstra/cap': 'çift anadal yandal staj öğrenim hareketliliği erasmus başvuru mezun', arsiv: 'çıkmış sorular sınavlar notlar ödev lab kitap tobbetu bilgisayar topluluğu drive',
   'hakkinda/hakkimizda': 'sürüm güncelleme denetle açık kaynak github', 'hakkinda/sss': 'yardım soru', 'hakkinda/geri-bildirim': 'öneri hata bildir iletişim şikayet', 'hakkinda/siteler': 'bağlantılar adres', 'hakkinda/sorumluluk': 'koşullar gizlilik' };
 let araYerel = null;                       // { misafir, dizin }
 function araDizin() {
@@ -2924,11 +2925,11 @@ async function viewHome(r, ctx) {
       <div class="hc-h"><a href="${c.link}">${esc(c.title)}</a><a class="muted" href="${c.link}">Tümü →</a></div>
       <div class="hc-b">${homeData[c.id] ? c.body(homeData[c.id]) : '<p class="muted">Yükleniyor…</p>'}</div></section>`).join('')}</div>` +
     `<h2>Son kullanılanlar</h2><div class="chips">${shortcuts().map(([href, label]) => `<a class="chip" href="${esc(href)}">${esc(label)}</a>`).join('')}</div>` +
-    `<p class="muted small home-more">Diğer bölümler: <a href="#/ekstra/acilan">Ekstralar</a> · <a href="#/ekstra/arsiv">Ders Arşivi</a> · <a href="#/ekstra/mevzuat">Mevzuat</a> · <a href="#/ekstra/cap">ÇAP/YAP - Başvurular</a> · <a href="#/hakkinda/hakkimizda">Hakkında ve SSS</a></p>`;
+    `<p class="muted small home-more">Diğer bölümler: <a href="#/ekstra/acilan">Ekstralar</a> · <a href="#/arsiv">Ders Arşivi</a> · <a href="#/ekstra/mevzuat">Mevzuat</a> · <a href="#/ekstra/cap">ÇAP/YAP - Başvurular</a> · <a href="#/hakkinda/hakkimizda">Hakkında ve SSS</a></p>`;
 }
 
 function viewGuestHome() {
-  const links = [['#/ekstra/acilan', 'Açılan Dersler', 'book'], ['#/ekstra/arsiv', 'Ders Arşivi', 'archive'], ['#/ekstra/takvim', 'Akademik Takvim', 'calendar'], ['#/ekstra/kadro', 'Akademik Kadro', 'users'],
+  const links = [['#/ekstra/acilan', 'Açılan Dersler', 'book'], ['#/arsiv', 'Ders Arşivi', 'archive'], ['#/ekstra/takvim', 'Akademik Takvim', 'calendar'], ['#/ekstra/kadro', 'Akademik Kadro', 'users'],
     ['#/ekstra/mevzuat', 'Mevzuat', 'scale'], ['#/ekstra/duyurular', 'Duyurular', 'megaphone'], ['#/ekstra/yabanci-diller', 'Yabancı Diller', 'languages']];
   return header('Hoş geldin', 'Misafir olarak bakıyorsun') + araKisayol() +
     `<div class="card guest-card"><p style="margin-top:0">Giriş yapmadan okulun herkese açık bilgilerine bakabilirsin. Giriş yapınca notların, derslerin, sınavların, e-postaların ve bildirimlerin de burada olur.</p>
@@ -3809,7 +3810,7 @@ const views = {
   'profil/odeme': simpleView('odeme', 'Ödeme Bilgilerim'), 'profil/adres': viewAdres, 'ekstra/liste': viewEkstraListe, 'ekstra/acilan': viewAcilan, 'ekstra/takvim': viewTakvim,
   'ekstra/kadro': viewKadro, 'ekstra/rezervasyon': viewRezervasyon, 'ekstra/yabanci-diller': viewYabanciDiller,
   'ekstra/cap': viewBasvuru,
-  'ekstra/arsiv': viewArsiv, ara: viewAra, uzak: viewUzak,
+  arsiv: viewArsiv, ara: viewAra, uzak: viewUzak,
   ubs: viewUbs, uzakydb: viewUzakydb, webmail: viewWebmail, piazza: viewPiazza, hesap: viewHesap,
   'ekstra/mevzuat': viewMevzuat, 'ekstra/duyurular': viewMvDuyurular,
   'hakkinda/hakkimizda': viewHakkimizda, 'hakkinda/siteler': viewSiteler, 'hakkinda/sss': viewSss, 'hakkinda/sorumluluk': viewSorumluluk, 'hakkinda/geri-bildirim': viewGeriBildirim,
@@ -3822,12 +3823,13 @@ function viewEkstraListe({ group }) {
 }
 
 // Misafir: giriş yapmadan yalnızca kişisel olmayan bölümler (okulun herkese açık bilgileri ve uygulamayla gelen veri) kullanılır.
-const GUEST_EKSTRA = ['acilan', 'arsiv', 'takvim', 'kadro', 'yabanci-diller', 'mevzuat', 'duyurular'];
+const GUEST_EKSTRA = ['acilan', 'takvim', 'kadro', 'yabanci-diller', 'mevzuat', 'duyurular'];
 const GUEST_HAKKINDA = ['hakkimizda', 'siteler', 'sss', 'sorumluluk'];
 const isGuest = () => hasAccount === false && stored('misafir', false) === true;
 function navNow() {
   if (!isGuest()) return NAV;
-  return NAV.filter(n => ['anasayfa', 'ara', 'ekstra', 'hakkinda', 'hesap'].includes(n.id)).map(n =>
+  return NAV.filter(n => ['anasayfa', 'ara', 'arsiv', 'ekstra', 'hakkinda', 'hesap'].includes(n.id)).map(n =>
+    n.id === 'arsiv' ? { ...n, side: false } :
     n.id === 'ekstra' ? { ...n, side: false, list: true, items: n.items.filter(i => GUEST_EKSTRA.includes(i[0])) }
     : n.id === 'hakkinda' ? { ...n, label: 'Hakkında', side: false, items: n.items.filter(i => GUEST_HAKKINDA.includes(i[0])) }
     : n.id === 'hesap' ? { ...n, label: 'Giriş yap', short: 'Giriş', icon: 'login', side: false } : n);
@@ -3843,6 +3845,8 @@ function route() {
     location.replace(s === 'duyurular' ? `#/ekstra/duyurular${rest ? '/' + rest : ''}` : s === 'tumu' ? `#/ekstra/mevzuat/${rest ? 'belge/' + rest : 'tumu'}`
       : `#/ekstra/mevzuat${rest ? '/ara/' + rest : ''}`);
   }
+  // Ders Arşivi Ekstralar'dan ana menüye taşındı
+  if (/^#\/ekstra\/arsiv(\/|$)/.test(location.hash)) location.replace(location.hash.replace('#/ekstra/', '#/'));
   // Güncelleme bildirimine basıldı (#/guncelle): "Sonra" denmiş olsa da güncelleme kartı yeniden açılır, sayfa Ana Sayfa olur
   if (location.hash === '#/guncelle') {
     location.replace('#/anasayfa');
