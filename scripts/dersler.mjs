@@ -110,14 +110,27 @@ function mufredat($, dersEkle) {
       if (/seçmeli/i.test(metin) && metin.length > 60 && !/^\[/.test(metin)) kurallar.push(metin);
       continue;
     }
-    const r = x.r, bas = r.findIndex(c => /^(ders|dersin)\s*kodu$/.test(duz(c)));
+    const r = x.r, bas = r.findIndex(c => /^(ders|dersin|kurul|staj)\s*kodu$/.test(duz(c)));
+    if (bas >= 0 && /^(kurul|staj)/.test(duz(r[bas]))) {                       // Tıp: sınıf boyunca süren kurul ve stajlar; dönemi ve kredisi yazmaz (mevsim N)
+      tablo = { kod: bas, ad: bas + 1, kr: -1, ak: r.findIndex(c => /akts/.test(duz(c))), te: -1 };
+      mev = 'N';
+      continue;
+    }
+    const ek = /^\d{1,2}$/.test(r[0]) && /^(\d)\..*yıl$/i.exec(r.at(-1) ?? '');       // Tıp: [sıra, "AİT 201 Atatürk…", AKTS, Z, "1. yıl"]
+    if (ek && (kod(r[1]) || yer(r[1]))) {
+      const c = kod(r[1]), v = yer(r[1]), ad = c ? txt(r[1]).replace(/^\S+?\s?\d{3}[A-Z]?\s+/, '') : txt(r[1]).replace(/^\S+\s*(-\s*\d\s+)?/, '');
+      let d = s?.donemler.find(d => d[0] === +ek[1] && d[1] === 'N');
+      if (d) d[2].push([c ?? `${v.tip}${v.no ? ' ' + v.no : ''}`, ad, 0, sayi(r[2]) ?? 0]);
+      if (c) dersEkle(c, { n: ad, a: sayi(r[2]) });
+      continue;
+    }
     if (bas >= 0) {
       const ad = r.findIndex(c => /^(ders|dersin)\s*adi$/.test(duz(c))), kr = r.findIndex(c => /kredi/.test(duz(c)) && !/akts/.test(duz(c))), ak = r.findIndex(c => /akts|ects/.test(duz(c)));
       const te = r.findIndex(c => /^teori/i.test(c)), uy = r.findIndex(c => /^uygulama/i.test(c));
       tablo = { kod: bas, ad, kr: kr >= 0 ? kr : ak > 0 ? ak - 1 : -1, ak, te: kr < 0 && ak < 0 ? te : -1, uy };
       continue;
     }
-    if (/önkoşul/i.test(r.join(' '))) { tablo = null; mev = null; continue; }
+    if (/önkoşul/i.test(r.join(' '))) { tablo = null; mev = null; havuz = null; continue; }      // önkoşul tablosu ders listesi değildir
     const c = kod(r[0]), v = yer(r[0]) ?? (r[0] ? null : yer(r[1]));
     if (!c && !v) { if (process.env.AYRINTI) console.log('atlandı:', r.join(' | ').slice(0, 120)); continue; }
     const t = tablo ?? { kod: 0, ad: 1, kr: 2, ak: 3, te: -1 };
@@ -202,9 +215,9 @@ function icerikler($, dersEkle) {
 const dersler = {}, zorunlu = new Set();
 const temizOn = s => { const t = txt(s).replace(/^ön\s*koşul\s*:?\s*/i, '').replace(/^-$/, ''); return t.length > 1 && t.length < 160 ? t : ''; };
 const adDuzelt = s => {
-  let t = txt(s).replace(/\s*\((İng|ing|eng)\.?\)\s*$/i, '').replace(/[|:]+$/, '').trim();
+  let t = txt(s).replace(/\s*\((İng|ing|eng)\.?\)\s*$/i, '').replace(/\s*kredi\s*:.*$/i, '').replace(/\s*-\s*Seçmeli$/, '').replace(/\*+$/, '').replace(/[|:]+$/, '').trim();
   if (t === buyuk(t) && t.length > 4) t = t.toLocaleLowerCase('tr').replace(/(^|[\s(/-])(\p{L})/gu, (_, a, b) => a + b.toLocaleUpperCase('tr')).replace(/\b(Ve|İle|İçin)\b/g, z => z.toLocaleLowerCase('tr'));
-  t = t.replace(/\s(I{1,3}|Iv|Ii|Iii|Vı|Vıı)$/u, z => ' ' + z.trim().toUpperCase().replace(/İ/g, 'I'));
+  t = t.replace(/\s[IV][ıiv]{0,3}$/u, z => z.toUpperCase());                       // "Iı", "Iv" → "II", "IV"
   return t;
 };
 function dersEkle(c, b, mufredatta) {

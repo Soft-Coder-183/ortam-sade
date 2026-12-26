@@ -67,7 +67,9 @@ const SINAVLAR = [[-1, 'TAR101', '17:30', '19:00', 'Çevrimiçi', 'Çevrimiçi']
   [4, 'BIL212', '10:00', '11:30', 'Amfi 1 · Amfi 2', 'Yüz Yüze'], [7, 'BIL245', '13:00', '14:30', '204', 'Yüz Yüze'],
   [9, 'BIL214', '18:30', '20:30', 'Amfi 2', 'Yüz Yüze'], [11, 'BIL265', '10:00', '12:00', '301 · 302', 'Yüz Yüze']];
 const exams = () => ({ active: { kind: 'ara', label: 'Ara Sınav' }, exams: SINAVLAR.map(([n, k, start, end, room, type]) =>
-  ({ code: ders(k).kod, name: ders(k).ad, dateText: tarih(n), ts: gun(n), room, start, end, type, proctor: 'Var' })) });
+  ({ code: ders(k).kod, name: ders(k).ad, dateText: tarih(n), ts: gun(n), room, start, end, type, proctor: 'Var' })), gecmis: [{ ad: 'Önceki dönem', label: 'Final',
+  exams: [[-96, 'MAT 102', 'Matematik II', '10:00', '12:00', 'Amfi 1'], [-93, 'FİZ 102', 'Fizik II', '13:00', '15:00', 'Amfi 3']].map(([n, code, name, start, end, room]) =>
+    ({ code, name, dateText: tarih(n), ts: gun(n), room, start, end, type: 'Yüz Yüze', proctor: 'Var' })) }] });
 
 // ---------- notlar, transkript, müfredat, plan ----------
 const GECMIS = [

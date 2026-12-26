@@ -29,6 +29,7 @@ import * as arsiv from './arsiv.mjs';
 import * as arama from './ara.mjs';
 import * as dersler from './dersler.mjs';
 import * as gecmis from './ders-gecmisi.mjs';
+import * as sinavArsivi from './sinav-arsivi.mjs';
 import * as katki from './ders-katki.mjs';
 
 const CACHE_DIR = '.cache/api';
@@ -70,7 +71,7 @@ const routes = {
   bilgilerim: ['ortam', ortam.bilgilerim], notlar: ['ortam', ortam.notlar], mufredat: ['ortam', ortam.mufredat],
   ortak: ['ortam', ortam.ortak], 'yabanci-dil': ['ortam', ortam.yabanciDil], odeme: ['ortam', ortam.odeme], adres: ['ortam', ortam.adresIletisim],
   courses: ['ortam', ortam.courses], course: ['ortam', q => ortam.course(q.get('id'))], schedule: ['ortam', ortam.schedule],
-  exams: ['ortam', ortam.exams], cap: ['ortam', ortam.cap],
+  exams: ['ortam', sinavlar], cap: ['ortam', ortam.cap],
   'ortam-acilan': ['ortam', ortam.offered],                 // dönemde açılan dersler (kodlar, ders veren öğretim elemanları)
   // Okulun herkese açık sitesi (giriş gerekmez): akademik takvim, fakülte/bölüm listesi, akademik kadro dizini
   'etu-takvim': ['etu', etu.calendar], 'etu-fakulteler': ['etu', etu.faculties], 'etu-kadro': ['etu', etu.staffIndex],
@@ -186,6 +187,12 @@ async function gecmisiIsle() {
   return gecmis.oku();
 }
 
+// Sınav takvimi + saklanan sınav yerleri (server/sinav-arsivi.mjs)
+async function sinavlar() {
+  const onceki = (await cached('exams').catch(() => null))?.data ?? null;
+  return sinavArsivi.ekle(await ortam.exams(), { onceki, sor: ortam.sinavTakvimi });
+}
+
 // Bir siteye girildi: "oturum kapalı" işareti kalkar, o site kapalıyken eksik kalan birleşik ekranlar bir sonraki açılışta yenilenir.
 function signedIn(site) {
   needLogin.delete(site);
@@ -203,6 +210,7 @@ async function claimOwner(email, results = {}) {
   await Promise.all(Object.keys(SITES).filter(s => !results[s]?.ok).map(s => dropSession(s)));
   await invalidate('');
   await gecmis.sil();
+  await sinavArsivi.sil();
   await notify.reset();
 }
 

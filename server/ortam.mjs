@@ -228,7 +228,11 @@ export async function exams() {
   }
   open ??= filled ?? empty;
   if (!open) return { active: null, message: 'Şu an dönemi açık bir sınav takvimi yok.', exams: [] };
-  const { e, $ } = open;
+  return takvim(open);
+}
+// Tek bir takvim, "açık olan" seçimi yapılmadan (server/sinav-arsivi.mjs: kapanmadan önceki yerler); kapalıysa null
+export const sinavTakvimi = async kind => { const x = await tryExam(EXAMS.find(e => e.kind === kind)); return x?.rows ? takvim(x) : null; };
+function takvim({ e, $ }) {
   const t = $('#kt_content table').first();
   const stamps = t.find('tbody tr').map((_, tr) => rowDay($, tr)).get();
   const pick = (r, ...keys) => { const k = Object.keys(r).find(h => keys.some(x => h.includes(x))); return k ? r[k] : ''; };

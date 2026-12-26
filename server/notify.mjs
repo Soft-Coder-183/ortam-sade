@@ -17,6 +17,7 @@ import * as webmail from './webmail.mjs';
 import * as credentials from './credentials.mjs';
 import * as etu from './etu.mjs';
 import * as ortam from './ortam.mjs';
+import * as sinavArsivi from './sinav-arsivi.mjs';
 import * as vault from './vault.mjs';
 
 const FILE = '.cache/notify.json';
@@ -253,6 +254,7 @@ async function checkTakvim() {
   // (Ara Sınav / Final / Bütünleme, hangisi açıksa) göre her sınav için bir kez, son 24 saat içinde hatırlatılır.
   try {
     const e = await ortam.exams();
+    await sinavArsivi.ekle(e).catch(() => {});                        // Sınav Takvimi hiç açılmasa da yerler saklansın
     for (const x of e.exams ?? []) {
       const [h, m] = String(x.start || '').split(':').map(Number);
       if (!x.ts || !Number.isFinite(h)) continue;

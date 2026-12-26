@@ -329,6 +329,18 @@ body.pv-open { overflow: hidden; }
   .pv-tools button, .pv-dl { min-width: 34px; padding: 0 9px; }
 }
 
+/* Tablo görüntüleyici (tablo.js): Excel ve CSV; başlık satırı ile satır numaraları kaydırırken yerinde kalır */
+#tbv { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--bg); }
+.tb-sayfa { display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--card); }
+.tb-sayfa button { flex: none; min-height: 36px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; }
+.tb-sayfa button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tb-not { margin: 0; padding: 8px 12px; } .tb-ic { flex: 1; overflow: auto; outline: none; }
+.tb { width: max-content; border-collapse: separate; border-spacing: 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.tb th, .tb td { padding: 5px 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.tb td { background: var(--card); max-width: 34ch; min-width: 3ch; overflow-wrap: anywhere; white-space: pre-line; } .tb td.n { text-align: right; white-space: nowrap; }
+.tb th { background: var(--gray-soft); color: var(--gray-ink); font-weight: 600; font-size: .8rem; text-align: center; }
+.tb thead th { position: sticky; top: 0; z-index: 2; } .tb tbody th { position: sticky; left: 0; z-index: 1; } .tb thead th:first-child { left: 0; z-index: 3; }
+
 /* PDF metin katmanı: pdf.js TextLayer'ın ihtiyaç duyduğu kurallar (pdfjs-dist/web/pdf_viewer.css'ten). Metin görünmez ama
    seçilebilir; kopyalama ve tarayıcının sayfada bul (Ctrl+F) özelliği çizili sayfalarda çalışır. */
 .pv-page .textLayer { position: absolute; inset: 0; overflow: clip; opacity: 1; line-height: 1; text-align: initial; letter-spacing: normal; word-spacing: normal;
@@ -1442,7 +1454,7 @@ table.t.sess .btn { margin: 0; min-height: 30px; padding: 3px 10px; font-size: .
 .pz-old > summary::-webkit-details-marker { display: none; }
 .pz-old > summary .chev { display: inline-block; width: 1em; text-align: center; font-size: 1.3rem; line-height: 1; transition: transform .15s; color: var(--muted); }
 .pz-old[open] > summary .chev { transform: rotate(90deg); }
-.pz-old > .list { margin-top: 8px; }
+.pz-old > .list { margin-top: 8px; } .pz-old > h2 { font-size: 1rem; margin: 14px 0 0; }
 /* PDF: belgede arama */
 .pv-find { display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
 .pv-find[hidden] { display: none; }

@@ -49,11 +49,13 @@ export function durum(k, mevsim) {
   const son = acik.length ? `son açıldığı ${MEVSIM[mevsim]}: ${donemAdi(acik[0])}` : '';
   const simdi = Math.max(...Object.keys(d.acildi['MAT 101'] ?? { '2026G': 1 }).map(x => +x.slice(0, 4)));
   if (z.length) return { s: 'b', neden: `Müfredatta ${MEVSIM[mevsim]} döneminde (${[...new Set(z.map(y => y.bolum))].slice(0, 2).join(', ')})` };
+  const n = (yerler().get(k)?.zorunlu ?? []).find(y => y.mevsim === 'N');
   if (c?.[mevsim] === 'A') return { s: 'b', neden: `Bölümün çizelgesinde her ${MEVSIM[mevsim]}` };
   if (acik.length >= 3 && +acik[0].slice(0, 4) >= simdi - 2) return { s: 'b', neden: `${MEVSIM[mevsim]} döneminde en az ${acik.length} kez açılmış, ${son}` };
   if (c?.[mevsim]) return { s: 'o', neden: c[mevsim] === 'T' ? `${MEVSIM[mevsim]} döneminde tekrar dersi olarak açılıyor` : `${MEVSIM[mevsim]} döneminde gerek görülürse açılıyor` };
   if (acik.length) return { s: 'o', neden: `Daha önce açılmış, ${son}` };
   if (c) return { s: 'x', neden: `Bölümün çizelgesinde ${MEVSIM[mevsim]} dönemi yok` };
+  if (n && /^TIP /.test(k)) return { s: '?', neden: `${n.bolum} ${n.yil}. sınıf; dönemi okulun sayfasında yazmıyor` };
   return { s: '?', neden: 'Bu dönem için bilgi yok' };
 }
 

@@ -740,7 +740,7 @@ async function openMpage(link) {
   }
 }
 
-// Dosya: PDF uygulamanın görüntüleyicisinde açılır, diğerleri indirilir.
+// Dosya: PDF, Excel ve CSV uygulamada açılır (pdfview.js, tablo.js), diğerleri indirilir.
 async function showFile(src, title, kind) {
   if (kind === 'pdf' || /\.pdf$/i.test(title || '')) return showPdf(src, title);
   try {
@@ -748,7 +748,9 @@ async function showFile(src, title, kind) {
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.error || 'Dosya alınamadı'), { drive: j.drive }); }
     const name = decodeURIComponent(r.headers.get('X-File-Name') || '') || title || 'dosya';
     if (/pdf/i.test(r.headers.get('Content-Type') || '')) return showPdf(src, name);
-    const url = URL.createObjectURL(await r.blob());
+    const blob = await r.blob();
+    if (/\.(xlsx|xlsm|csv)$/i.test(name)) try { return await (await import('./tablo.js')).tabloAc(blob, name); } catch (e) { toast(`${e.message}. Dosya indiriliyor.`); }
+    const url = URL.createObjectURL(blob);
     const a = Object.assign(document.createElement('a'), { href: url, download: name });
     document.body.append(a);
     a.click();
@@ -812,23 +814,27 @@ function examUrgency(x, now = Date.now()) {
 // Başlık hangi sınav döneminde olunduğunu söyler: "Sınav Takvimi (Ara Sınav)"
 async function viewSinav() {
   const e = await api('exams');
-  if (!e.active) return header('Sınav Takvimi') + `<div class="card msg">${esc(e.message)}</div>`;
-  const now = Date.now();
+  const now = Date.now(), eski = e.gecmis ?? [];
+  // Takvimi kapanan sınavlar: yerleri sonraki dönem bitene kadar durur (server/sinav-arsivi.mjs)
+  const onceki = !eski.length ? '' : `<details class="pz-old" data-keep="sinav-old"${e.active ? '' : ' open'}><summary><span class="chev">›</span>Önceki sınavlar <span class="muted">(${eski.reduce((a, g) => a + g.exams.length, 0)})</span></summary>
+    ${eski.map(g => `<h2>${esc(g.ad)} · ${esc(g.label)}</h2><div class="list xlist">${g.exams.map(x => sinavSatiri(x, now)).join('')}</div>`).join('')}</details>`;
+  if (!e.active) return header('Sınav Takvimi') + `<div class="card msg">${esc(e.message)}</div>` + onceki;
   const next = e.exams.find(x => examAt(x, x.end) > now);
   const left = e.exams.filter(x => examAt(x, x.end) > now).length;
   // Her sınav tek satır: tarih (gün adıyla), ders kodu, adı, saat, yer, kalan süre. Yüz yüze dışındaki sınav türü küçük etiketle.
-  return header(`Sınav Takvimi (${e.active.label})`, `${e.exams.length} sınav · ${left ? `${left} sınav kaldı` : 'hepsi bitti'}`) + `<div class="list xlist">${e.exams.map(x => {
-    const [dd, mm] = x.dateText.split('.');
-    const wd = x.ts ? new Date(x.ts).toLocaleDateString('tr-TR', { weekday: 'short', timeZone: 'Europe/Istanbul' }) : '';
-    const other = x.type && !/yüz\s*yüze/i.test(x.type);
-    return `<div class="card exam xrow ${x === next ? 'next' : ''} ${examAt(x, x.end) < now ? 'past' : ''}">
+  return header(`Sınav Takvimi (${e.active.label})`, `${e.exams.length} sınav · ${left ? `${left} sınav kaldı` : 'hepsi bitti'}`) + `<div class="list xlist">${e.exams.map(x => sinavSatiri(x, now, x === next)).join('')}</div>` + onceki;
+}
+function sinavSatiri(x, now, next = false) {
+  const [dd, mm] = x.dateText.split('.');
+  const wd = x.ts ? new Date(x.ts).toLocaleDateString('tr-TR', { weekday: 'short', timeZone: 'Europe/Istanbul' }) : '';
+  const other = x.type && !/yüz\s*yüze/i.test(x.type);
+  return `<div class="card exam xrow ${next ? 'next' : ''} ${examAt(x, x.end) < now ? 'past' : ''}">
       <div class="date"><b>${dd}</b><span>${MONTHS[mm - 1] ?? ''}${wd ? `<i class="wd">${esc(wd)}</i>` : ''}</span></div>
       <div class="x-code">${esc(x.code)}</div>
       <div class="x-name">${esc(x.name)}${other ? ` <span class="x-type">${esc(x.type)}</span>` : ''}</div>
       <div class="x-time">${icon('clock')}<span>${esc(x.start)}–${esc(x.end)}</span></div>
       <div class="x-room">${icon('pin')}<span>${esc(x.room || 'Yer belli değil')}</span></div>
       <span class="pill ${examUrgency(x, now)}">${examRel(x, now)}</span></div>`;
-  }).join('')}</div>`;
 }
 
 // ---------- Profil ----------
@@ -1092,7 +1098,7 @@ function planBody() {
     const delta = g ? gnoCur - gnoOf(without) : NaN;
     const prev = c.prev ? `<span class="plan-prev" title="Tekrar: GNO'da son not geçerli">önceki ${gradeChip(c.prev.grade)}</span>` : '';
     const not = c.posted ? `<span class="pill ${c.posted === 'FF' ? 'bad' : 'ok'}">Notun açıklandı: ${esc(c.posted)}</span>`
-      : c.bekleyen === 'FF' ? '<span class="pill warn">FF, bütünleme bekleniyor</span>' : c.bekleyen ? `<span class="pill warn">${esc(c.bekleyen)}${c.bekleyen === 'E' ? ' (eksik)' : ''}, not bekleniyor</span>` : '';
+      : /^F|^B[UÜ]T/.test(c.bekleyen) ? `<span class="pill warn">${esc(c.bekleyen)}, bütünleme bekleniyor</span>` : c.bekleyen ? `<span class="pill warn">${esc(c.bekleyen)}${c.bekleyen === 'E' ? ' (eksik)' : ''}, not bekleniyor</span>` : '';
     return `<tr><td><b>${esc(c.code)}</b> ${prev} ${not}<div class="muted small">${esc(c.name)}</div></td><td class="n">${c.credit}</td>
       <td>${gradeSelect(`data-plan-cur="${esc(c.code)}"`, g)}</td><td class="n plan-delta ${planYon(delta)}">${g ? signed(delta) : ''}</td></tr>`;
   }).join('');
@@ -2273,6 +2279,18 @@ $view.addEventListener('input', e => {
 
 // ---------- Uzak (ana menü) ----------
 // #/uzak → dersler ve yaklaşan etkinlikler (tek istek); #/uzak/<ders>[/<etkinlik>] → dersin içeriği (Derslerim'deki Uzak sekmesiyle aynı).
+// Ders geçmiş dönemden mi? Moodle'daki bitiş tarihi derslerin son günüdür; dönem finaller ve bütünlemeler de bitince, yani sonraki
+// dönemin dersleri başlayınca biter (Güz 11 Ocak, Bahar 10 Mayıs, Yaz 14 Eylül). Kategoriden mevsim, bitişten yıl alınır.
+const UZAK_SON = { Güz: [0, 11], Bahar: [4, 10], Yaz: [8, 14] };
+function uzakBitti(c, now = Date.now()) {
+  if (!c.end || c.end >= now) return false;
+  const m = UZAK_SON[/Güz|Bahar|Yaz/.exec(c.category)?.[0]];
+  if (!m) return true;
+  const y = new Date(c.end).getUTCFullYear(), son = [y - 1, y, y + 1].map(z => Date.UTC(z, ...m)).sort((a, b) => Math.abs(a - c.end) - Math.abs(b - c.end))[0];
+  return now >= son;
+}
+// Uzak'ın (Moodle) "tamamlandı" işaretleri: açılan ya da işaretlenen etkinliklerin oranı; notla ilgisi yoktur, işareti olmayan derste çıkmaz
+const uzakIlerleme = c => (c.progress === null ? '' : `<span class="pill gray" title="Uzak'ta tamamlandı işareti alan etkinliklerin oranı. Notla ilgisi yok.">Etkinlikler %${c.progress}</span>`);
 async function viewUzak(r, ctx) {
   const u = await api('uzak');
   if (r.param) {
@@ -2281,9 +2299,9 @@ async function viewUzak(r, ctx) {
     if (item) ctx.after = () => setTimeout(() => focusCourseItem('uzak', {}, item), 0);
     return '<p><a href="#/uzak">← Bütün dersler</a></p>' + header(c.name, c.category || '') + await courseUzak({ uzak: { id: c.id } });
   }
-  const now = Date.now(), old = u.courses.filter(c => c.end && c.end < now), act = u.courses.filter(c => !old.includes(c));
+  const now = Date.now(), old = u.courses.filter(c => uzakBitti(c, now)), act = u.courses.filter(c => !old.includes(c));
   const row = c => `<a class="card course-row" href="#/uzak/${esc(c.id)}"><span><b>${esc(c.name)}</b> <span class="muted small">${esc(c.category)}</span></span>
-    <span class="badges">${c.progress !== null ? `<span class="pill gray">%${c.progress} tamamlandı</span>` : ''}${icon('chevron-right', 'go')}</span></a>`;
+    <span class="badges">${uzakIlerleme(c)}${icon('chevron-right', 'go')}</span></a>`;
   const ev = (u.events ?? []).slice(0, 8).map(x => {
     const cm = /\/mod\//.test(x.url || '') && x.url.match(/[?&]id=(\d+)/)?.[1];
     return `<div class="mi"><a class="mi-main uz-ev" href="#/uzak/${esc(x.courseId)}${cm ? '/' + cm : ''}">${icon(MOD_ICON[x.module] || 'clock')}<span><b>${esc(x.name)}</b> <span class="muted small">${esc(x.course)}</span></span>
@@ -2365,7 +2383,7 @@ function dbDagilim(d) {
 const dbDonem = t => `<li><div class="db-d"><b>${esc(t.ad)}</b>${t.hocalar.length ? `<span class="db-hoca">${esc(t.hocalar.join(', '))}</span>` : ''}${t.ort ? `<span class="pill gray" title="Geçme ortalaması">Ort. ${esc(dbOrt(t.ort))}</span>` : ''}</div>${t.d ? dbDagilim(t.d) : ''}</li>`;
 function dbMufredat(d) {
   const z = new Map(), s = new Map(), ekle = (m, k, v) => m.set(k, [...new Set([...(m.get(k) ?? []), v])]);
-  for (const x of d.zorunlu) ekle(z, `${x.yil}. yıl ${DB_MEVSIM[x.mevsim]}${x.eski ? ' (eski müfredat)' : ''}`, x.bolum);
+  for (const x of d.zorunlu) ekle(z, `${x.yil}. ${x.mevsim === 'N' ? 'sınıf' : `yıl ${DB_MEVSIM[x.mevsim]}`}${x.eski ? ' (eski müfredat)' : ''}`, x.bolum);
   for (const x of d.secmeli) ekle(s, (DB_TIP[x.tip] ?? 'Seçmeli') + (x.ad ? ` · ${x.ad}` : ''), x.bolum);
   if (!z.size && !s.size) return '';
   const satir = ([k, l]) => `<div><dt>${esc(k)}</dt><dd>${esc(l.join(', '))}</dd></div>`;
@@ -3005,7 +3023,7 @@ async function viewUzakydb(r, ctx) {
   }
   return header('UZAKYDB', 'Yabancı Diller') + `<div id="ydb-extra"></div>` +
     `<h2>Derslerim</h2><div class="list">${y.courses.map(c => `<a class="card course-row" href="#/uzakydb/${c.id}"><span><b>${esc(c.name)}</b>
-      <span class="muted small">${esc(c.category)}</span></span><span class="badges">${c.progress !== null ? `<span class="pill gray">%${c.progress} tamamlandı</span>` : ''}</span></a>`).join('')
+      <span class="muted small">${esc(c.category)}</span></span><span class="badges">${uzakIlerleme(c)}</span></a>`).join('')
       || '<div class="card msg">Ders yok.</div>'}</div>`;
 }
 
