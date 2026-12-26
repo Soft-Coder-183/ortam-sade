@@ -4001,8 +4001,10 @@ async function render(quiet = false, tries = 0) {
 }
 
 // Giriş düğmesi her yerde aynı görünür: dolu mavi, giriş simgeli. small: satır içinde (tablo, küçük not) kullanılan dar hâli.
-const loginButton = (label, site, small = false) =>
-  `<button type="button" class="btn primary login${small ? ' sm' : ''}" data-login="${esc(site)}">${icon('login')}${esc(label)}</button>`;
+const loginButton = (label, site, small = false) => {
+  if (site === 'ortam' && hasAccount) queueMicrotask(ortamHazirla);        // basılınca açılacak sayfa şimdiden hazırlansın
+  return `<button type="button" class="btn primary login${small ? ' sm' : ''}" data-login="${esc(site)}">${icon('login')}${esc(label)}</button>`;
+};
 // Oturumu kapalı bir sitenin içeriği yerine: kilit simgesi, kısa açıklama, giriş düğmesi. mini: kart ve açılır bölüm içindeki tek satırlık hâli.
 const loginGate = (site, siteName = SITE_NAMES[site] || site, mini = false) => `<div class="gate${mini ? ' mini' : ''}"><span class="gate-ic">${icon('lock')}</span>
   <div class="gate-t"><b>${esc(siteName)} oturumu kapalı</b>${mini ? '' : '<p>Giriş yapınca burada görünür.</p>'}</div>
@@ -4254,6 +4256,13 @@ setTimeout(preparePlan, 15_000);
 let welcomeStep = 1;
 let hasAccount = null;       // kayıtlı giriş bilgisi var mı (firstRun öğrenir; giriş ve "Kayıtlı bilgileri sil" günceller)
 let loginReturn = null;      // giriş ekranına bir "Giriş yap" düğmesinden gelindiyse giriş bitince dönülecek sayfa
+// Ortam'ın giriş sayfası, daha düğmeye basılmadan arka planda hazırlanır; pencere açılınca bilgiler beklemeden yazılır
+let hazirlandi = 0;
+function ortamHazirla() {
+  if (Date.now() - hazirlandi < 9 * 60_000) return;
+  hazirlandi = Date.now();
+  post('/api/hazirla').catch(() => {});
+}
 function openLoginScreen(from = null) {
   loginReturn = from && !/^#\/(giris|hos-geldin|hesap)/.test(from) ? from : null;
   welcomeStep = 2;
@@ -4342,7 +4351,7 @@ function renderWelcome() {
         <div id="ig-out" aria-live="polite"></div>
       </form>
       ${welcomeBack}`) + `</section>`;
-  if (welcomeStep === 2) document.querySelector('#ilk-giris input[name=email]')?.focus();
+  if (welcomeStep === 2) { ortamHazirla(); document.querySelector('#ilk-giris input[name=email]')?.focus(); }
 }
 $view.addEventListener('click', e => {
   if (e.target.closest('[data-wc-login]')) return openLoginScreen('');
@@ -4375,7 +4384,7 @@ $view.addEventListener('submit', async e => {
   btn.innerHTML = icon('loader', 'spin') + 'Bütün sitelere giriş yapılıyor…';
   show(s => (s === 'ortam' ? pill('gray', ortamWait) : s === 'uzakydb' ? pill('gray', 'açınca girilir') : pill('gray', 'giriş yapılıyor…')));
   const sites = Object.fromEntries(SITE_ORDER.map(s => [s, d.get('site-' + s) || '']).filter(([, v]) => v));
-  const r = await post('/api/account/login', { email: d.get('email'), password: d.get('password'), sites, remember: phone || d.get('remember') === 'on' }).catch(() => null);
+  const r = await post('/api/account/login', { email: d.get('email'), password: d.get('password'), sites, remember: phone || d.get('remember') === 'on', ortam: true }).catch(() => null);
   const j = r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' };
   const res = j.results || {};
   const line = s => (res[s] ? (res[s].ok ? pill('ok', 'girildi') : res[s].later ? pill('gray', 'açınca girilir') : res[s].rejected ? pill('bad', 'şifre kabul edilmedi') : pill('warn', res[s].error || 'girilemedi')) : '');

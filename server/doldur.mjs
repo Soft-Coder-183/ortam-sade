@@ -20,6 +20,7 @@ export function doldur(a) {
   if (!w.bitti) {
     if (!u.value) yaz(u, a.user);
     if (!p.value) yaz(p, a.password);
+    if (!w.gor) { w.gor = 1; p.scrollIntoView({ block: 'center' }); }        // telefonda form resmin altında kalıyor: dolan alanlar görünsün
     if (document.readyState === 'complete') w.bitti = 1;
   }
   if (!u.value || !p.value) return 'dolu';

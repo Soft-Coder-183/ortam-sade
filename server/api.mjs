@@ -3,7 +3,7 @@
 // Daha önce açılmış bir ekranın son verisi anında döner, yenisi arka planda çekilir (X-Refreshing başlığı).
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { SITES, LoginRequired, login, keepAlive, getPage, isAlive, knownAlive, logout, dropSession, sessionInfo, openPage, want } from './session.mjs';
+import { SITES, LoginRequired, login, keepAlive, getPage, isAlive, knownAlive, logout, dropSession, sessionInfo, openPage, want, prepare as ortamHazirla } from './session.mjs';
 import * as vault from './vault.mjs';
 import * as settings from './settings.mjs';
 import crypto from 'node:crypto';
@@ -245,6 +245,9 @@ export const hooks = { shutdown: () => {} };
 
 // Giriş penceresinde kullanıcı bilgilerini kendisi yazdıysa: kayıtlı bilgi yoksa bunlarla diğer bütün sitelere de girilir
 // (Hesap'taki tek girişle aynı); başka şifre yazdıysa yalnızca o siteye özel şifre olarak saklanır.
+const fillOf = (c, site) => (c ? { user: SITES[site].user === 'local' ? c.email.split('@')[0] : c.email, password: credentials.passwordFor(c, site) } : null);
+// İlk girişte diğer siteler sürerken açılan Ortam penceresi: { email, at, sonuc }. Arayüzün ardından gelen /api/login isteği bunu bekler.
+let erkenOrtam = null;
 async function adoptTyped(site, r) {
   const typed = r?.typed;
   const email = String(typed?.user || '').trim().toLowerCase();
@@ -490,7 +493,7 @@ export async function handleApi(req) {
   }
   if (name === 'account/login' && req.method === 'POST') {
     try {
-      const { email, password, sites = {}, remember } = await readJson(req);
+      const { email, password, sites = {}, remember, ortam } = await readJson(req);
       const mail = String(email || '').trim().toLowerCase();
       // Şifre boş bırakılırsa (aynı e-posta için) kayıtlı şifre kullanılır; siteye özel şifreler yalnızca girilenlerle güncellenir.
       const saved = credentials.get()?.email === mail ? credentials.get() : null;
@@ -498,13 +501,25 @@ export async function handleApi(req) {
       if (!/^[^@\s]+@etu\.edu\.tr$/i.test(mail) || !main) return send(400, { error: 'E-posta (isim@etu.edu.tr) ve şifre gerekli' });
       const merged = { ...(saved?.sites ?? {}) };
       for (const [k, v] of Object.entries(sites || {})) if (SITES[k] && typeof v === 'string' && v) merged[k] = v;
-      const r = await autologin.loginAll({ email: mail, password: main, sites: merged }, remember !== false);
+      const creds = { email: mail, password: main, sites: merged };
+      // Cihazda başka öğrencinin verisi varsa önce o temizlenir (claimOwner pencerenin çerezlerini de siler): pencere erken açılmaz
+      const sahip = (await vault.read(OWNER_FILE).catch(() => null))?.email;
+      erkenOrtam = null;
+      const ilk = ortam === true && (!sahip || sahip === mail) ? () => {
+        const sonuc = login('ortam', fillOf(creds, 'ortam'));
+        sonuc.catch(() => {});
+        erkenOrtam = { email: mail, at: Date.now(), sonuc };
+      } : null;
+      const r = await autologin.loginAll(creds, remember !== false, ilk);
       if (r.saved) await claimOwner(mail, r.results);
+      if (r.saved && ortam === true && !erkenOrtam) ortamHazirla('ortam');
       for (const [site, x] of Object.entries(r.results)) if (x.ok) signedIn(site);
       if (r.results.webmail?.ok) notify.flushMail();          // girişten önce gönderilemeyen bildirim e-postaları
       return send(200, r);
     } catch (e) { return send(500, { error: e.message }); }
   }
+  // Ortam giriş sayfası arka planda hazırlanır (giriş formu ya da "Giriş yap" düğmesi göründüğünde)
+  if (name === 'hazirla' && req.method === 'POST') { ortamHazirla('ortam'); return send(200, { ok: true }); }
   if (name === 'account/forget' && req.method === 'POST') { await credentials.forget(); return send(200, { ok: true }); }
 
   // Tek site girişi: kayıtlı bilgiyle doğrudan girilebiliyorsa pencere açılmaz; yoksa giriş penceresi açılır.
@@ -516,14 +531,16 @@ export async function handleApi(req) {
       return send(409, { error: 'Önce Hesap ekranından e-posta ve şifrenizi girin.', account: true });
     // Pencereyle girişte kayıtlı bilgiler forma doldurulur (Ortam; UBS doğrulama kodu isterse)
     const c = credentials.get();
-    const fill = c ? { user: SITES[site].user === 'local' ? c.email.split('@')[0] : c.email, password: credentials.passwordFor(c, site) } : null;
+    const fill = fillOf(c, site);
+    const erken = site === 'ortam' && erkenOrtam?.email === c?.email && Date.now() - erkenOrtam.at < 10 * 60_000 ? erkenOrtam.sonuc : null;
+    if (site === 'ortam') erkenOrtam = null;
     try {
       if (autologin.supports(site)) {
         const r = await autologin.loginSite(site, c);
         // Site doğrulama kodu isterse kod çözülmez: okulun giriş sayfası pencerede açılır, bilgiler doldurulur, kodu kullanıcı girer.
         if (r.captcha) await adoptTyped(site, await login(site, fill));
         else if (!r.ok) return send(r.rejected ? 403 : 502, { error: r.rejected ? 'Şifre kabul edilmedi. Hesap sayfasından bilgilerinizi güncelleyin.' : r.error, rejected: !!r.rejected });
-      } else await adoptTyped(site, await login(site, fill));
+      } else await adoptTyped(site, await (erken ?? login(site, fill)));
       signedIn(site);
       return send(200, { ok: true });
     } catch (e) { return send(500, { error: 'Giriş tamamlanmadı: ' + e.message.split('\n')[0] }); }
@@ -535,7 +552,7 @@ export async function handleApi(req) {
     const p = url.searchParams.get('path') || '/';
     if (!SITES[site] || !p.startsWith('/') || p.startsWith('//')) return send(400, { error: 'Geçersiz sayfa' });
     const c = credentials.get();
-    const fill = c ? { user: SITES[site].user === 'local' ? c.email.split('@')[0] : c.email, password: credentials.passwordFor(c, site) } : null;
+    const fill = fillOf(c, site);
     try { await openPage(site, p, fill); }
     catch (e) { return send(500, { error: 'Pencere açılamadı: ' + e.message.split('\n')[0] }); }
     if (site === 'ortam') { await invalidate('ortam-duyuru'); await invalidate('notlar'); }

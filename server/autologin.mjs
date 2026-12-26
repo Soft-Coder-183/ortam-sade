@@ -109,10 +109,15 @@ const late = site => new Promise(r => setTimeout(r, LOGIN_WAIT, { ok: false, err
 // Giriş ekranından: doğrudan girilebilen tüm sitelere paralel giriş. Bilgiler en az bir sitede kabul edildiyse kaydedilir
 // (hiçbir siteye ulaşılamadıysa kaydedilmez: ekran "olmadı" derken uygulama kendini girilmiş sayıyordu).
 // Yalnızca kullanılınca girilen siteler (UZAKYDB) burada denenmez: sonuçta { later: true } görünür, ekranı açılınca girilir.
-export async function loginAll(creds, remember) {
+// ilk: bir site şifreyi kabul edince bir kez çağrılır (Ortam penceresi yavaş siteleri beklemeden açılsın).
+export async function loginAll(creds, remember, ilk = null) {
   blocked.clear();
   const sites = Object.keys(ADAPTERS).filter(s => !SITES[s].onDemand);
-  const results = Object.fromEntries(await Promise.all(sites.map(async s => [s, await Promise.race([loginSite(s, creds), late(s)])])));
+  const results = Object.fromEntries(await Promise.all(sites.map(async s => {
+    const r = await Promise.race([loginSite(s, creds), late(s)]);
+    if (r.ok && ilk) { const f = ilk; ilk = null; f(); }
+    return [s, r];
+  })));
   const saved = sites.some(s => results[s].ok);
   // Yalnızca açılınca girilen sitede daha önce "Oturumu sil" denmişse işaret kalkar, yoksa ekranı açılınca girilmez
   for (const s of Object.keys(ADAPTERS)) if (SITES[s].onDemand) { results[s] = { ok: false, later: true }; if (saved) loggedIn(s); }

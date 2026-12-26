@@ -90,12 +90,15 @@ class Native(private val context: Context, private val onBackgroundDone: () -> U
         LoginBroker.pending = { r -> r.onSuccess { done(id, JSONObject().put("cookies", it.first).put("typed", it.second ?: JSONObject.NULL)) }.onFailure { fail(id, it) } }
         context.startActivity(Intent(context, LoginActivity::class.java).putExtra("ayar", json).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
+    /** Giriş sayfası görünmeden yüklenir (bilgi gönderilmez); pencere açılınca hazır gösterilir. */
+    @JavascriptInterface fun prepareLogin(json: String) { main.post { runCatching { LoginBroker.prepare(context, JSONObject(json)) } } }
     @JavascriptInterface fun webCookies(base: String): String = LoginBroker.cookies(base).toString()
     @JavascriptInterface fun clearWebCookies(host: String) {
         val cm = CookieManager.getInstance()
         val base = "https://$host"
         cm.getCookie(base)?.split(";")?.forEach { cm.setCookie(base, it.substringBefore("=").trim() + "=; Max-Age=0") }
         cm.flush()
+        main.post { LoginBroker.drop() }        // hazır sayfa silinen çerezlere bağlıydı
     }
 
     // ---------- bildirim ve sistem ----------

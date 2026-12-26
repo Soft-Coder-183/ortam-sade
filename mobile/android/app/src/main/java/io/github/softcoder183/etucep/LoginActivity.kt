@@ -2,6 +2,8 @@ package io.github.softcoder183.etucep
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
+import android.content.MutableContextWrapper
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
@@ -11,6 +13,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -27,8 +31,59 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
-/** Giriş penceresinin sonucunu köprüye taşır. */
+/** Giriş penceresinin sonucunu köprüye taşır; giriş sayfasını pencere açılmadan hazırlar. */
 object LoginBroker {
+    private class Ready(val web: WebView, val holder: MutableContextWrapper, val base: String) { val at = System.currentTimeMillis(); var failed = false }
+    private const val KEEP = 10 * 60_000L          // hazır sayfa bu kadar bekler, sonra bırakılır
+    private var ready: Ready? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun newWeb(context: Context) = WebView(context).apply {
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        CookieManager.getInstance().setAcceptCookie(true)
+    }
+
+    /** Gereksiz dosya için boş yanıt, yoksa null (session.mjs skip). */
+    fun skipped(skip: Regex?, request: WebResourceRequest): WebResourceResponse? {
+        val url = request.url.toString()
+        if (skip?.containsMatchIn(url) != true) return null
+        return WebResourceResponse(if (url.contains("css")) "text/css" else "text/javascript", "utf-8", ByteArrayInputStream(ByteArray(0)))
+    }
+
+    /** Ana iş parçacığında çağrılır. Süresi geçmemiş hazır sayfa varsa bir şey yapmaz. */
+    fun prepare(context: Context, cfg: JSONObject) {
+        ready?.let { if (!it.failed && it.base == cfg.getString("base") && System.currentTimeMillis() - it.at < KEEP) return }
+        drop()
+        val holder = MutableContextWrapper(context.applicationContext)
+        val web = newWeb(holder)
+        val r = Ready(web, holder, cfg.getString("base"))
+        val skip = if (cfg.isNull("atla")) null else Regex(cfg.getString("atla"))
+        val m = context.resources.displayMetrics
+        web.layout(0, 0, m.widthPixels, m.heightPixels)
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = skipped(skip, request)
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) { if (request.isForMainFrame) r.failed = true }
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, res: WebResourceResponse) { if (request.isForMainFrame) r.failed = true }
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { if (ready === r) drop(); return true }
+        }
+        ready = r
+        web.loadUrl(cfg.getString("url"))
+        main.postDelayed({ if (ready === r) drop() }, KEEP)
+    }
+
+    /** Hazır sayfayı pencereye verir; yoksa ya da yüklenememişse null. */
+    fun take(activity: Activity, base: String): WebView? {
+        val r = ready ?: return null
+        if (r.failed || r.base != base) { drop(); return null }
+        ready = null
+        r.holder.baseContext = activity
+        return r.web
+    }
+
+    fun drop() { val r = ready; ready = null; r?.web?.destroy() }
+
     var pending: ((Result<Pair<JSONArray, JSONObject?>>) -> Unit)? = null
 
     fun cookies(base: String): JSONArray {
@@ -82,11 +137,10 @@ class LoginActivity : Activity() {
             web.evaluateJavascript(js) { raw ->
                 val v = runCatching { JSONObject(JSONObject("{\"v\":$raw}").getString("v")) }.getOrNull()
                 streak = if (onSite && v?.optBoolean("done") == true) streak + 1 else 0
-                if (streak >= 3) end(Result.success(LoginBroker.cookies(cfg.getString("base")) to null)) else main.postDelayed(this, 500) }
+                if (streak >= 3) end(Result.success(LoginBroker.cookies(cfg.getString("base")) to null)) else main.postDelayed(this, 250) }
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -95,7 +149,8 @@ class LoginActivity : Activity() {
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(32, 8, 8, 8) }
         bar.addView(TextView(this).apply { text = cfg.getString("name") + if (stay) "" else " girişi"; textSize = 16f; setTextColor(Color.BLACK) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply { text = "Kapat"; setOnClickListener { close() } })
-        web = WebView(this)
+        val prepared = if (stay) null else LoginBroker.take(this, cfg.getString("base"))
+        web = prepared ?: LoginBroker.newWeb(this)
         note = TextView(this).apply { textSize = 14f; setTextColor(Color.rgb(27, 68, 156)); setBackgroundColor(Color.rgb(232, 238, 250)); setPadding(32, 20, 32, 20); visibility = View.GONE
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         // Sayfa gelip alanlar dolana kadar boş form görünmesin
@@ -116,9 +171,6 @@ class LoginActivity : Activity() {
             WindowInsetsCompat.CONSUMED
         }
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
-        web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = true
-        CookieManager.getInstance().setAcceptCookie(true)
         // Uygulamanın oturumu pencereye taşınır (stay: anket gibi sayfalar giriş istemeden açılır)
         cfg.optJSONArray("cookies")?.let { list ->
             val base = cfg.getString("base")
@@ -126,17 +178,18 @@ class LoginActivity : Activity() {
         }
         web.webViewClient = object : WebViewClient() {
             // Giriş için gerekmeyen büyük betikler inmez (session.mjs skip); sayfa ve reCAPTCHA çok daha çabuk hazır olur
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                if (skip?.containsMatchIn(request.url.toString()) == true) WebResourceResponse("text/javascript", "utf-8", ByteArrayInputStream(ByteArray(0))) else null
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = LoginBroker.skipped(skip, request)
             override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) { fill() }
             override fun onPageCommitVisible(view: WebView, url: String) { fill() }
             // Sayfa indi ama giriş formu yok (oturum açıkmış ya da bağlantı hatası): örtü kalkar, sayfa olduğu gibi görünür
             override fun onPageFinished(view: WebView, url: String) { fill(); main.postDelayed({ if (!filled) ready("") }, 400) }
         }
-        web.loadUrl(cfg.getString("url"))
-        main.post(filler)
+        // Sayfa önceden hazırlandıysa form daha pencere çizilmeden dolar
+        if (prepared == null) web.loadUrl(cfg.getString("url"))
+        else if (web.progress == 100) main.postDelayed({ if (!filled) ready("") }, 1500)
+        filler.run()
         main.postDelayed({ if (!filled) ready("") }, 25_000)
-        main.postDelayed(poll, 700)
+        main.postDelayed(poll, 500)
     }
 
     /**

@@ -21,7 +21,10 @@ export const SITES = {
     userField: '#login_form input[name="email"]', submit: '#login_form button',
     // Giriş penceresinde inmesi beklenmeyen dosyalar (menü/grafik betikleri, ziyaret sayacı): yavaş hatta girişi 10 saniye geciktiriyorlardı.
     // reCAPTCHA ve sayfanın kendi koruması (security-csrf.js) olduğu gibi çalışır.
-    skip: /googletagmanager\.com|google-analytics\.com|\/prismjs\.bundle\.|\/plugins\.bundle\.js|\/scripts\.bundle\.js|\/login-general\.js/ },
+    // Stil dosyaları da sayılır: sayfanın başındaki betikler onları beklediği için form ancak hepsi inince oluşuyordu (görünüm yazı tipi dışında aynı kalır).
+    skip: ['googletagmanager.com', 'google-analytics.com', 'fonts.googleapis.com/css', '/prismjs.bundle.', '/plugins.bundle.', '/scripts.bundle.js', '/login-general.js', '/css/themes/layout/'],
+    form: '/giris-yap?rdr=bilgilerim',                                        // giriş formunun kendisi (home'dan yönlendirilmeyi beklemeden)
+    stil: ['/assets//css/pages/login/login-1.css', '/assets//css/style.bundle.css'] },   // formdan önce inmesi gereken dosyalar: önceden alınır
   ubs: { name: 'UBS', base: 'https://ubs.etu.edu.tr', home: '/', ping: { every: 15 }, noKeep: true,                  // açık tutulmaz: ekran açılınca kayıtlı bilgiyle girilir
     // Düşen oturumu login.aspx'e değil "Session expired" yazan timeout.aspx'e gönderir (tanınmayınca o sayfa içerik sanılıyor, ekranlar boş geliyordu)
     loginRedirect: /\/(login|timeout)\.aspx/i, loginPage: /name="txtPassword"|<title>\s*Session expired/i, passwordField: 'input[name="txtPassword"]', user: 'email',
@@ -151,6 +154,9 @@ function seed(site) {
 
 // Sitenin giriş sayfası görünür pencerede açılır (fill varsa bilgiler doldurulur); gerisini kullanıcı tamamlar.
 // Penceredeki çerezler siteye sorulur: giriş yapılmadan kapandıysa eldeki oturumun yerine geçmez ve "girildi" denmez.
+// Giriş sayfası, kullanıcı daha giriş ekranındayken arka planda hazırlanır: pencere açılınca form beklemeden dolar. Bilgi gönderilmez.
+export const prepare = site => Promise.resolve(browser.prepare?.(SITES[site])).catch(() => {});
+
 export function login(site, fill = null) {
   const st = state[site];
   st.loggingIn ??= browser.visibleLogin(SITES[site], fill).then(async ({ cookies, typed }) => {

@@ -7,9 +7,9 @@ import path from 'node:path';
 import { registerHooks } from 'node:module';
 
 // Giriş penceresi ve kayıtlı tarayıcı profili de sahtedir (gerçeği Chrome açıp okula gider): pencere.cookies ne verirse o döner.
-export const pencere = globalThis.__pencere = { cookies: [], profil: null, acildi: 0, reset() { this.cookies = []; this.profil = null; this.acildi = 0; } };
+export const pencere = globalThis.__pencere = { cookies: [], profil: null, acildi: 0, hazir: 0, reset() { this.hazir = 0; this.cookies = []; this.profil = null; this.acildi = 0; } };
 const TARAYICI = 'data:text/javascript,' + encodeURIComponent(`const p = globalThis.__pencere; export const CHANNEL = '';
-  export const seedCookies = async () => p.profil; export const visibleLogin = async () => { p.acildi++; return { cookies: p.cookies, typed: null }; };
+  export const seedCookies = async () => p.profil; export const prepare = () => { p.hazir++; }; export const visibleLogin = async (s, fill) => { p.acildi++; p.an = Date.now(); p.fill = fill; return { cookies: p.cookies, typed: null }; };
   export const openPage = async () => null; export const clearCookies = async () => { p.profil = null; };`);
 registerHooks({ resolve: (s, c, next) => (s.endsWith('/browser.mjs') ? { url: TARAYICI, shortCircuit: true } : next(s, c)) });
 
@@ -23,7 +23,8 @@ export const okul = {
   down: new Set(),                 // yanıt vermeyen siteler
   takvim: null,                    // akademik takvim satırları: [tarih, ad]
   delay: 0,
-  reset() { pencere.reset(); this.log.length = 0; for (const s of Object.values(this.live)) s.clear(); this.passwords = {}; this.down.clear(); this.delay = 0; },
+  yavas: {},                       // site -> ek gecikme (ms)
+  reset() { pencere.reset(); this.log.length = 0; for (const s of Object.values(this.live)) s.clear(); this.passwords = {}; this.down.clear(); this.delay = 0; this.yavas = {}; },
   expire(site) { this.live[site].clear(); },                    // oturumlar sunucuda düşer, uygulamadaki çerez kalır
   count(re) { return this.log.filter(x => re.test(x)).length; },
 };
@@ -48,6 +49,7 @@ globalThis.fetch = async (input, init = {}) => {
   const u = new URL(String(input)), site = HOST[u.host], method = init.method || 'GET';
   if (!site) throw new Error('testte beklenmeyen adres: ' + u.host);
   okul.log.push(`${method} ${site} ${u.pathname}${u.search}`);
+  if (okul.yavas[site]) await new Promise(r => setTimeout(r, okul.yavas[site]));
   if (okul.delay) await new Promise(r => setTimeout(r, okul.delay));
   if (okul.down.has(site)) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } });
   const cookies = Object.fromEntries(String(new Headers(init.headers).get('cookie') || '').split('; ').filter(Boolean).map(x => [x.slice(0, x.indexOf('=')), x.slice(x.indexOf('=') + 1)]));

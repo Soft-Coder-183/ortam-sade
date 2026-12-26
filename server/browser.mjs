@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import tls from 'node:tls';
 import path from 'node:path';
 import { doldur } from './doldur.mjs';
+import { guardedFetch } from './istemci.mjs';
 
 // Giriş penceresi ve PDF için tarayıcı: Chrome yoksa Windows'ta her zaman bulunan Edge kullanılır.
 const CHROME = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean)
@@ -76,12 +77,40 @@ export function seedCookies(s) {
   return withHiddenBrowser(async ctx => {
     const page = await ctx.newPage();
     try {
-      await page.goto(s.base + s.home, { waitUntil: 'load', timeout: 30_000 });
+      await page.goto(s.base + s.home, { waitUntil: 'commit', timeout: 30_000 });
+      if (s.loginRedirect?.test(page.url())) return null;                      // girişe yönlendirdi: sayfanın inmesi beklenmez
+      await page.waitForLoadState('domcontentloaded', { timeout: 30_000 });
       return (await pageLoggedIn(page, s)) ? await ctx.cookies(s.base) : null;
     } finally {
       await page.close().catch(() => {});
     }
   });
+}
+
+// Giriş formundan önce inmesi gereken stil dosyaları önceden bellekte tutulur (açılışta bir kez; yarım saat sonra bırakılır:
+// o zamana kadar pencerenin kendi önbelleğindedirler). Adres değişmişse kullanılmaz, sayfa kendisi indirir.
+const hazir = new Map();                  // adres -> Promise<Buffer | null>
+export function prepare(s) {
+  for (const p of s.stil ?? []) {
+    const url = s.base + p;
+    if (hazir.has(url)) continue;
+    hazir.set(url, guardedFetch(url).then(async r => (r.ok && /css/.test(r.headers.get('content-type') || '') ? Buffer.from(await r.arrayBuffer()) : null)).catch(() => null)
+      .then(b => { setTimeout(() => hazir.delete(url), b ? 30 * 60_000 : 60_000).unref?.(); return b; }));
+  }
+  return Promise.all((s.stil ?? []).map(p => hazir.get(s.base + p)));
+}
+// Pencerede gereksiz dosyalar boş döner, hazır olanlar bellekten verilir. page.route kullanılmaz: tarayıcının önbelleğini kapatıyor
+// (reCAPTCHA ve stil dosyaları her girişte yeniden iniyordu).
+async function hafiflet(page, s) {
+  if (!s.skip) return;
+  const cdp = await page.context().newCDPSession(page);
+  cdp.on('Fetch.requestPaused', async ({ requestId, request }) => {
+    const css = hazir.has(request.url) ? await hazir.get(request.url) : null;
+    if (css || s.skip.some(x => request.url.includes(x))) await cdp.send('Fetch.fulfillRequest', { requestId, responseCode: 200, body: css?.toString('base64') ?? '',
+      responseHeaders: [{ name: 'Content-Type', value: css || /css/.test(request.url) ? 'text/css' : 'text/javascript' }] }).catch(() => {});
+    else await cdp.send('Fetch.continueRequest', { requestId }).catch(() => {});
+  });
+  await cdp.send('Fetch.enable', { patterns: [...s.skip.map(x => ({ urlPattern: `*${x}*` })), ...(s.stil ?? []).map(p => ({ urlPattern: s.base + p + '*' }))] });
 }
 
 // Kayıtlı bilgiler (fill) varsa giriş formuna, alanlar sayfada belirir belirmez yazılır ve düğmeye bir kez basılır (doldur.mjs).
@@ -107,8 +136,9 @@ export async function visibleLogin(s, fill = null) {
   const ctx = await acquireVisible();
   const page = await ctx.newPage();
   try {
-    if (s.skip) await page.route(s.skip, r => r.fulfill({ status: 200, body: '' })).catch(() => {});
-    await page.goto(s.base + s.home, { waitUntil: 'commit' });
+    prepare(s);
+    await hafiflet(page, s).catch(() => {});
+    await page.goto(s.base + (s.form ?? s.home), { waitUntil: 'commit' });
     await page.bringToFront();
     const until = Date.now() + LOGIN_TIMEOUT, d = dolum(page, s, fill);
     let streak = 0, typed = null;

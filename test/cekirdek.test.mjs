@@ -1,7 +1,7 @@
 // Çekirdek uçları: ders planı, hesap değişimi, hata freni, takvim hatırlatması (sahte okul siteleriyle)
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { okul, EMAIL, PASSWORD } from './sahte-okul.mjs';
+import { okul, pencere, EMAIL, PASSWORD } from './sahte-okul.mjs';
 
 const { handleApi } = await import('../server/api.mjs');
 const fren = await import('../server/istemci.mjs');
@@ -10,6 +10,36 @@ const call = async (path, body) => {
   return { ...r, body: typeof r.body === 'string' ? JSON.parse(r.body) : r.body };
 };
 beforeEach(() => okul.reset());
+
+test('ilk girişte Ortam penceresi yavaş siteyi beklemeden, bir kez açılır', async () => {
+  okul.yavas = { piazza: 400 };
+  okul.live.ortam.add('o1'); pencere.cookies = [{ name: 'ci_session', value: 'o1' }];
+  const t0 = Date.now();
+  const r = await call('account/login', { email: EMAIL, password: PASSWORD, remember: false, ortam: true });
+  assert.ok(Date.now() - t0 >= 400 && pencere.an - t0 < 300, `pencere ${pencere.an - t0} ms`);
+  assert.equal(r.body.results.piazza.ok, true);
+  assert.deepEqual(pencere.fill, { user: EMAIL, password: PASSWORD });
+  assert.equal((await call('login?site=ortam', {})).code, 200);
+  assert.equal(pencere.acildi, 1);
+  await call('login?site=ortam', {});
+  assert.equal(pencere.acildi, 2);                 // sonraki giriş isteği yeni pencere açar
+});
+
+test('şifre hiçbir sitede kabul edilmezse ya da istenmezse Ortam penceresi açılmaz', async () => {
+  await call('account/login', { email: EMAIL, password: 'yanlis', remember: false, ortam: true });
+  await call('account/login', { email: EMAIL, password: PASSWORD, remember: false });
+  assert.equal(pencere.acildi, 0);
+});
+
+test('cihazda başka öğrencinin verisi varken pencere erken açılmaz (çerezleri temizlenecek)', async () => {
+  await call('account/login', { email: EMAIL, password: PASSWORD, remember: false });
+  await call('account/login', { email: 'ucuncu@etu.edu.tr', password: PASSWORD, remember: false, ortam: true });
+  assert.equal(pencere.acildi, 0);
+  assert.equal(pencere.hazir, 1);
+  await call('login?site=ortam', {});
+  assert.equal(pencere.fill.user, 'ucuncu@etu.edu.tr');
+  await call('account/login', { email: EMAIL, password: PASSWORD, remember: false });
+});
 
 test('ders planı Ortam kapalıyken de transkriptle gelir ve nedenini söyler', async () => {
   await call('account/login', { email: EMAIL, password: PASSWORD, remember: false });
