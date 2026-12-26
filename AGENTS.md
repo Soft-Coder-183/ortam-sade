@@ -44,6 +44,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - `masaustu/`: `OrtamSade.exe` (C#, .NET Framework 4.8, WinForms + WebView2) · `kurulum/`: Inno Setup betiği ve simge
 - `notlar/vX.Y.Z.md`: sürüm notları · `data/`: uygulamayla gelen veri · `.github/workflows/surum.yml`: yayın
 - `tanitim/`: tanıtım videosu (senaryo `sahneler.mjs`, sahte veri `veri.mjs`); arayüzde seçici/metin değişince sahnesi de güncellenir
+- `ders-verisi/`: ayrı ders veri seti (tek betik + çıktılar: dönem dersleri, lisansüstü dahil bütün derslerin ad listesi). Uygulama okumaz; `ders-verisi/BENIOKU.md`
 
 ## Kod kuralları
 - Arayüz metni Türkçe. Türkçe karşılaştırmada `trFold` (arayüz) / `norm` (mevzuat); JS `/i` `İ`/`i`'yi eşlemez.
