@@ -1175,7 +1175,8 @@ function planDoldur() {
     return !!x;
   };
   // Önkoşulu sonradan yerleşen dersler için yeniden denenir; yine olmuyorsa uyarısıyla konur
-  let bekleyen = planEksikler(d, idx).sort((a, b) => a.sem - b.sem), once;
+  const dil = c => (c.tip === 'İYD' ? 0 : 1);                              // dil dersleri birbirini izler, önce onların yeri ayrılır
+  let bekleyen = planEksikler(d, idx).sort((a, b) => a.sem - b.sem || dil(a) - dil(b)), once;
   do { once = bekleyen.length; bekleyen = bekleyen.filter(c => !koy(c.code, c.credit, c.sem)); } while (bekleyen.length && bekleyen.length < once);
   for (const c of bekleyen) koy(c.code, c.credit, c.sem, null, true);
   for (const [tip, o] of Object.entries(planSecmeli(d, idx))) {
