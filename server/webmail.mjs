@@ -486,11 +486,15 @@ export async function feedback({ text, info = '', brand = 'ETÜ Ortam' } = {}) {
   const body = String(text ?? '').replace(/\r\n/g, '\n').trim();
   if (body.length < 5) throw new Error('Mesaj çok kısa.');
   if (body.length > 5000) throw new Error('Mesaj en fazla 5000 karakter olabilir.');
+  return gelistiriciye(`[${brand} · Geri bildirim] ${body.split('\n')[0]}`, body + (info ? `\n\n----\n${info}` : ''));
+}
+// Ders bilgisi (Ders Bilgisi > Bilgi gönder): metni server/ders-katki.mjs denetleyip hazırlar
+export const dersBilgisi = ({ konu, metin, brand = 'ETÜ Ortam' }) => gelistiriciye(`[${brand} · Ders bilgisi] ${konu}`, metin);
+async function gelistiriciye(konu, text) {
   if (Date.now() - feedbackAt < 30_000) throw new Error('Az önce gönderildi; yeniden göndermek için biraz bekle.');
   const c = await compose({ mode: 'new' });
-  const first = body.split('\n')[0].replace(/\s+/g, ' ').slice(0, 60);
   const r = await send({ id: c.id, from: c.from.find(f => f.selected)?.id ?? c.from[0]?.id, to: FEEDBACK_TO,
-    subject: `[${brand} · Geri bildirim] ${first}`, text: body + (info ? `\n\n----\n${info}` : '') });
+    subject: konu.replace(/\s+/g, ' ').slice(0, 100), text });
   feedbackAt = Date.now();
   return r;
 }

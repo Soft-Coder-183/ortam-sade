@@ -1,10 +1,11 @@
 // Uygulama içi arama (/api/ara?q=): dersler, notlar, sınavlar, Uzak/Piazza içeriği, e-posta konuları, açılan dersler, ders hocaları,
-// akademik takvim, kadro, hızlı mevzuat yanıtları ve ders arşivi. Okula istek ATMAZ: kişisel veri yalnızca daha önce açılmış
+// ders bilgisi, akademik takvim, kadro, hızlı mevzuat yanıtları ve ders arşivi. Okula istek ATMAZ: kişisel veri yalnızca daha önce açılmış
 // ekranların önbelleğinden, gerisi uygulamayla gelen veriden aranır. Mevzuat maddeleri ayrı uçtan (mevzuat-ara) gelir;
 // sayfalar, ayarlar ve SSS arayüzde aranır (public/app.js). Motor: public/arama.js.
 import { Dizin, parca, eksiksiz } from '../public/arama.js';
 import * as program from './program.mjs';
 import * as arsiv from './arsiv.mjs';
+import * as dersler from './dersler.mjs';
 import { ANSWERS } from './mevzuat-yanitlar.mjs';
 import { ONBELLEK, acilanlar, belgeler, metin } from './ara-belge.mjs';
 
@@ -17,6 +18,8 @@ let sabitMemo = null;
 function sabit() {
   if (sabitMemo) return sabitMemo;
   const acilan = acilanlar(program.get());
+  // Ders Bilgisi: bütün bölümlerin dersleri (açılan derslerin altında kalır)
+  const bilgi = Object.entries(dersler.veri().dersler).map(([k, d]) => ({ g: 'dersbilgi', t: `${k} ${d.n}`, a: [d.k != null && `${d.k} kredi`, d.a != null && `${d.a} AKTS`].filter(Boolean).join(' · '), h: '#/ekstra/ders/' + e(k), oncelik: -1 }));
   const yanit = ANSWERS.map(x => ({ g: 'yanit', t: x.q, a: metin(x.a), k: x.tags.join(' '), h: '#/ekstra/mevzuat/ara/' + e(x.q), oncelik: 1 }));
   // Arşiv: klasörün yolu alt metin olur ("BIL › BIL214 › Sınavlar"); dosyalar klasörden sonra gelir
   const d = arsiv.dizin(), yollar = [], ar = [], dersi = [];          // dersi: klasörün ait olduğu ders ("diferansiyel final" MAT202'nin dosyalarını da bulsun)
@@ -28,7 +31,7 @@ function sabit() {
     if (d.dosya[i]) ar.push({ g: 'arsiv', t: ad + (ders ? ` · ${ders}` : ''), a: `${yollar[ust] ? yollar[ust] + ' · ' : ''}${d.dosya[i]} dosya`, k: dersi[i], h: '#/arsiv/' + id, klasor: true, oncelik: derin <= 2 ? 3 : 0.5 });
   });
   const dosya = d.dosyalar.map(([id, ust, ad]) => ({ g: 'arsiv', t: ad, a: yollar[ust], k: dersi[ust], h: '#/arsiv/' + d.klasorler[ust][0], dosya: id }));
-  return sabitMemo = { genel: new Dizin([...acilan, ...yanit]), arsiv: new Dizin([...ar, ...dosya]) };
+  return sabitMemo = { genel: new Dizin([...acilan, ...bilgi, ...yanit]), arsiv: new Dizin([...ar, ...dosya]) };
 }
 
 // ---------- önbellekteki veri ----------
