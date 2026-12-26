@@ -1,0 +1,160 @@
+{
+ "_": "Elle yazılmış açılma bilgisi ve yalnızca PDF'te duran seçmeli listeleri. Mevsim: G güz, B bahar, Y yaz. A: her yıl açılır, T: tekrar olarak açılır, O: gerek görülürse açılır. acildi: öğretim yılının ilk yılı + mevsim.",
+ "cizelgeler": [
+  {
+   "ad": "Bilgisayar Mühendisliği ders açılma çizelgesi",
+   "tarih": "2020-04",
+   "adres": "",
+   "dersler": {
+    "BİL 103": "GA",
+    "BİL 113": "GA BT YT",
+    "BİL 132": "BA YT",
+    "BİL 133": "GT YA",
+    "BİL 211": "BA YT",
+    "BİL 212": "GT YA",
+    "BİL 214": "GA BT",
+    "BİL 264": "GT YA",
+    "BİL 264L": "GT BT YA",
+    "BİL 245": "GT YA",
+    "BİL 331": "GT BA",
+    "BİL 334": "GA",
+    "BİL 345": "GT BA",
+    "BİL 361": "GA BT",
+    "BİL 372": "GA YT",
+    "BİL 395": "BA",
+    "BİL 452": "BT YA",
+    "BİL 461": "GA YT",
+    "BİL 481": "GT BA",
+    "BİL 495": "GT YA",
+    "BİL 496": "BA",
+    "BİL 106": "BA YO",
+    "BİL 121": "GA BA",
+    "BİL 141": "GA BA YT",
+    "BİL 142": "BA YO",
+    "BİL 362": "GA BO",
+    "BİL 362L": "GA BO"
+   },
+   "adlar": {
+    "BİL 103": ["Bilgisayar Bilimlerine Giriş", 2],
+    "BİL 264": ["Mantıksal Devre Tasarımı", 3],
+    "BİL 264L": ["Mantıksal Devre Tasarımı Laboratuvarı", 1],
+    "BİL 106": ["Veritabanı Yönetimi", 3],
+    "BİL 121": ["Bilişim Teknolojileri ve Veri Yönetimi", 3],
+    "BİL 141": ["Bilgisayar Programlama I", 4],
+    "BİL 142": ["Bilgisayar Programlama II", 4],
+    "BİL 362": ["Mikroişlemciler", 3],
+    "BİL 362L": ["Mikroişlemciler Laboratuvarı", 1],
+    "BİL 332": ["Sayısal Yöntemler", 3],
+    "BİL 410": ["Siber Güvenliğe Giriş", 3],
+    "BİL 421": ["Bilgisayar Grafikleri", 3],
+    "BİL 422": ["İnsan Bilgisayar Etkileşimi", 3],
+    "BİL 441": ["Yapay Zeka", 3],
+    "BİL 448": ["İnternet Güvenlik Protokolleri", 3],
+    "BİL 470": ["Yapay Öğrenme", 3],
+    "BİL 476": ["Veri Madenciliği", 3],
+    "BİL 535": ["Hesaplamalı Geometri", 3],
+    "BİL 571": ["Doğal Dil İşleme", 3],
+    "BİL 576": ["Bilgi Erişim Sistemleri", 3],
+    "BİL 587": ["Bilgisayarla Görü", 3],
+    "BİL 588": ["Yazılım Mühendisliğinde İleri Konular", 3]
+   }
+  },
+  {
+   "ad": "Makine Mühendisliği, bölüm derslerinin açıldığı dönemler",
+   "tarih": "2021-06",
+   "adres": "https://www.etu.edu.tr/files/dosyalar/2021/06/25/fb6315dcf2915289d45f957ed4d1d53b.pdf",
+   "dersler": {
+    "MAK 112": "GA YT",
+    "MAK 104": "BA YT",
+    "MAK 203": "YA GT",
+    "MAK 217": "YA BT",
+    "MAK 217L": "YA BT",
+    "MAK 201": "GA BT",
+    "MAK 206": "GA BT",
+    "MAK 218": "GA",
+    "MAK 218L": "GA",
+    "MAK 307": "BA",
+    "MAK 311": "BA",
+    "MAK 311L": "BA",
+    "MAK 316": "BA",
+    "MAK 316L": "BA",
+    "MAK 302": "GA YT",
+    "MAK 302L": "GA YT",
+    "MAK 310": "GA YT",
+    "MAK 312": "GA YT",
+    "MAK 305": "GA",
+    "MAK 305L": "GA",
+    "MAK 498": "BA"
+   }
+  },
+  {
+   "ad": "Elektrik-Elektronik Mühendisliği referans ders planlaması",
+   "tarih": "2024-06",
+   "adres": "https://www.etu.edu.tr/files/dosyalar/2024/11/08/a106c636af60cf3a5a3203e511b19bc4.pdf",
+   "dersler": {
+    "ELE 101": "BA YA",
+    "ELE 142": "BA GA",
+    "ELE 201": "YA GA",
+    "ELE 201L": "YA GA",
+    "ELE 202": "GA BA",
+    "ELE 224": "GA BA",
+    "ELE 224L": "GA BA",
+    "ELE 231": "GA BA",
+    "ELE 264": "GA YA",
+    "BİL 265": "GA YA",
+    "ELE 273": "YA GA",
+    "ELE 297": "YA GA",
+    "ELE 301": "GA YA",
+    "ELE 301L": "GA YA",
+    "ELE 311": "BA YA",
+    "ELE 331": "BA YA",
+    "ELE 371": "BA YA",
+    "ELE 375": "BA YA",
+    "ELE 361": "GA YA",
+    "ELE 361L": "GA YA",
+    "ELE 362": "GA BA",
+    "ELE 495": "BA YA"
+   }
+  }
+ ],
+ "acildi": {
+  "BİL 332": ["2019B"],
+  "BİL 362": ["2018G", "2018B", "2019G"],
+  "BİL 410": ["2019G"],
+  "BİL 421": ["2019B"],
+  "BİL 422": ["2018Y"],
+  "BİL 441": ["2018G", "2018Y", "2019Y"],
+  "BİL 448": ["2018B", "2019B"],
+  "BİL 470": ["2018B", "2019Y"],
+  "BİL 476": ["2018Y", "2019B"],
+  "BİL 535": ["2018Y"],
+  "BİL 571": ["2018G", "2019G"],
+  "BİL 576": ["2018Y"],
+  "BİL 587": ["2018B", "2019G"],
+  "BİL 588": ["2019B"]
+ },
+ "havuz": {
+  "endustri-muhendisligi": [
+   {
+    "tip": "FSD",
+    "dersler": ["BİL 133", "BİL 211", "BİL 420", "BİL 422", "BİL 441", "BİL 452", "BİL 461", "BİL 476", "BİL 481", "BİL 501", "BİL 541", "BİL 573", "BİL 595", "BMM 102", "BMM 202", "BMM 203", "BMM 205", "BMM 206", "BMM 310", "BMM 316", "BMM 444", "BMM 463", "BMM 473", "BMM 522", "ELE 201", "ELE 231", "ELE 297", "ELE 371", "ELE 375", "ELE 409", "ELE 416", "ELE 417", "ELE 423", "ELE 483", "ELE 593", "MAK 104", "MAK 201", "MAK 460", "MAK 473", "MBN 206", "MBN 208", "MBN 212", "MBN 308", "MBN 315", "MBN 320", "MBN 450", "MBN 451", "MBN 457", "MBN 460", "YAP 101", "YAP 470"]
+   },
+   {
+    "tip": "ÜSD",
+    "no": 1,
+    "dersler": ["İKT 213", "İKT 214", "İKT 233", "İKT 234", "İKT 311", "İKT 313", "İKT 332", "İKT 335", "İKT 338", "İKT 351", "İKT 395", "İKT 396", "İKT 401", "İKT 402", "İKT 411", "İKT 415", "İKT 416", "İKT 417", "İKT 418", "İKT 419", "İKT 421", "İKT 422", "İKT 423", "İKT 424", "İKT 425", "İKT 426", "İKT 427", "İKT 431", "İKT 432", "İKT 433", "İKT 434", "İKT 435", "İKT 436", "İKT 437", "İKT 438", "İKT 439", "İKT 441", "İKT 442", "İKT 451", "İKT 452", "İKT 453", "İKT 457", "İKT 458", "İKT 462", "İKT 471", "İKT 472", "İKT 473", "İKT 481", "İKT 495", "İKT 496", "İKT 511", "İKT 512", "İKT 531", "İKT 532", "İKT 552", "İKT 553", "İKT 554", "İKT 555", "İKT 561", "İKT 581", "İŞL 233", "İŞL 234", "İŞL 276", "İŞL 312", "İŞL 333", "İŞL 361", "İŞL 362", "İŞL 364", "İŞL 368", "İŞL 376", "İŞL 381", "İŞL 382", "İŞL 405", "İŞL 406", "İŞL 415", "İŞL 416", "İŞL 432", "İŞL 434", "İŞL 438", "İŞL 446", "İŞL 448", "İŞL 454", "İŞL 461", "İŞL 462", "İŞL 464", "İŞL 501", "İŞL 512", "İŞL 513", "İŞL 514", "İŞL 521", "İŞL 524", "İŞL 530", "İŞL 533", "İŞL 534", "İŞL 537", "İŞL 541", "İŞL 553", "İŞL 559", "İŞL 560", "İŞL 562", "İŞL 564", "İŞL 565", "İŞL 566", "İŞL 568", "İŞL 569", "İŞL 570", "İŞL 594", "MAT 111", "MAT 311", "MAT 312A", "MAT 395", "MAT 396", "MAT 411", "MAT 412", "MAT 421", "MAT 441", "MAT 446", "UGİ 312", "UGİ 411", "BİL 133", "BİL 211", "BİL 420", "BİL 422", "BİL 441", "BİL 452", "BİL 461", "BİL 476", "BİL 481", "BİL 501", "BİL 541", "BİL 573", "BİL 595", "BMM 102", "BMM 202", "BMM 203", "BMM 205", "BMM 206", "BMM 310", "BMM 316", "BMM 444", "BMM 463", "BMM 473", "BMM 522", "ELE 201", "ELE 231", "ELE 297", "ELE 371", "ELE 375", "ELE 409", "ELE 416", "ELE 417", "ELE 423", "ELE 483", "ELE 593", "MAK 104", "MAK 201", "MAK 460", "MAK 473", "MBN 206", "MBN 208", "MBN 212", "MBN 308", "MBN 315", "MBN 320", "MBN 450", "MBN 451", "MBN 457", "MBN 460", "YAP 101", "YAP 470"]
+   },
+   {
+    "tip": "ÜSD",
+    "no": 3,
+    "dersler": ["İKT 213", "İKT 214", "İKT 233", "İŞL 255", "İŞL 353", "İŞL 361", "İŞL 464"]
+   }
+  ],
+  "makine-muhendisligi": [
+   {
+    "tip": "BİLİM SD",
+    "dersler": ["BİL 132", "BMM 102", "BMM 202", "END 214", "ELE 231", "MBN 208", "MBN 312", "MBN 212", "MBN 315", "MBN 454", "YAP 101"]
+   }
+  ]
+ }
+}
