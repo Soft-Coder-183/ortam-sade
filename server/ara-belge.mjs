@@ -1,5 +1,6 @@
 // Aramanın belgeleri: uçların kayıtlı verisini arama satırlarına çevirir ({ g: grup, t: başlık, a: alt metin, k: gizli sözler, h: adres }).
 // Dosya ve ağ kullanmaz: server/ara.mjs ve tarayıcı demosu (tanitim/demo-giris.mjs) aynı çeviriyi kullanır.
+import { kadroBirlestir } from '../public/arama.js';
 const e = encodeURIComponent;
 export const metin = h => String(h ?? '').replace(/\*\*/g, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&(lt|gt|quot|#39);/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -45,7 +46,7 @@ const OKU = {
   webmail: (d, q) => (d.messages ?? []).map(m => ({ g: 'posta', t: m.subject || '(konu yok)', a: `${m.from} · ${m.date}`, h: `#/webmail/ileti/${e(m.uid)}/${e(m.mbox || d.mbox || q.get('mbox') || 'INBOX')}` })),
   ubs: d => (d.menu ?? []).flatMap(g => g.items.map(i => ({ g: 'ubs', t: i.name, a: `UBS · ${g.group}`, h: '#/ubs/' + e(i.path) }))),
   'etu-takvim': d => (d.tabs ?? []).flatMap(t => t.terms.flatMap(x => x.items.map(i => ({ g: 'takvim', t: i.what, a: `${i.when} · ${x.title ?? x.term ?? ''} · ${t.title}`, h: '#/ekstra/takvim', oncelik: i.end && i.end < Date.now() ? -2 : 1 })))),
-  'etu-kadro': d => (d.people ?? []).map(p => { const m = p.url.match(/\/bolum\/([^/]+)\/.*#(.*)$/); return { g: 'kadro', t: p.name, a: [p.title, p.unit, p.office && `Ofis: ${p.office}`].filter(Boolean).join(' · '), h: m ? `#/ekstra/kadro/${m[1]}/${m[2]}` : '#/ekstra/kadro' }; }),
+  'etu-kadro': d => kadroBirlestir(d.people ?? []).map(p => { const m = p.url.match(/\/bolum\/([^/]+)\/.*#(.*)$/); return { g: 'kadro', t: p.name, a: [p.title, p.unit, p.office && `Ofis: ${p.office}`].filter(Boolean).join(' · '), h: m ? `#/ekstra/kadro/${m[1]}/${m[2]}` : '#/ekstra/kadro' }; }),
 };
 const ACIK = new Set(['etu-takvim', 'etu-kadro']);              // kişisel olmayanlar: misafirde de aranır
 export const ONBELLEK = Object.keys(OKU);

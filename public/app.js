@@ -1,8 +1,8 @@
-import { Dizin, vurgula, eksiksiz } from './arama.js';
+import { Dizin, vurgula, eksiksiz, kadroBirlestir } from './arama.js';
 
 // Arayüz (maske): her ekran yalnızca kendi /api/* ucunu, o da okulun tek sayfasını çağırır.
 // bottom: masaüstünde menünün en altında. rare: Ana Sayfa kısayollarında da var.
-// side: telefonda alt çubukta değil, "Menü" düğmesinin açtığı yan çekmecede.
+// side: telefonda alt çubukta değil, "Menü" düğmesinin açtığı yan çekmecede. yol: kendi sayfası yok, bu adrese gider.
 const NAV = [
   { id: 'anasayfa', label: 'Ana Sayfa', short: 'Anasayfa', icon: 'home' },
   { id: 'ara', label: 'Ara', short: 'Ara', icon: 'search' },
@@ -21,8 +21,8 @@ const NAV = [
   { id: 'ekstra', label: 'Ekstralar', short: 'Ekstralar', icon: 'star', rare: true, side: true, glow: true, items: [
     ['acilan', 'Açılan Dersler', 'book'], ['ders', 'Ders Bilgisi', 'info'], ['rezervasyon', 'Rezervasyon', 'door'], ['takvim', 'Akademik Takvim', 'calendar'], ['kadro', 'Akademik Kadro', 'users'],
     ['yabanci-diller', 'Yabancı Diller', 'languages'], ['mevzuat', 'Mevzuat', 'scale'], ['duyurular', 'Öğrenci İşleri Duyuruları', 'megaphone'], ['cap', 'ÇAP/YAP - Başvurular', 'clipboard']] },
-  { id: 'hakkinda', label: 'Hakkında ve SSS', short: 'Hakkında', icon: 'help', bottom: true, rare: true, side: true, items: [
-    ['hakkimizda', 'Hakkımızda'], ['siteler', 'Okulun Siteleri'], ['sss', 'Sık Sorulan Sorular'], ['sorumluluk', 'Sorumluluk Reddi'], ['geri-bildirim', 'Geri Bildirim']] },
+  { id: 'geri-bildirim', label: 'Geri Bildirim', short: 'Geri Bildirim', icon: 'megaphone', bottom: true, side: true, yol: '#/hakkinda/geri-bildirim' },
+  { id: 'hakkinda', label: 'Hakkında ve SSS', short: 'Hakkında', icon: 'help', bottom: true, rare: true, side: true },
   { id: 'hesap', label: 'Hesap ve Ayarlar', short: 'Hesap', icon: 'settings', bottom: true, side: true },
 ];
 
@@ -1586,7 +1586,7 @@ function hocaList(q) {
     return people.filter(p => { const pt = tokens(p.name); return pt[0] === t[0] && pt.at(-1) === t.at(-1); });
   };
   return `<div class="ac-rows">${hits.slice(0, 30).map(n => {
-    const m = match(n);
+    const m = kadroBirlestir(match(n));
     const info = m.length ? [...new Set(m.map(p => `${p.title ? p.title + ' · ' : ''}${p.unit}`))].join(' / ') : '';
     const link = m[0] ? `<a class="btn" href="${esc(kadroHref(m[0]))}">${icon('user')}Akademik kadro</a>` : '';
     return `<div class="pl-hoca"><div class="pl-hoca-h"><span><b>${esc(n)}</b>${info ? ` <span class="muted">${esc(info)}</span>` : ''}</span>${link}</div>
@@ -2083,7 +2083,7 @@ const kadroHref = p => {
   const [, slug, id] = String(p.url).match(/\/bolum\/([\w-]+)\/akademik-kadro#?(.*)$/) || [];
   return slug ? `#/ekstra/kadro/${slug}${id ? '/' + encodeURIComponent(id) : ''}` : '#/ekstra/kadro';
 };
-const kadroSearch = () => `<div class="card ac-search"><input type="search" data-kadro-q placeholder="İsimle ara (ör. Eravcı)" value="${esc(kadroQ)}" autocomplete="off"><div id="kadro-hits">${kadroHits()}</div></div>`;
+const kadroSearch = () => `<div class="card ac-search"><input type="search" data-kadro-q placeholder="İsimle ara (ör. Akay)" value="${esc(kadroQ)}" autocomplete="off"><div id="kadro-hits">${kadroHits()}</div></div>`;
 async function viewKadro(r, ctx) {
   if (r.param?.startsWith('ara/')) { kadroQ = r.param.slice(4); r = { ...r, param: null }; history.replaceState(history.state, '', '#/ekstra/kadro'); }
   const f = await api('etu-fakulteler');
@@ -2123,7 +2123,7 @@ function kadroHits() {
     }
     return '<p class="muted small">Kadro listesi yükleniyor…</p>';
   }
-  const hits = kadroIndex.people.filter(p => trFold(p.name).includes(q));
+  const hits = kadroBirlestir(kadroIndex.people.filter(p => trFold(p.name).includes(q)));
   if (!hits.length) return '<p class="muted">Bu adla kimse bulunamadı.</p>';
   return `<div class="ac-rows">${hits.slice(0, 30).map(p => `<div class="ac-row"><span><b>${esc(p.name)}</b> <span class="muted">${esc([p.title, p.unit, p.office && `Ofis ${p.office}`].filter(Boolean).join(' · '))}</span></span>
     <a class="btn" href="${esc(kadroHref(p))}">${icon('user')}Profil</a></div>`).join('')}</div>`;
@@ -2719,6 +2719,7 @@ const AYARLAR = [
   ['Piazza e-postalarını anında sil', 'Yeni gönderi e-postaları', 'otomatik silme webmail', 'wm-piazza', '[data-wm-instant-pz]'],
   ['Çöp kutusunu boşalt', 'Süresi dolanlar kalıcı silinsin', 'otomatik silme webmail', 'wm-cop', '[data-wm-purge]'],
   ['Görünüm', 'Aydınlık, karanlık ya da sistem', 'tema karanlık mod koyu gece renk', 'gorunum', '.theme-pick'],
+  ['Ana Sayfa\'da son kullanılanlar', 'Son açtığın sayfaların kısayolları', 'göster gizle kaldır kısayol geçmiş', 'son-kullanilan', '[data-son-goster]'],
 ];
 // Sayfaların başka adları (aranınca bulunsun)
 const SAYFA_K = { anasayfa: 'başlangıç özet home', sinav: 'vize final bütünleme sınav yeri derslik ara sınav', webmail: 'e-posta mail gelen kutusu yıldızlılar gönderilmiş taslak çöp', piazza: 'soru cevap gönderi kaynak forum',
@@ -2727,19 +2728,21 @@ const SAYFA_K = { anasayfa: 'başlangıç özet home', sinav: 'vize final bütü
   'profil/ortak': 'staj oeg işyeri', 'profil/yabanci-dil': 'iyd almanca fransızca ispanyolca', 'profil/odeme': 'harç ücret burs taksit borç', 'profil/adres': 'telefon ev iletişim', 'donem/derslerim': 'aldığım dersler', 'donem/program': 'haftalık ders programı saat derslik bugün',
   'ekstra/ders': 'ders içeriği önkoşul kredi akts açıldığı dönemler hoca ortalama katalog', 'ekstra/acilan': 'şube ders programı oluştur kombinasyon çakışma plan kayıt hoca', 'ekstra/rezervasyon': 'kütüphane grup çalışma odası müzik stüdyosu', 'ekstra/takvim': 'kayıt haftası ekle sil son gün tatil dönem başlangıcı', 'ekstra/kadro': 'öğretim üyesi profesör ofis e-posta hoca',
   'ekstra/yabanci-diller': 'hazırlık muafiyet almanca', 'ekstra/mevzuat': 'yönetmelik yönerge kural madde kanun', 'ekstra/duyurular': 'öğrenci işleri haber', 'ekstra/cap': 'çift anadal yandal staj öğrenim hareketliliği erasmus başvuru mezun', arsiv: 'çıkmış sorular sınavlar notlar ödev lab kitap tobbetu bilgisayar topluluğu drive',
-  'hakkinda/hakkimizda': 'sürüm güncelleme denetle açık kaynak github', 'hakkinda/sss': 'yardım soru', 'hakkinda/geri-bildirim': 'öneri hata bildir iletişim şikayet', 'hakkinda/siteler': 'bağlantılar adres', 'hakkinda/sorumluluk': 'koşullar gizlilik' };
+  hakkinda: 'yardım bilgi', 'hakkinda/hakkimizda': 'sürüm güncelleme denetle açık kaynak github', 'hakkinda/sss': 'yardım soru', 'hakkinda/geri-bildirim': 'öneri hata bildir iletişim şikayet', 'hakkinda/siteler': 'bağlantılar adres', 'hakkinda/sorumluluk': 'koşullar gizlilik' };
 let araYerel = null;                       // { misafir, dizin }
 function araDizin() {
   const g = isGuest();
   if (araYerel?.misafir === g) return araYerel.dizin;
   const nav = navNow().filter(n => n.id !== 'ara'), l = [];
   for (const n of nav) {
+    if (n.yol) continue;
     if (!n.items) { l.push({ g: 'sayfa', t: n.label, a: '', k: SAYFA_K[n.id], h: '#/' + n.id, ic: n.icon, oncelik: 6 }); continue; }
     for (const [id, label, ic] of n.items) l.push({ g: 'sayfa', t: label, a: n.label, k: SAYFA_K[`${n.id}/${id}`], h: `#/${n.id}/${id}`, ic: ic || n.icon, oncelik: 6 });
   }
   l.push({ g: 'sayfa', t: 'Ders bilgisi gönder', a: 'Ders Bilgisi', k: 'katkı veri ekle düzelt', h: '#/ekstra/ders/gonder', ic: 'send', oncelik: 2 });
   if (!g) for (const [t, a, k, id, , kosul] of AYARLAR) if (!kosul || kosul()) l.push({ g: 'ayar', t, a, k: k + ' ayar', h: '#/hesap/ayar-' + id, ic: 'settings', oncelik: 4 });
-  if (!IS_PLAY) l.push({ g: 'ayar', t: 'Güncellemeleri denetle', a: 'Hakkımızda', k: 'yeni sürüm güncelle ayar', h: '#/hakkinda/hakkimizda', ic: 'download', oncelik: 2 });
+  for (const [id, label] of HAKKINDA) l.push({ g: 'sayfa', t: label, a: nav.find(n => n.id === 'hakkinda').label, k: SAYFA_K['hakkinda/' + id], h: '#/hakkinda/' + id, ic: 'help', oncelik: 6 });
+  if (!IS_PLAY) l.push({ g: 'ayar', t: 'Güncellemeleri denetle', a: 'Hakkımızda', k: 'yeni sürüm güncelle ayar', h: '#/hakkinda/surum', ic: 'download', oncelik: 2 });
   SSS.forEach(([q, a], i) => l.push({ g: 'sss', t: q, a, h: '#/hakkinda/sss/' + i, ic: 'help' }));
   for (const [grup, list] of SITE_LINKS) for (const [ad, url, not] of list) l.push({ g: 'site', t: ad, a: [not, grup].filter(Boolean).join(' · '), k: url.replace(/^https:\/\/|\W+/g, ' '), h: url, ic: 'external' });
   araYerel = { misafir: g, dizin: new Dizin(l) };
@@ -3416,6 +3419,7 @@ function recentGet() {
 }
 function recentAdd(hash, label) {
   if (!hash || !label || /^#?\/?(anasayfa|ara.*)?$/.test(hash)) return;
+  hash = hash.replace(/^(#\/hakkinda)\/.*/, '$1');          // tek sayfa: her başlığı ayrı kısayol olmasın
   const list = [{ h: hash, l: label.slice(0, 48) }, ...recentGet().filter(x => x.h !== hash)].slice(0, 12);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch {}
 }
@@ -3424,6 +3428,21 @@ function shortcuts() {
   for (const s of SHORTCUTS) if (out.length < 6 && !out.some(x => x[0] === s[0] || x[1] === s[1])) out.push(s);
   return out;
 }
+// Bölüm başlığına basınca açılıp kapanır, çarpıyla (ya da Hesap ve Ayarlar'dan) kaldırılır; ikisi de bu cihazda saklanır.
+const sonKullanilanlar = () => stored('son-gizli', false) ? '' : `<div class="son-k"><details id="son-k"${stored('son-kapali', false) ? '' : ' open'}><summary><span class="chev" aria-hidden="true">›</span><h2>Son kullanılanlar</h2></summary>
+  <div class="chips">${shortcuts().map(([href, label]) => `<a class="chip" href="${esc(href)}">${esc(label)}</a>`).join('')}</div></details>
+  <button type="button" class="son-x" data-son-kaldir title="Kaldır" aria-label="Son kullanılanları kaldır">×</button></div>`;
+$view.addEventListener('toggle', e => { if (e.target.id === 'son-k') store('son-kapali', !e.target.open); }, true);
+$view.addEventListener('click', e => {
+  if (!e.target.closest('[data-son-kaldir]')) return;
+  store('son-gizli', true);
+  $view.querySelector('.son-k').remove();
+  $view.focus({ preventScroll: true });
+  toast('Son kullanılanlar kaldırıldı. Hesap ve Ayarlar > Görünüm bölümünden geri açabilirsin.');
+});
+$view.addEventListener('change', e => {
+  if (e.target.matches('[data-son-goster]')) { store('son-gizli', !e.target.checked); toast('Kaydedildi'); }
+});
 
 // Ana Sayfanın üstü: Ortam ana sayfasındaki anket/duyurular, UZAKYDB'deki ek içerik ve Akademik Takvimde yaklaşan
 // son tarihler. Hepsi arka planda gelir; bir şey yoksa alan boş kalır.
@@ -3477,8 +3496,8 @@ async function viewHome(r, ctx) {
     `<div class="home">${HOME_CARDS.map(c => `<section class="card hc" data-card="${c.id}">
       <div class="hc-h"><a href="${c.link}">${esc(c.title)}</a><a class="muted" href="${c.link}">Tümü →</a></div>
       <div class="hc-b">${homeData[c.id] ? c.body(homeData[c.id]) : '<p class="muted">Yükleniyor…</p>'}</div></section>`).join('')}</div>` +
-    `<h2>Son kullanılanlar</h2><div class="chips">${shortcuts().map(([href, label]) => `<a class="chip" href="${esc(href)}">${esc(label)}</a>`).join('')}</div>` +
-    `<p class="muted small home-more">Diğer bölümler: <a href="#/ekstra/acilan">Ekstralar</a> · <a href="#/arsiv">Ders Arşivi</a> · <a href="#/ekstra/mevzuat">Mevzuat</a> · <a href="#/ekstra/cap">ÇAP/YAP - Başvurular</a> · <a href="#/hakkinda/hakkimizda">Hakkında ve SSS</a></p>`;
+    sonKullanilanlar() +
+    `<p class="muted small home-more">Diğer bölümler: <a href="#/ekstra/acilan">Ekstralar</a> · <a href="#/arsiv">Ders Arşivi</a> · <a href="#/ekstra/mevzuat">Mevzuat</a> · <a href="#/ekstra/cap">ÇAP/YAP - Başvurular</a> · <a href="#/hakkinda">Hakkında ve SSS</a></p>`;
 }
 
 function viewGuestHome() {
@@ -3614,6 +3633,7 @@ async function fillWmSettings() {
   const opt = (inner, desc) => `<div class="wm-opt">${inner}</div>${desc ? `<p class="muted small wm-d">${desc}</p>` : ''}`;
   const chk = (attr, on, label) => `<label class="check"><input type="checkbox" ${attr}${on ? ' checked' : ''}><span>${label}</span></label>`;
   const unit = t => `<span class="muted small">${t}</span>`;
+  const vurgu = $view.querySelector('.nt-hl'), once = vurgu?.getBoundingClientRect().top;      // aramadan gelinen ayar aşağıdaysa kutu dolunca kaymasın
   box.innerHTML = (s.delayChoices ? opt(`<label class="wm-lbl">Gönderimi geciktir</label><select data-wm-delay aria-label="Gecikme">${s.delayChoices.map(v =>
       `<option value="${v}"${v === s.sendDelay ? ' selected' : ''}>${delayText(v)}</option>`).join('')}</select>`, 'Bu süre içinde gönderimi geri alabilirsin.') : '') +
     opt(chk('data-wm-auto', s.enabled, 'Okunan e-postaları sil') + hoursSelect('data-wm-hours', s.afterHours, s.choices) + unit('sonra'),
@@ -3624,6 +3644,7 @@ async function fillWmSettings() {
       opt(chk('data-wm-instant-pz', s.instant.piazza, 'Piazza e-postalarını anında sil'), 'Yeni gönderiler uygulamanın bildirimiyle gelir.') : '') +
     (s.purge ? opt(chk('data-wm-purge', s.purge.enabled, 'Çöp kutusunu boşalt'), `${s.purge.days} gün sonra kalıcı silinir (bildirimler ${s.purge.fastDays} gün).`) : '') +
     (s.lastError ? `<p class="small muted">Son kontrol yapılamadı: ${esc(s.lastError)}. Kendiliğinden yeniden denenecek.</p>` : '');
+  if (vurgu?.isConnected) window.scrollBy(0, vurgu.getBoundingClientRect().top - once);
   if (wmScroll) { wmScroll = false; document.getElementById('wm-settings-h')?.scrollIntoView({ block: 'start' }); }
 }
 $view.addEventListener('change', async e => {
@@ -3714,7 +3735,8 @@ async function viewHesap(r, ctx) {
       <div class="row"><button type="submit">Giriş yap</button>${a.email ? '<button type="button" class="ghost" data-forget>Kayıtlı bilgileri sil</button>' : ''}</div>
     </form></div>` +
     sessionsSection(a, st, resultText) + securitySection(st) + notifSection() + webmailSettingsSection() +
-    `<h2>Görünüm</h2><div class="card">${themePicker()}</div>`;
+    `<h2>Görünüm</h2><div class="card sec">${themePicker()}
+      <label class="check"><input type="checkbox" data-son-goster${stored('son-gizli', false) ? '' : ' checked'}><span>Ana Sayfa'da son kullanılanlar</span></label></div>`;
 }
 
 // Siteye özel şifreler (Hesap ve giriş ekranı): boş bırakılan site ana (Ortam) şifresiyle denenir. Özel şifresi kayıtlı olan
@@ -3809,13 +3831,31 @@ $view.addEventListener('click', e => {
   document.getElementById('acct-go')?.remove();
 });
 
-// ---------- Hakkında: Hakkımızda, Sık Sorulan Sorular, Sorumluluk Reddi ----------
+// ---------- Hakkında: tek sayfa (Geri Bildirim, Hakkımızda, Sık Sorulan Sorular, Okulun Siteleri, Sorumluluk Reddi) ----------
+// #/hakkinda/<bölüm> o başlığa, #/hakkinda/sss/<sıra> o soruya, #/hakkinda/surum sürüm kartına kaydırır.
+const HAKKINDA = [['geri-bildirim', 'Geri Bildirim'], ['hakkimizda', 'Hakkımızda'], ['sss', 'Sık Sorulan Sorular'], ['siteler', 'Okulun Siteleri'], ['sorumluluk', 'Sorumluluk Reddi']];
 // Google Play'den kurulan telefon sürümü: güncellemeleri Play yapar, pil ayarı listeden seçilir.
 const IS_PLAY = window.Native?.dagitim?.() === 'play';
-const aboutCard = (title, html) => `<section class="card about"><h2>${esc(title)}</h2>${html}</section>`;
-async function viewHakkimizda() {
-  updateInfo ??= await fetch('/api/update').then(r => r.json()).catch(() => null);
-  return header('Hakkımızda') +
+const aboutCard = (title, html, id = '') => `<section class="card about"${id ? ` id="${id}"` : ''}><h3${id ? ' tabindex="-1"' : ''}>${esc(title)}</h3>${html}</section>`;
+function viewHakkinda(r, ctx) {
+  const y = scrollAt.get(scrollKey);                                    // geri dönüldüyse bırakıldığı yer
+  ctx.after = () => { surumYaz(); kabulYaz(); hakkindaGit(r.param, y); };
+  const govde = { 'geri-bildirim': geriBildirimHtml, hakkimizda: hakkimizdaHtml, sss: sssHtml, siteler: sitelerHtml, sorumluluk: sorumlulukHtml };
+  return header(r.group.label) +
+    `<nav class="hk-git" aria-label="Bu sayfada">${HAKKINDA.map(([id, label]) => `<a href="#/hakkinda/${id}">${label}</a>`).join('')}</nav>` +
+    HAKKINDA.map(([id, label]) => `<section id="hk-${id}" class="hk-b"><h2 tabindex="-1">${label}</h2>${govde[id]()}</section>`).join('');
+}
+function hakkindaGit(param, y) {
+  const [b, sira] = String(param ?? '').split('/');
+  const soru = b === 'sss' && sira ? $view.querySelectorAll('.faq')[+sira] : null;
+  if (soru) soru.open = true;
+  if (y !== undefined) return window.scrollTo(0, y);
+  const hedef = soru?.querySelector('summary') ?? (b && document.getElementById('hk-' + b)?.querySelector('h2, h3'));
+  if (!hedef) return window.scrollTo(0, 0);
+  hedef.scrollIntoView({ block: soru ? 'center' : 'start' });
+  hedef.focus({ preventScroll: true });
+}
+const hakkimizdaHtml = () => `<div class="hk-kart">` +
     aboutCard('ETÜ Ortam', `<p>Ortam, UBS, Uzak, UZAKYDB, Webmail ve Piazza tek, sade bir uygulamada. TOBB ETÜ öğrencileri için bağımsız bir öğrenci projesidir.</p>`) +
     aboutCard('Nasıl çalışır?', `<ul>
       <li>Uygulama <b>senin bilgisayarında</b> çalışır ve okulun sitelerine doğrudan bağlanır. Arada başka bir sunucu yoktur.</li>
@@ -3826,10 +3866,20 @@ async function viewHakkimizda() {
       <li>Oturumlar ve okuldan alınan bilgiler bu bilgisayarda şifreli durur. Hiçbir yere gönderilmez.</li>
       <li>Bildirim e-postaları kendi adresinden sana gönderilir.</li></ul>`) +
     aboutCard('Açık kaynak', `<p>Kodun tamamı herkese açık: <a href="https://github.com/Soft-Coder-183/ortam-sade" target="_blank" rel="noopener">github.com/Soft-Coder-183/ortam-sade</a> (MIT lisansı).</p>`) +
-    aboutCard('Sürüm', `<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><p style="margin:0">ETÜ Ortam <b id="app-ver">${esc(updateInfo?.current || '…')}</b> <span class="pill warn" title="Beta sürüm: hata olabilir">Beta</span>. ${updateInfo?.store ? 'Güncellemeler Google Play\'den gelir.' : 'Güncellemeler yalnızca onayınla kurulur.'}</p>
+    aboutCard('Sürüm', `<div id="surum-b"></div>`, 'hk-surum') + '</div>';
+// Sürüm bilgisi sonradan gelebilir; sayfa onu beklemez
+async function surumYaz() {
+  const yaz = () => {
+    const el = document.getElementById('surum-b');
+    if (el) el.innerHTML = `<p>ETÜ Ortam <b id="app-ver">${esc(updateInfo?.current || '…')}</b> <span class="pill warn" title="Beta sürüm: hata olabilir">Beta</span></p>
+      <p>${updateInfo?.store ? 'Güncellemeler Google Play\'den gelir.' : 'Güncellemeler yalnızca onayınla kurulur.'}</p>
       ${updateInfo?.store ? `<a class="btn" href="${esc(updateInfo.url)}" target="_blank" rel="noopener">${icon('download')}Google Play'de aç</a>`
-        : `<button type="button" class="btn" data-upd-check>${icon('download')}Güncellemeleri denetle</button>`}</div>`) +
-    `<p class="muted small"><a href="#/hakkinda/sss">Sık Sorulan Sorular</a> · <a href="#/hakkinda/geri-bildirim">Geri Bildirim</a> · <a href="#/hakkinda/sorumluluk">Sorumluluk Reddi</a></p>`;
+        : `<button type="button" class="btn" data-upd-check>${icon('download')}Güncellemeleri denetle</button>`}`;
+  };
+  yaz();
+  if (updateInfo) return;
+  updateInfo ??= await fetch('/api/update').then(r => r.json()).catch(() => null);
+  if (updateInfo) yaz();
 }
 const SSS = [
   ['Bu, okulun resmî uygulaması mı?', 'Hayır. Bağımsız bir öğrenci projesidir; TOBB ETÜ ile resmî bir bağı yoktur.'],
@@ -3851,9 +3901,9 @@ const SSS = [
   ['Açılan Dersler\'deki şube ve saatler ne kadar güncel?', 'Sayfada son güncelleme tarihi yazar. Kayıttan önce okulun programından kontrol et.'],
   ['Uygulama arka planda çalışıyor mu?', 'Pencereyi kapatınca tepside çalışmaya devam eder, bildirimler gelir. Tamamen kapatmak için tepsideki simgeden Kapat\'ı ya da Hesap ve Ayarlar > Uygulama > "Uygulamayı kapat"ı kullan.'],
   ['Oturumların açık tutulması güvenli mi?', 'Oturumlar yalnızca bu bilgisayarda şifreli saklanır. İstersen Hesap ve Ayarlar\'dan oturumları silebilir ya da PIN koyabilirsin.'],
-  ['Okulun sitelerine doğrudan nasıl giderim?', 'Adresler Hakkında ve SSS > Okulun Siteleri sayfasında.'],
+  ['Okulun sitelerine doğrudan nasıl giderim?', 'Adresler Hakkında ve SSS sayfasındaki Okulun Siteleri bölümünde.'],
   ['Neden bazen eski bilgi görüyorum?', 'Hız için önce son kaydedilen bilgi gösterilir, birkaç saniye içinde yenilenir.'],
-  ['Bir sorun buldum, ne yapmalıyım?', 'Geri Bildirim sayfasından yaz. Önemli işlemlerde okulun kendi sitesini esas al.'],
+  ['Bir sorun buldum, ne yapmalıyım?', 'Hakkında ve SSS sayfasındaki Geri Bildirim bölümünden yaz. Önemli işlemlerde okulun kendi sitesini esas al.'],
 ];
 // Uygulamanın bağlandığı okul sitelerinin ve sık kullanılan sayfaların orijinal adresleri: her zaman doğrudan okulun sitesine gidilebilsin.
 const SITE_LINKS = [
@@ -3888,16 +3938,11 @@ const SITE_LINKS = [
     ['Sorun bildir', 'https://github.com/Soft-Coder-183/ortam-sade/issues', ''],
   ]],
 ];
-const viewSiteler = () => header('Okulun Siteleri') +
-  SITE_LINKS.map(([title, list]) => `<h2>${esc(title)}</h2><div class="card mitems">${list.map(([name, url, note]) =>
+const sitelerHtml = () => `<div class="hk-kart">${SITE_LINKS.map(([title, list]) => `<section class="card about hk-site"><h3>${esc(title)}</h3>${list.map(([name, url, note]) =>
     `<div class="mi"><a class="mi-main" href="${esc(url)}" target="_blank" rel="noopener">${icon('external')}<span>${esc(name)}</span></a>
-      <div class="muted small">${esc(url.replace(/^https:\/\//, '').replace(/\/$/, ''))}${note ? ` · ${esc(note)}` : ''}</div></div>`).join('')}</div>`).join('');
-
-const viewSss = (r, ctx) => {
-  if (r?.param) ctx.after = () => $view.querySelectorAll('.faq')[+r.param]?.scrollIntoView({ block: 'center' });
-  return header('Sık Sorulan Sorular') +
-  `<div class="list">${SSS.map(([q, a], i) => `<details class="card faq"${r?.param === String(i) ? ' open' : ''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
-};
+      <div class="muted small">${esc(url.replace(/^https:\/\//, '').replace(/\/$/, ''))}${note ? `<br>${esc(note)}` : ''}</div></div>`).join('')}</section>`).join('')}</div>`;
+const sssHtml = () => `<div class="card faq-l">${SSS.map(([q, a]) =>
+  `<details class="faq"><summary><span>${esc(q)}</span><span class="chev" aria-hidden="true">›</span></summary><p>${esc(a)}</p></details>`).join('')}</div>`;
 // Sorumluluk metni hem Hakkında sayfasında hem ilk açılıştaki onay ekranında aynıdır. Metin değişirse AGREE_VER'i artır (herkesten yeniden onay istenir).
 const AGREE_VER = 3;
 const SORUMLULUK = `<ul>
@@ -3913,8 +3958,11 @@ const SORUMLULUK = `<ul>
   <li><b>Şifre ve cihaz güvenliği sende.</b> Şifren ve oturum bilgilerin yalnızca bu cihazda tutulur. Cihazına bulaşan zararlı yazılım, başkasının cihazına erişmesi ya da şifreni uygulama dışında bir yerde paylaşman sonucu oluşan zarardan geliştirici sorumlu tutulamaz. Cihazını ve şifreni korumak, istersen PIN koymak sana aittir.</li>
   <li><b>Kullanım sorumluluğu kullanıcıdadır.</b> Uygulamayı okulun bilgi işlem kurallarına uygun kullanmak kullanıcının sorumluluğundadır. Uygulama doğrulama (CAPTCHA) ve güvenlik önlemlerini aşmaz.</li>
   <li><b>Garanti verilmez.</b> Uygulama "olduğu gibi" sunulur; kullanımından doğabilecek veri kaybı, gecikme, kaçırılan işlemler ya da yanlış bilgiye dayanan kararlardan geliştirici sorumlu tutulamaz.</li></ul>`;
-const viewSorumluluk = () => header('Sorumluluk Reddi') + aboutCard('Lütfen okuyun', SORUMLULUK) +
-  `<p class="muted small">${agreeInfo ? `Bu koşulları ${esc(new Date(agreeInfo.at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }))} tarihinde kabul ettin.` : ''}</p>`;
+const sorumlulukHtml = () => `<div class="card about hk-sor">${SORUMLULUK}</div><p class="muted small" id="agree-at"></p>`;
+function kabulYaz() {
+  const el = document.getElementById('agree-at');
+  if (el && agreeInfo) el.textContent = `Bu koşulları ${new Date(agreeInfo.at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })} tarihinde kabul ettin.`;
+}
 
 // ---------- İlk açılışta koşulların onayı ----------
 // Kabul (sürüm, zaman, metnin SHA-256 özeti) bu cihazda ayar dosyasında tutulur; hiçbir yere gönderilmez. Metin ya da AGREE_VER değişince yeniden sorulur.
@@ -3924,6 +3972,7 @@ async function checkAgreement(force = false) {
   if (!r?.ok) return;
   const j = await r.json();
   agreeInfo = j.accepted?.ver === AGREE_VER ? j.accepted : null;
+  kabulYaz();
   if (!agreeInfo && (hasAccount || force) && !document.getElementById('agree')) showAgreement();   // girişsiz (misafir) kullanımda sorulmaz; giriş ekranına gelince sorulur
 }
 const asDialog = (d, label) => { d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', label); };
@@ -3959,16 +4008,19 @@ document.addEventListener('submit', async e => {
 // ---------- Hakkında > Geri Bildirim ----------
 // Mesaj kullanıcının okul postasından (Webmail) geliştiriciye gider (POST /api/feedback).
 // Alıcı adresi arayüzde gösterilmez; gönderilen e-postanın kopyası Webmail'de Gönderilmiş kutusunda kalır.
-const viewGeriBildirim = () => header('Geri Bildirim') +
-  `<section class="card about"><form id="fb-form" class="fb-form">
+// Misafirin okul postası olmadığından form yerine giriş düğmesi ve GitHub bağlantısı görünür.
+const geriBildirimHtml = () => `<div class="card about hk-fb"><p><b>Hata mı gördün, bir isteğin mi var?</b> Her türlü geri bildirime ve öneriye açığız; geliştiricimiz düşüncelerini dikkate alır.</p>${isGuest()
+  ? `<p>Mesaj okul e-posta adresinden gönderildiği için önce giriş yapmalısın.</p>
+    <div class="row"><button type="button" class="btn primary" data-guest-login>${icon('login')}Giriş yap</button><a class="btn" href="https://github.com/Soft-Coder-183/ortam-sade/issues" target="_blank" rel="noopener">${icon('external')}GitHub'da yaz</a></div>`
+  : `<form id="fb-form" class="fb-form">
     <label class="fb-l" for="fb-text">Mesajın</label>
-    <textarea id="fb-text" name="text" rows="7" maxlength="5000" required minlength="5"
+    <textarea id="fb-text" name="text" rows="4" maxlength="5000" required minlength="5"
       placeholder="Hata mı aldın? Eklenmesini ya da değiştirilmesini istediğin bir özellik var mı?"></textarea>
     <label class="fb-c"><input type="checkbox" name="info" checked> Sürüm ve cihaz türünü ekle</label>
-    <p class="muted small">Her türlü geri bildirime ve öneriye açığız; geliştiricimiz düşüncelerini dikkate alır. Mesaj okul e-posta adresinden gönderilir, yanıt da oraya gelir.</p>
-    <div class="row"><button type="submit" class="btn primary">${icon('mail')}Gönder</button></div>
+    <div class="row"><button type="submit" class="btn primary">${icon('send')}Gönder</button></div>
+    <p class="muted small">Mesaj okul e-posta adresinden gönderilir, yanıt da oraya gelir.</p>
     <div id="fb-out" aria-live="polite"></div>
-  </form></section>`;
+  </form>`}</div>`;
 $view.addEventListener('submit', async e => {
   if (e.target.id !== 'fb-form') return;
   e.preventDefault();
@@ -4366,7 +4418,7 @@ const views = {
   arsiv: viewArsiv, ara: viewAra, uzak: viewUzak,
   ubs: viewUbs, uzakydb: viewUzakydb, webmail: viewWebmail, piazza: viewPiazza, hesap: viewHesap,
   'ekstra/mevzuat': viewMevzuat, 'ekstra/duyurular': viewMvDuyurular,
-  'hakkinda/hakkimizda': viewHakkimizda, 'hakkinda/siteler': viewSiteler, 'hakkinda/sss': viewSss, 'hakkinda/sorumluluk': viewSorumluluk, 'hakkinda/geri-bildirim': viewGeriBildirim,
+  hakkinda: viewHakkinda,
 };
 
 // Misafirin Ekstralar'ı: alt sayfalar liste olarak (Açılan Dersler gerektiğinde menüdeki gibi parlar)
@@ -4377,14 +4429,13 @@ function viewEkstraListe({ group }) {
 
 // Misafir: giriş yapmadan yalnızca kişisel olmayan bölümler (okulun herkese açık bilgileri ve uygulamayla gelen veri) kullanılır.
 const GUEST_EKSTRA = ['acilan', 'ders', 'takvim', 'kadro', 'yabanci-diller', 'mevzuat', 'duyurular'];
-const GUEST_HAKKINDA = ['hakkimizda', 'siteler', 'sss', 'sorumluluk'];
 const isGuest = () => hasAccount === false && stored('misafir', false) === true;
 function navNow() {
   if (!isGuest()) return NAV;
   return NAV.filter(n => ['anasayfa', 'ara', 'arsiv', 'ekstra', 'hakkinda', 'hesap'].includes(n.id)).map(n =>
     n.id === 'arsiv' ? { ...n, side: false } :
     n.id === 'ekstra' ? { ...n, side: false, list: true, items: n.items.filter(i => GUEST_EKSTRA.includes(i[0])) }
-    : n.id === 'hakkinda' ? { ...n, label: 'Hakkında', side: false, items: n.items.filter(i => GUEST_HAKKINDA.includes(i[0])) }
+    : n.id === 'hakkinda' ? { ...n, label: 'Hakkında', side: false }
     : n.id === 'hesap' ? { ...n, label: 'Giriş yap', short: 'Giriş', icon: 'login', side: false } : n);
 }
 
@@ -4411,7 +4462,7 @@ function route() {
   if (cap) location.replace(`#/ekstra/cap${cap[1] && cap[1] !== 'capyap' ? '/' + cap[1] : ''}`);
   const [g, s, ...rest] = location.hash.replace(/^#\/?/, '').split('/');
   const nav = navNow();
-  const group = nav.find(n => n.id === g) || nav.find(n => n.id === (isGuest() ? 'ekstra' : 'anasayfa'));     // misafir Ekstralar'la başlar
+  const group = nav.find(n => n.id === g && !n.yol) || nav.find(n => n.id === (isGuest() ? 'ekstra' : 'anasayfa'));     // misafir Ekstralar'la başlar
   // Liste gruplarında (misafirin Ekstralar'ı) alt sayfa seçilmediyse alt sayfaların listesi açılır
   if (group.list && !group.items.some(i => i[0] === s)) return { group, sub: null, param: null, key: group.id + '/liste' };
   const item = group.items && (group.items.find(i => i[0] === s) || group.items[0]);
@@ -4434,17 +4485,18 @@ const glowSub = (n, id) => (n.id === 'profil' && id === 'ortalama') || (n.id ===
 const GLOW_DEFS = '<svg class="glow-defs" aria-hidden="true" width="0" height="0"><defs><linearGradient id="etu-grad" x1="0" y1="0" x2="1" y2="1">' +
   '<stop offset="0" style="stop-color:var(--accent)"/><stop offset=".5" style="stop-color:var(--red)"/><stop offset="1" style="stop-color:var(--yellow)"/>' +
   '<animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="8s" repeatCount="indefinite"/></linearGradient></defs></svg>';
-function renderNav({ group, sub }) {
+function renderNav({ group, sub, param }) {
+  const secili = group.id === 'hakkinda' && param === 'geri-bildirim' && !isGuest() ? param : group.id;
   const NV = navNow();
   const firstBottom = NV.find(n => n.bottom);
   document.body.classList.toggle('no-drawer', !NV.some(n => n.side));   // misafir: çekmecede bölüm yok, Menü düğmesi gizli
   // Marka: TOBB ETÜ logosundaki üç renk (mavi, kırmızı, turuncu) küçük bir işaret olarak
   $nav.innerHTML = `<a class="brand" href="#/anasayfa"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>ETÜ Ortam<small class="beta-tag" title="Beta sürüm: hata olabilir">Beta</small></a>` + NV.map(n => {
-    const href = '#/' + n.id + (n.items && !n.list ? '/' + n.items[0][0] : '');
+    const href = n.yol ?? '#/' + n.id + (n.items && !n.list ? '/' + n.items[0][0] : '');
     const subs = n.id === group.id && n.items ? `<div class="subs">${n.items.map(([id, label, ic]) =>
       `<a href="#/${n.id}/${id}" class="${[id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}${n.id === 'donem' && id === 'derslerim' ? srcDots(notif.bySource, true) : ''}</a>`).join('')}</div>` : '';
-    const cls = ['grp', n.id === firstBottom.id && 'push', n.side && 'side', n.id === group.id && 'on', n.glow && 'glow'].filter(Boolean).join(' ');
-    return `<a href="${href}" class="${cls}"${n.id === group.id ? ' aria-current="page"' : ''}>${icon(n.icon)}<span class="full">${esc(n.label)}</span><span class="short">${esc(n.short)}</span>${n.id === 'donem' ? srcDots(notif.bySource, true) : ''}</a>${subs}`;
+    const cls = ['grp', n.id === firstBottom.id && 'push', n.side && 'side', n.id === secili && 'on', n.glow && 'glow'].filter(Boolean).join(' ');
+    return `<a href="${href}" class="${cls}"${n.id === secili ? ' aria-current="page"' : ''}>${icon(n.icon)}<span class="full">${esc(n.label)}</span><span class="short">${esc(n.short)}</span>${n.id === 'donem' ? srcDots(notif.bySource, true) : ''}</a>${subs}`;
   }).join('') + srvStateHtml() + GLOW_DEFS +
     // Telefon: alt çubuğa sığmayan bölümler yan çekmecede
     `<button type="button" class="grp menu-btn${group.side ? ' on' : ''}" data-drawer aria-expanded="false" aria-controls="drawer">${icon('menu')}<span class="short">Menü</span></button>
@@ -4452,7 +4504,7 @@ function renderNav({ group, sub }) {
       // Alt sayfası olan bölüm masaüstündeki gibi açılır; alt sayfaya basınca gidilir
       ? `<div class="dr-sec${n.id === group.id ? ' on open' : ''}"><button type="button" class="dr-grp${n.glow ? ' glow' : ''}" data-dr-toggle aria-expanded="${n.id === group.id}">${icon(n.icon)}<span>${esc(n.label)}</span><span class="chev">›</span></button>
         <div class="dr-subs">${n.items.map(([id, label, ic]) => `<a href="#/${n.id}/${id}" class="${[n.id === group.id && id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}</a>`).join('')}</div></div>`
-      : `<a href="#/${n.id}" class="${n.id === group.id ? 'on' : ''}">${icon(n.icon)}<span>${esc(n.label)}</span></a>`).join('')}</div>`;
+      : `<a href="${n.yol ?? '#/' + n.id}" class="${n.id === secili ? 'on' : ''}">${icon(n.icon)}<span>${esc(n.label)}</span></a>`).join('')}</div>`;
 }
 function setDrawer(open) {
   if (open === document.body.classList.contains('drawer-open')) return;
@@ -4993,7 +5045,16 @@ window.addEventListener('hashchange', () => {
   markScroll();
   scrollTo0 = scrollAt.get(scrollKey) ?? 0;
   if (/^#\/webmail\/?$/.test(location.hash) && !/^#\/webmail/.test(prevHash)) state.mbox = 'INBOX';
+  // Hakkında'nın başlıkları arasında sayfa yeniden çizilmez: yazılan geri bildirim ve açık sorular kalır
+  const ayniSayfa = [prevHash, location.hash].every(h => /^#\/hakkinda(\/|$)/.test(h)) && document.getElementById('hk-sss');
   prevHash = location.hash;
+  if (ayniSayfa) {
+    const r = route();
+    scrollTo0 = null;
+    lastPage = location.hash;
+    renderNav(r);
+    return hakkindaGit(r.param, scrollAt.get(scrollKey));
+  }
   render();
 });
 // Bulunulan sayfaya giden bağlantı (ör. bildirimden açılan dersteki "Yeni" kutusunda aynı gönderinin "Piazza" bağlantısı):
@@ -5003,6 +5064,7 @@ document.addEventListener('click', e => {
   if (!a || e.defaultPrevented || a.target || e.ctrlKey || e.metaKey || e.shiftKey) return;
   if (a.getAttribute('href') !== location.hash) return;
   e.preventDefault();
+  if (document.getElementById('hk-sss')) return hakkindaGit(route().param);
   render();
 });
 checkLock();

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
-import { Dizin, parcala, vurgula, parca, yakin, duz } from '../public/arama.js';
+import { Dizin, parcala, vurgula, parca, yakin, duz, kadroBirlestir } from '../public/arama.js';
 
 const esc = s => s.replace(/</g, '&lt;');
 const ilk = (d, q) => d.ara(q)[0]?.t;
@@ -28,6 +28,19 @@ test('arama motoru', () => {
   assert.equal(yakin('sitsem', 'sistem', 1), true);
   assert.equal(vurgula('<b> BİL 214 Sınavı', 'bil214 sınav', esc), '&lt;b> <mark>BİL 214</mark> <mark>Sınav</mark>ı');
   assert.ok(parca('a '.repeat(200) + 'burs ' + 'b '.repeat(200), 'burs').includes('burs'));
+});
+
+test('akademik kadro: iki bölümde görünen kişi tek kayıt, adaşlar ayrı', async () => {
+  const p = (name, unit, email, office, title = 'Dr. Öğr. Üyesi') => ({ name, unit, email, office, title, url: `https://www.etu.edu.tr/tr/bolum/${duz(unit)}/akademik-kadro#x` });
+  const bir = (...l) => kadroBirlestir(l).map(x => x.unit);
+  assert.deepEqual(bir(p('Ada ÖRNEK', 'Bilgisayar', 'a@etu.edu.tr', '130'), p('Ada Örnek', 'Yapay Zeka', 'a@etu.edu.tr', 'Z1', 'Dr.')), ['Bilgisayar, Yapay Zeka']);
+  assert.deepEqual(bir(p('Ada Örnek', 'Bilgisayar', '', '130'), p('Ada Örnek', 'Yapay Zeka', 'a@etu.edu.tr', '130')), ['Bilgisayar, Yapay Zeka']);       // e-postasız eski kayıt
+  assert.deepEqual(bir(p('Ada Örnek', 'Bilgisayar', 'a@etu.edu.tr', '130'), p('Ada Örnek', 'Tarih', 'b@etu.edu.tr', '9')), ['Bilgisayar', 'Tarih']);
+  assert.deepEqual(bir(p('Ada Örnek', 'Bilgisayar', '', ''), p('Ada Örnek', 'Tarih', '', '', 'Prof. Dr.')), ['Bilgisayar', 'Tarih']);
+  const { ara } = await import('../server/ara.mjs');
+  const kayit = [['etu-kadro', { people: [p('Zxada Örnek', 'Bilgisayar', '', '130'), p('Zxada Örnek', 'Yapay Zeka', '', '130')] }]];
+  const s = (await ara('zxada', { surum: 91, hesap: null, kayitlar: async () => kayit })).sonuc.filter(x => x.g === 'kadro');
+  assert.deepEqual(s.map(x => x.a), ['Dr. Öğr. Üyesi · Bilgisayar, Yapay Zeka · Ofis: 130']);
 });
 
 test('uygulama araması: önbellek, arşiv, açılan dersler; misafirde kişisel veri yok', async () => {

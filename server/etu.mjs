@@ -149,6 +149,7 @@ export async function staffIndex() {
         if (!name) return;
         people.push({ name, title: txt(txt(h3.text()).replace(name, '').replace(/^\s*,\s*/, '')), role: txt($(a).find('.user-list__item__content > span').first().text()),
           office: txt($(a).find('.ofisWrap strong').first().text()) || contactOf(name).office,
+          email: ($(a).find('a[href^="mailto:"]').first().attr('href') || '').replace(/^mailto:/i, '').trim().toLowerCase() || contactOf(name).email,   // aynı kişi iki bölümdeyse birleştirilir (kadroBirlestir)
           unit: u.name, faculty: u.faculty, url: `${u.staffUrl}#${$(a).attr('id') || ''}` });
       });
     }));
