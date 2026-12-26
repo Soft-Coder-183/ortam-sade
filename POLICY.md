@@ -1,17 +1,4 @@
-# ETÜ Ortam: policies
-
-## Code signing policy
-
-Windows releases (`OrtamSade-kurulum.exe`, `OrtamSade.exe` in `OrtamSade-win-x64.zip`)
-are built only by the [GitHub Actions release workflow](.github/workflows/surum.yml) from this repository; every release file
-carries a GitHub build provenance attestation. The Android app (`EtuCep.apk`) is built by the same workflow and signed
-there with the project's own Android key (kept as a GitHub secret). **Signing status:** Windows release files are currently unsigned.
-
-- **Committers and reviewers:** Eren Akyurt ([@Soft-Coder-183](https://github.com/Soft-Coder-183)). Changes from anyone else
-  (pull requests) are reviewed before merging.
-- **Approvers:** Eren Akyurt ([@Soft-Coder-183](https://github.com/Soft-Coder-183)). Every release is approved manually.
-
-## Privacy policy
+# Privacy policy
 
 The program runs entirely on the user's device; it has no server of its own and collects no telemetry (full policy in Turkish and English:
 [soft-coder-183.github.io/ortam-sade/gizlilik.html](https://soft-coder-183.github.io/ortam-sade/gizlilik.html)). It connects only to:

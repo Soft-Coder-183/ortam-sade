@@ -50,4 +50,4 @@ Sorun bildirmek için: [Issues](https://github.com/Soft-Coder-183/ortam-sade/iss
 
 `npm install`, sonra `npm run dev`. Kurulum dosyası, zip ve APK üretmek için: [BUILD.md](BUILD.md).
 
-[MIT lisansı](LICENSE) · [Code signing & privacy policy](POLICY.md)
+[MIT lisansı](LICENSE) · [Privacy policy](POLICY.md)

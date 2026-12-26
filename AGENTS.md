@@ -64,8 +64,8 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - Sayısal ya da hukuki bilgi kaynaksız yazılmaz; Mevzuat yanıtları maddeden alıntıya dayanır.
 - Görünmez güncelleme yok: uygulamada hiçbir şey kullanıcı onayı olmadan kurulmaz.
 - README kısa kalır (kullanıcı istedi, 1.14.0): İngilizce özet, beta notu ve uzun açıklama eklenmez; ayrıntı uygulamada SSS'ye yazılır.
-- `POLICY.md`'deki "Code signing policy" ve "Privacy policy" (İngilizce) kod imzası başvurusunun koşuludur: uygulama yeni bir adrese bağlanırsa ya da
-  kurulum sistemde yeni bir şey değiştirirse oraya yaz.
+- Gizlilik politikası `POLICY.md` (İngilizce) ve `docs/gizlilik.html`'dedir (Türkçe + İngilizce; Google Play de bunu ister): uygulama yeni bir adrese bağlanırsa ya da
+  kurulum sistemde yeni bir şey değiştirirse ikisine de yaz.
 - Görünür tarayıcı penceresi yalnızca giriş ve okulun sitesinde yapılması gereken işler (ör. Ortam anketi) için açılır.
 - `.cache`, `.profile`, `dump`, `tools`, `yeni`, `arsiv`, `mobile/android/imza/` yayımlanmaz (gitignore).
 
