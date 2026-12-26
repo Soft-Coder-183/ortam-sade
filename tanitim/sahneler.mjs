@@ -127,7 +127,7 @@ export const SAHNELER = [
     } },
     { s: 'Sonraki dönemi planla, notunu yükseltmek istediğin dersi ekle ve hedef ortalaman için hangi notların gerektiğini öğren. Hesaplar okulun yönetmeliğine göre yapılır.', is: async k => {
       await k.tikla('[data-plan-add="BİL 331"]', { sonra: 350 });
-      await k.tikla('[data-plan-add="BİL 361"]', { sonra: 350 });
+      await k.tikla('[data-plan-add="BİL 345"]', { sonra: 350 });
       await k.tikla('[data-plan-add="FİZ 102"]', { sonra: 500 });
       await k.sec('select[data-plan-next="FİZ 102"]', 'BA', 600);
       await k.yaz('[data-plan-goal]', '3,50', { hiz: 110 });

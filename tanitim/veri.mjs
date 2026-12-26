@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as veriSeti from '../server/dersler.mjs';
 
 const BURASI = path.dirname(fileURLToPath(import.meta.url));
 // Videodaki "şimdi": Salı 17 Kasım 2026, 10:42 (BİL 212 dersinin ortası, ara sınav haftası)
@@ -77,12 +78,16 @@ const GECMIS = [
 ];
 const BU_DONEM = '2026-2027 Güz';
 const SONRAKI = [
-  [4, [['BİL 331', 'Algoritma Analizi', 4, 7], ['BİL 361', 'Bilgisayar Mimarisi ve Organizasyonu', 4, 7], ['BİL 345', 'Olasılık Teorisi', 3, 5], ['BİL 372', 'Veritabanı Sistemleri', 4, 7],
-    ['TAR 102', 'Atatürk İlkeleri ve İnkılap Tarihi', 2, 3], ['İYD 1', 'İkinci Yabancı Dil I', 3, 4, 'Seçmeli']]],
-  [5, [['OEG 300', 'Ortak Eğitim I', 0, 30]]],
-  [6, [['BİL 334', 'Biçimsel Diller ve Otomata', 4, 7], ['BİL 395', 'Programlama Dilleri', 4, 7], ['BİL 362', 'Mikroişlemciler', 4, 7], ['İYD 2', 'İkinci Yabancı Dil II', 3, 4, 'Seçmeli']]],
-  [7, [['BİL 461', 'İşletim Sistemleri', 4, 7], ['BİL 481', 'Yazılım Mühendisliği', 4, 7], ['BİL 495', 'Bitirme Projesi I', 2, 5], ['TSD 1', 'Teknik Seçmeli Ders I', 3, 6, 'Seçmeli']]],
-  [8, [['BİL 496', 'Bitirme Projesi II', 4, 8], ['BİL 452', 'Bilgisayar Ağları', 4, 7], ['TSD 2', 'Teknik Seçmeli Ders II', 3, 6, 'Seçmeli']]],
+  [4, [['BİL 331', 'Algoritma Analizi', 3, 6], ['BİL 395', 'Programlama Dilleri', 3, 6], ['BİL 345', 'Olasılık Teorisi', 3, 6], ['BİL 481', 'Yazılım Mühendisliği', 3, 6],
+    ['UGİ 315', 'Girişimcilik ve Liderlik', 2, 4], ['İYD 1', 'İkinci Yabancı Dil I', 3, 5]]],
+  [5, [['OEG 200', 'Ortak Eğitim I', 0, 8]]],
+  [6, [['BİL 334', 'Biçimsel Diller ve Otomata', 3, 6], ['BİL 361', 'Bilgisayar Mimarisi ve Organizasyonu', 3, 6], ['BİL 372', 'Veritabanı Sistemleri', 4, 8], ['BİL 461', 'İşletim Sistemleri', 3, 6],
+    ['BİLİM SD', 'Bilim Seçmeli Ders', 3, 6], ['İYD 2', 'İkinci Yabancı Dil II', 3, 5]]],
+  [7, [['OEG 300', 'Ortak Eğitim II', 0, 8]]],
+  [8, [['BİL 452', 'Veri İletişimi ve Bilgisayar Ağları', 3, 6], ['BİL 495', 'Yenilikçi Bilgisayar Uygulamaları', 1, 2], ['FSD', 'Fakülte Seçmeli Dersi', 3, 6], ['BSD 1', 'Bölüm Seçmeli Dersi I', 3, 6],
+    ['BSD 2', 'Bölüm Seçmeli Dersi II', 3, 6], ['İYD 3', 'İkinci Yabancı Dil III', 3, 5]]],
+  [9, [['OEG 400', 'Ortak Eğitim III', 0, 8]]],
+  [10, [['BİL 496', 'Bitirme Projesi', 4, 7], ['BSD 3', 'Bölüm Seçmeli Dersi III', 3, 6], ['BSD 4', 'Bölüm Seçmeli Dersi IV', 3, 6], ['ÜSD', 'Üniversite Seçmeli Dersi', 3, 6], ['İYD 4', 'İkinci Yabancı Dil IV', 3, 5]]],
 ];
 const GP = { AA: 4, BA: 3.5, BB: 3, CB: 2.5, CC: 2 };
 const tr2 = x => x.toFixed(2).replace('.', ',');
@@ -98,10 +103,17 @@ const mufredat = () => {
 const toplam = list => { const kr = list.reduce((a, c) => a + c[2], 0), ak = list.reduce((a, c) => a + c[3], 0), p = list.reduce((a, c) => a + c[2] * GP[c[4]], 0); return { kr, ak, p }; };
 const TUM = toplam(GECMIS.flatMap(g => g.dersler));
 const TOPLAMLAR = { credit: String(TUM.kr), ects: String(TUM.ak), doneCredit: String(TUM.kr), doneEcts: String(TUM.ak), points: tr2(TUM.p), yano: '-', gano: tr2(TUM.p / TUM.kr) };
-const plan = () => ({
+const KALAN = ['2026-2027 Bahar', '2026-2027 Yaz', '2027-2028 Güz', '2027-2028 Bahar', '2027-2028 Yaz', '2028-2029 Güz', '2028-2029 Bahar'];
+const plan = () => {
+  const p = planTemel();
+  for (const s of p.curriculum) for (const c of s.courses) { const y = veriSeti.secmeliYeri(c.code); if (y) c.tip = y.tip; }
+  return { ...p, ...veriSeti.planBilgisi({ bolumler: ['Bilgisayar Mühendisliği'], curriculum: p.curriculum, attempts: p.attempts, current: p.current, firstTerm: p.firstTerm, tercih: 'İspanyolca' }),
+    kalan: KALAN.map((ad, i) => ({ sem: i + 4, ad, key: veriSeti.donemAnahtari(ad), oe: [5, 7, 9].includes(i + 4) })) };
+};
+const planTemel = () => ({
   gano: TOPLAMLAR.gano, totals: TOPLAMLAR,
   attempts: GECMIS.flatMap((g, ti) => g.dersler.map(([code, name, credit, ects, grade]) => ({ code, name, credit, ects, grade, term: g.term, ti }))),
-  current: DERSLER.map(d => ({ code: d.kod, name: d.ad, credit: d.kr, ects: d.akts, prev: null })),
+  current: DERSLER.map(d => ({ code: d.kod, name: d.ad, credit: d.kr, ects: d.akts, prev: null, posted: '', bekleyen: '' })),
   currentTerm: BU_DONEM, nextTerm: '2026-2027 Bahar', currentSem: 3, nextSem: 4,
   curriculum: mufDonemleri().map(s => ({ ...s, title: `${s.sem}. Dönem` })), curriculumError: null,
   programCredits: 140, limits: { min: 12, max: 23 }, improveUsed: 0, improveMax: 5,
@@ -274,6 +286,7 @@ export async function yanitla(route, d) {
     : { current: '1.8.0', latest: '1.8.0', newer: false });
   if (ad === 'account' && !POST) return json(200, hesap(d));
   if (ad === 'status') return json(200, durumu(d));
+  if (ad === 'plan-ara') return json(200, veriSeti.planAra(q.get('q')));
   if (ad === 'duzey') return json(200, { level: 'lisans' });
   if (ad === 'security') { Object.assign(d.guvenlik, govde()); return json(200, durumu(d)); }
   if (ad === 'notifications') return json(200, bildirimler(d));

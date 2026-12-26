@@ -93,6 +93,44 @@ export function ara(q, enCok = 40) {
   return l.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1], 'tr')).slice(0, enCok).map(([, k]) => ({ kod: k, ad: veri().dersler[k].n, kredi: veri().dersler[k].k ?? null }));
 }
 
+// Planlayıcıda bölümün listesinde olmayan dersler (laboratuvar kodları ayrı çıkmaz, dersiyle birlikte seçilir)
+export const planAra = q => ara(q, 24).filter(x => !/\dL$/.test(x.kod)).map(({ kod: k }) => { const o = ozet(k);
+  return { kod: k, ad: o.ad, kredi: o.kredi, ...(o.lab ? { lab: o.lab, labKredi: o.labKredi } : {}), durum: o.durum, hocalar: o.hocalar.slice(0, 1) }; });
+
+// Müfredattaki seçmeli ve ikinci yabancı dil yerleri: "ASD – 1", "BSD3", "Bilim SD", "FSD", "ÜSD-2", "İYD - 1", "TSD 1" → { tip, no }
+export function secmeliYeri(s) {
+  const t = String(s ?? '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('tr').replace(/ᴱ|\*/g, '').replace(/[–—]/g, '-');
+  const m = /^(BİLİM SD|BİLSD|[A-ZÇĞİÖŞÜ]{1,2}SD|SD|DEC|İYD)\s*-?\s*(\d*)$/.exec(t);
+  return m ? { tip: m[1] === 'BİLSD' ? 'BİLİM SD' : m[1], no: +m[2] || 0 } : null;
+}
+export const TIP_ADI = { ASD: 'Alan seçmeli', BSD: 'Bölüm seçmeli', FSD: 'Fakülte seçmeli', ÜSD: 'Üniversite seçmeli', 'BİLİM SD': 'Bilim seçmeli', SSD: 'Serbest seçmeli', SD: 'Seçmeli', TSD: 'Teknik seçmeli', DEC: 'İngilizce bölüm seçmeli' };
+
+// Bir seçmeli türü için aday dersler: bölümün yayımladığı liste; yoksa genel kurala göre öneri (tahmini: true, kesin liste değildir)
+export function adaylar(b, tip) {
+  const l = b.havuz.filter(h => h.tip === tip || tip === 'DEC' && h.tip === 'BSD' || tip === 'BSD' && h.tip === 'ASD');
+  if (l.length) return l.map(h => ({ ad: h.ad ?? (h.no ? `${h.no}. liste` : ''), dersler: h.dersler }));
+  const zorunlu = new Set(b.donemler.flatMap(d => d[2].map(c => c[0])));
+  const fak = new Set(veri().bolumler.filter(x => x.fakulte === b.fakulte).map(x => x.on));
+  const yeni = Object.entries(veri().acildi).filter(([k, d]) => veri().dersler[k] && !zorunlu.has(k) && Object.keys(d).some(x => +x.slice(0, 4) >= 2024)).map(([k]) => k);
+  const on = k => k.split(' ')[0], no = k => +(/\d+/.exec(k)?.[0] ?? 0), dil = /^(ALM|ARP|CIN|FRA|İSP|ITA|JAP|RUS|İNG|TÜR|AİT|OEG|TOE)$/;
+  const s = tip === 'BSD' || tip === 'ASD' || tip === 'TSD' ? Object.keys(veri().dersler).filter(k => on(k) === b.on && no(k) >= 300 && no(k) < 600 && !zorunlu.has(k) && !/\dL$/.test(k))
+    : yeni.filter(k => no(k) < 600 && !dil.test(on(k)) && !/\dL$/.test(k) && (tip === 'FSD' ? fak.has(on(k)) && on(k) !== b.on && no(k) >= 200 : tip === 'ÜSD' ? !fak.has(on(k)) : on(k) !== b.on));
+  return s.length ? [{ ad: '', dersler: s, tahmini: true }] : [];
+}
+
+// İkinci yabancı dil: "İspanyolca" → İYD 1–4 sırasıyla dersler (İSP 001…); dil derslerinin adı "İspanyolca I" biçimindedir
+const ROMEN = ['I', 'II', 'III', 'IV'];
+export const dilDersleri = dil => {
+  const a = duz(dil);
+  return a.length < 3 ? [] : ROMEN.map(r => Object.keys(veri().dersler).find(k => /\s00[1-4]$/.test(k) && duz(veri().dersler[k].n) === a + r.toLowerCase()) ?? null);
+};
+
+// Önkoşul metnindeki dersler; "veya" geçiyorsa biri yeter
+export const onkosullar = k => {
+  const o = veri().dersler[k]?.o ?? '', l = [...o.matchAll(/([A-ZÇĞİÖŞÜ]{3})\s?(\d{3}[A-Z]?)/g)].map(m => kod(m[1] + m[2])).filter(Boolean);
+  return l.length ? { dersler: [...new Set(l)], biri: /veya|ya da|\//i.test(o) } : null;
+};
+
 // Öğrencinin bölümü ve müfredat sürümü: bölüm adı Ortam'dan ("Yapay Zeka Mühendisliği"), sürüm ilk dönemden ("2025-2026 Güz") seçilir
 export function bolum(ad, ilkDonem) {
   const b = veri().bolumler.find(x => duz(x.ad) === duz(ad)) ?? veri().bolumler.find(x => duz(ad).length > 5 && duz(x.ad).startsWith(duz(ad)));
@@ -101,4 +139,21 @@ export function bolum(ad, ilkDonem) {
   const uygun = s => { const y = +(/\d{4}/.exec(s.ad)?.[0] ?? 0); return !y || !yil || (/önce/i.test(s.ad) ? yil < y : yil >= y); };
   const s = [...b.surumler].reverse().find(uygun) ?? b.surumler[0];           // en dar "öncesi" sürümü sonda durur
   return { id: b.id, ad: b.ad, on: b.on, fakulte: b.fakulte, kurallar: b.kurallar, surum: s?.ad ?? '', donemler: s?.donemler ?? [], havuz: s?.havuz ?? [] };
+}
+
+// Planlayıcının ders bilgisi: müfredat, transkript ve seçmeli listelerindeki derslerin açılma durumu, hocaları, önkoşulu (istek yok)
+export function planBilgisi({ bolumler, curriculum, attempts, current, firstTerm, tercih }) {
+  const b = bolumler.filter(Boolean).map(ad => bolum(ad, firstTerm)).find(Boolean) ?? null;
+  const tipler = [...new Set(curriculum.flatMap(s => s.courses.map(c => c.tip)).filter(t => t && t !== 'İYD'))];
+  const secmeli = {};
+  for (const tip of tipler) secmeli[tip] = { ad: TIP_ADI[tip] ?? 'Seçmeli', listeler: b ? adaylar(b, tip) : [] };
+  const dil = tercih ? dilDersleri(tercih) : [];
+  const kodlar = new Set([...curriculum.flatMap(s => s.courses.flatMap(c => [c.code, c.ders])), ...attempts.map(a => a.code), ...current.map(c => c.code),
+    ...Object.values(secmeli).flatMap(s => s.listeler.flatMap(l => l.dersler)), ...dil].filter(Boolean));
+  const bilgi = {};
+  for (const k of kodlar) {
+    const o = ozet(kod(k));
+    if (o) bilgi[k] = { ad: o.ad, kredi: o.kredi, ...(o.lab ? { lab: o.lab, labKredi: o.labKredi } : {}), durum: o.durum, hocalar: o.hocalar.slice(0, 2), on: onkosullar(o.kod) };
+  }
+  return { bolum: b ? { ad: b.ad, surum: b.surum, kurallar: b.kurallar } : null, secmeli, dil: { tercih, dersler: dil }, bilgi };
 }

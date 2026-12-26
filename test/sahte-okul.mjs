@@ -63,7 +63,7 @@ globalThis.fetch = async (input, init = {}) => {
     if (/^\/timeout\.aspx$/i.test(u.pathname)) return res(200, '<html><head><title>\r\n\tSession expired...\r\n</title></head><body>Since you stayed inactive so long, your session has timed out.</body></html>');
     if (u.pathname === '/') return res(200, on ? '<span id="ctl00_DashAppHeader_ctl02_lblUserName">Örnek</span>' : UBS_LOGIN);
     if (!on) return go('/timeout.aspx?r=' + u.pathname + u.search);
-    return res(200, /Ogr0204/.test(u.pathname) ? TRANSCRIPT : '<form><table></table></form>', { 'Content-Type': 'text/html' });
+    return res(200, /Ogr0204/.test(u.pathname) ? okul.transkript ?? TRANSCRIPT : '<form><table></table></form>', { 'Content-Type': 'text/html' });
   }
   if (site === 'ortam') return on ? res(200, '<title>Ortam</title><table></table>') : res(307, '', { Location: 'https://ortam.etu.edu.tr/giris-yap?rdr=' + u.pathname.slice(1) });
   if (site === 'uzak') {

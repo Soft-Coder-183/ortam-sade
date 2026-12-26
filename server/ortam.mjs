@@ -37,8 +37,8 @@ function identity($) {
 }
 
 // Başlık + tek tablo olan sade sayfalar için genel biçim.
-async function simpleTable(path) {
-  const $ = await load(path);
+async function simpleTable(path, $) {
+  $ ??= await load(path);
   const t = $('#kt_content table').first();
   const columns = t.find('thead th').map((_, h) => txt($(h).text())).get();
   const rows = tableRows($, t).map(r => columns.map(c => r[c]));
@@ -130,7 +130,13 @@ export async function adresIletisim() {
   }).get();
   return { identity: identity($), sections };
 }
-export const yabanciDil = () => simpleTable('/bilgilerim/ikinci-yabanci-dil-bilgilerim');
+// İkinci yabancı dil: tablo + sayfanın üstündeki renkli kart ("İspanyolca / İkinci Yabancı Dil Tercihiniz"; ders alınmadan da görünür)
+export async function yabanciDil() {
+  const yol = '/bilgilerim/ikinci-yabanci-dil-bilgilerim', $ = await load(yol);
+  return { ...await simpleTable(yol, $), tercih: dilTercihi($('#kt_content').text()) };
+}
+export const dilTercihi = s => { const l = s.split('\n').map(txt).filter(Boolean), i = l.findIndex(x => /Yabancı Dil Tercihiniz/i.test(x));
+  return i < 0 ? '' : txt(l[i].replace(/(İkinci )?Yabancı Dil Tercihiniz.*$/i, '')) || (/^\p{L}{3,20}$/u.test(l[i - 1] ?? '') ? l[i - 1] : ''); };
 export const odeme = () => simpleTable('/bilgilerim/odeme-bilgilerim');
 
 // ---------- Dönem ----------

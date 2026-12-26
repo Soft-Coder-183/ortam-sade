@@ -27,9 +27,10 @@ import * as rez from './rezervasyon.mjs';
 import * as toplu from './toplu.mjs';
 import * as arsiv from './arsiv.mjs';
 import * as arama from './ara.mjs';
+import * as dersler from './dersler.mjs';
 
 const CACHE_DIR = '.cache/api';
-const CACHE_VER = 22;            // ayrıştırıcıların çıktısı değişince artır: eski kayıtlar açılışta silinir
+const CACHE_VER = 23;            // ayrıştırıcıların çıktısı değişince artır: eski kayıtlar açılışta silinir
 const STALE_AFTER = 20_000;      // varsayılan: kayıtlı veri hemen gösterilir, bu süreden eskiyse arka planda yenilenir
 // Seyrek değişen bilgiler okulun sunucusuna her açılışta sorulmaz (dakika cinsinden).
 const STALE_MIN = { exams: 10, schedule: 30, courses: 30, course: 360, derslerim: 10, mufredat: 60, bilgilerim: 60, notlar: 10,
@@ -38,7 +39,7 @@ const STALE_MIN = { exams: 10, schedule: 30, courses: 30, course: 360, derslerim
 const staleAfter = name => (STALE_MIN[name] ?? 0) * 60_000 || STALE_AFTER;
 // Birden çok siteden toplanan verinin (Derslerim, ders planı) bir kaynağı alınamamış: kısa süre saklanır, giriş yapılınca hemen yenilenir
 const PARTIAL_AFTER = 2 * 60_000;
-const partial = d => !!d && (!!d.curriculumError || (!!d.sources && Object.values(d.sources).some(s => s !== 'ok')));
+const partial = d => !!d && (!!d.curriculumError || !!d.notEksik || (!!d.sources && Object.values(d.sources).some(s => s !== 'ok')));
 
 // İndirilen dosyalar: tarayıcıda yalnızca PDF ve resim olduğu gibi açılır; diğer her şey (ör. bir e-postadaki HTML eki)
 // indirme olarak verilir. "sandbox" ilkesi, dosya yine de açılırsa uygulamanın sayfalarına erişemesin diye.
@@ -77,7 +78,7 @@ const routes = {
   'ortam-duyuru': ['ortam', ortam.notices],               // Ortam ana sayfasındaki anket ve duyuru kartları
   'uzakydb-ek': ['uzakydb', () => moodle('uzakydb').extras()],   // UZAKYDB panosu ve ön sayfasındaki ek bloklar/duyurular
   hatirlatmalar: ['etu', () => notify.deadlines()],        // Akademik takvimde yaklaşan son tarihler
-  plan: ['ubs', () => planner.plan(planMufredat)],         // ortalama ve ders planı verisi (transkript + müfredat)
+  plan: ['ubs', () => planner.plan(planMufredat, () => planOrtam('notlar', ortam.notlar), () => planOrtam('yabanci-dil', ortam.yabanciDil))],         // ortalama ve ders planı verisi (transkript + müfredat)
   ubs: ['ubs', ubs.home], 'ubs-page': ['ubs', q => ubs.page(q.get('path'))],
   uzakydb: ['uzakydb', () => moodle('uzakydb').home()], uzak: ['uzak', () => moodle('uzak').home()],
   'uzak-course': ['uzak', q => moodle('uzak').course(q.get('id'))],
@@ -161,6 +162,13 @@ async function planMufredat() {
   if (hit?.data.terms.length && Date.now() - hit.t < staleAfter('mufredat')) return hit.data;
   try { return (await refresh('mufredat', 'ortam', ortam.mufredat)).data; }
   catch (e) { if (hit?.data.terms.length) return hit.data; throw e; }
+}
+
+// Planın öteki Ortam verileri (bu dönem notları, ikinci yabancı dil): aynı düzen, ama alınamazsa plan onlarsız da gelir
+async function planOrtam(key, fn) {
+  const hit = await cached(key);
+  if (hit && Date.now() - hit.t < staleAfter(key)) return hit.data;
+  try { return (await refresh(key, 'ortam', fn)).data; } catch { return hit?.data ?? null; }
 }
 
 // Bir siteye girildi: "oturum kapalı" işareti kalkar, o site kapalıyken eksik kalan birleşik ekranlar bir sonraki açılışta yenilenir.
@@ -431,6 +439,8 @@ export async function handleApi(req) {
     try { const b = await readJson(req); return send(200, await arsiv.indir({ id: String(b.id || ''), dosya: !!b.dosya, ad: b.ad, ayikla: !!b.ayikla, klasor: true })); }
     catch (e) { return send(502, { error: arsivHata(e), drive: e.drive }); }
   }
+  // Ders planında seçmeli ararken bölümün listesinde olmayan dersler (veri setinden, istek yok)
+  if (name === 'plan-ara' && req.method === 'GET') return send(200, dersler.planAra(url.searchParams.get('q')));
   if (name === 'ara' && req.method === 'GET') return send(200, await arama.ara(url.searchParams.get('q'), aramaKaynagi()));
 
   // Geri bildirim: kullanıcının okul postasından geliştiriciye (yalnızca "Gönder"e basınca)

@@ -1,5 +1,6 @@
 // Demo paketinde (tanitim/demo.mjs) veri.mjs'in kullandığı Node modüllerinin tarayıcı karşılıkları.
-// fs.readFileSync yalnızca örnek PDF'ler için çağrılır: tek sayfalık küçük bir PDF döner.
+// fs.readFileSync örnek PDF'ler için tek sayfalık küçük bir PDF, ders veri seti için derleme anındaki kopyayı döndürür.
+import DERSLER from '../data/dersler.json';
 const pdf = metin => {
   const icerik = `BT /F1 20 Tf 72 720 Td (${metin}) Tj ET`;
   const nesneler = [
@@ -17,6 +18,6 @@ const pdf = metin => {
   s += `trailer\n<< /Size ${nesneler.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return new TextEncoder().encode(s);
 };
-export const readFileSync = () => pdf('ETU Ortam demo - ornek belge (uydurma)');
+export const readFileSync = f => /dersler\.json$/.test(f) ? JSON.stringify(DERSLER) : pdf('ETU Ortam demo - ornek belge (uydurma)');
 export const fileURLToPath = u => String(u);
 export default { readFileSync };

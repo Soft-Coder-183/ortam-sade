@@ -933,11 +933,14 @@ const round2 = x => Math.round(x * 100 + 1e-9) / 100;
 const fmt2 = x => (Number.isFinite(x) ? round2(x).toFixed(2).replace('.', ',') : '—');
 const signed = x => (Math.abs(x) < 0.005 ? '±0,00' : (x > 0 ? '+' : '−') + fmt2(Math.abs(x)));
 const PLAN_KEY = 'ders-plani';
+// Kayıtlı plan (yalnızca bu cihazda), v2: d: { '2026B': [{ k: kod, g: hedef not, t: seçmeli türü, b: listede olmayan dersin bilgisi }] },
+// cur/curP: bu dönem hedefleri ve seçildikleri anda açıklanmış not, hedef: ders eklenen dönem, acik: açık kalan bölümler,
+// oe: elle ortak eğitim/ders dönemi yapılanlar, ek: müfredatın sonuna eklenen dönem sayısı
 let planState = (() => { try { return JSON.parse(localStorage.getItem(PLAN_KEY)) || {}; } catch { return {}; } })();
 const savePlan = () => { try { localStorage.setItem(PLAN_KEY, JSON.stringify(planState)); } catch {} };
 let planData = null;
 
-// Ders kodu -> geçerli (son) not. Sonraki listeler öncekilerin yerine geçer: transkript, bu dönem hedefleri, sonraki dönem hedefleri.
+// Ders kodu -> geçerli (son) not. Sonraki listeler öncekilerin yerine geçer: transkript, bu dönem hedefleri, planlanan dönemlerin hedefleri.
 function gradeMap(attempts, ...layers) {
   const m = new Map();
   for (const a of attempts) m.set(a.code, { credit: a.credit, grade: a.grade });
@@ -951,140 +954,319 @@ function average(list) {
 }
 const gnoOf = (...layers) => average(gradeMap(planData.attempts, ...layers).values());
 
-// Ders bilgisi: müfredat + transkript (kredi, ad, yarıyıl, son not)
+// ---------- dönemler ----------
+const PLAN_MEVSIM = { G: 'Güz', B: 'Bahar', Y: 'Yaz' };
+const planDonemAdi = k => `${k.slice(0, 4)}-${+k.slice(0, 4) + 1} ${PLAN_MEVSIM[k[4]]}`;
+const planSonraki = k => (k[4] === 'G' ? k.slice(0, 4) + 'B' : k[4] === 'B' ? k.slice(0, 4) + 'Y' : +k.slice(0, 4) + 1 + 'G');
+// Kalan dönemler (sunucudan) + kullanıcının eklediği dönemler; oe: Ortak Eğitim dönemi
+function planDonemler() {
+  const l = (planData.kalan ?? []).map(x => ({ ...x }));
+  for (let i = 0; i < (planState.ek ?? 0) && l.length; i++) { const key = planSonraki(l.at(-1).key); l.push({ sem: l.at(-1).sem + 1, ad: planDonemAdi(key), key, oe: false, ek: true }); }
+  for (const x of l) { x.muf = x.oe; x.oe = planState.oe?.[x.key] ?? x.oe; }
+  return l;
+}
+
+// ---------- dersler ----------
+// Ders bilgisi: müfredat + transkript + bu dönem. last: geçerli son not; current: bu dönem alınıyor ve notu belli değil
 function courseIndex(d) {
   const idx = new Map();
   for (const s of d.curriculum) for (const c of s.courses) idx.set(c.code, { ...c, sem: s.sem });
   for (const a of d.attempts) idx.set(a.code, { ...idx.get(a.code), code: a.code, name: a.name, credit: a.credit, last: a.grade });
-  for (const c of d.current) idx.set(c.code, { ...idx.get(c.code), code: c.code, name: c.name, credit: c.credit, current: true });
+  for (const c of d.current) { const o = idx.get(c.code); idx.set(c.code, { ...o, code: c.code, name: c.name, credit: c.credit, current: !c.posted, last: c.posted || o?.last }); }
   return idx;
 }
+// İYD 1–4 seçilen dilin dersleridir ("İspanyolca I"); açılma bilgisi o dersten gelir
+const planEsas = kod => { const m = /^İYD\s*-?\s*(\d)/.exec(kod); return m ? planData.dil?.dersler?.[m[1] - 1] ?? kod : kod; };
+const planBilgi = (kod, ek) => planData.bilgi?.[planEsas(kod)] ?? ek ?? null;
+// Plandaki dersin adı ve kredisi. Laboratuvarı ayrı kodla açılan seçmeli tek seçimdir: kredileri toplanır (BİL 362 + BİL 362L = 4)
+function planDers(x, idx) {
+  const c = idx.get(x.k), b = planBilgi(x.k, x.b), esas = planEsas(x.k);
+  const lab = x.t && b?.lab ? b.labKredi || 1 : 0;
+  return { code: x.k, name: esas !== x.k && b ? b.ad : c?.name || b?.ad || '', credit: (c?.credit || b?.kredi || 3) + lab, lab: lab ? b.lab : '', tahmin: !c?.credit && !b?.kredi, last: c?.last, bos: !!c?.tip && c.tip !== 'İYD', tip: x.t };
+}
+const planGecti = (kod, idx) => { const c = idx.get(kod); return !!c && (c.last ? c.last !== 'FF' : !!c.grade && c.grade !== 'FF' && !c.current); };
+const AC_AD = { b: 'beklenir', o: 'olabilir', x: 'beklenmez', '?': 'bilgi yok' };
+const planAcilma = (kod, key, ek) => planBilgi(kod, ek)?.durum?.[key[4]] ?? { s: '?', neden: 'Bu dönem için bilgi yok' };
+const planAcEtiket = a => `<span class="ac-d ac-${a.s === '?' ? 'y' : a.s}" title="${esc(a.neden)}">${AC_AD[a.s]}</span>`;
+// Önkoşulu bu döneme kadar karşılanmıyor: eksik dersler ("veya" varsa biri yeter). Bu dönem alınan ders geçilecek sayılır.
+// Öğrencinin müfredatında ve transkriptinde olmayan önkoşul (eski kod, eşdeğer ders) sorulmaz.
+function planOnkosul(kod, key, idx) {
+  const dil = /^(İYD\s*-?\s*)([2-9])$/.exec(kod);                       // İkinci yabancı dil sırayla alınır: İYD 2'den önce İYD 1
+  const on = dil ? { dersler: [dil[1] + (dil[2] - 1)] } : planBilgi(kod)?.on;
+  if (!on) return [];
+  const once = new Set();
+  for (const t of planDonemler()) { if (t.key === key) break; for (const x of planState.d[t.key] ?? []) once.add(x.k); }
+  const eksik = on.dersler.filter(k => idx.get(k)?.credit > 0 && !planGecti(k, idx) && !idx.get(k)?.current && !once.has(k));
+  return on.biri && eksik.length < on.dersler.length ? [] : eksik;
+}
+
+// Eski kayıt (tek dönemlik plan) yeni düzene taşınır; dönem değişince geçmiş dönemlerin planı ve hedefleri düşer
+function planHazirla(d) {
+  const donemler = (d.kalan ??= d.nextTerm ? [{ sem: d.nextSem, ad: d.nextTerm, key: d.nextTerm.slice(0, 4) + d.nextTerm.split(' ')[1][0], oe: false }] : []);
+  if (planState.v !== 2) {
+    const next = (planState.next ?? []).map(x => ({ k: x.code, g: x.grade || '' }));
+    const ilk = donemler.find(x => !x.oe)?.key;
+    planState = { v: 2, cur: planState.cur ?? {}, goal: planState.goal, d: ilk && next.length ? { [ilk]: next } : {} };
+  }
+  for (const k of ['cur', 'curP', 'd', 'oe', 'acik']) planState[k] ??= {};
+  if (planState.curTerm && planState.curTerm !== d.currentTerm) { planState.cur = {}; planState.curP = {}; }
+  planState.curTerm = d.currentTerm;
+  const idx = courseIndex(d), gecerli = new Set(planDonemler().map(x => x.key)), gordu = new Set();
+  for (const key of Object.keys(planState.d)) {
+    if (!gecerli.has(key)) { delete planState.d[key]; continue; }
+    planState.d[key] = planState.d[key].filter(x => (idx.has(x.k) || x.t || x.b) && !idx.get(x.k)?.current && !gordu.has(x.k) && gordu.add(x.k));
+  }
+  if (planState.hedef === undefined) planState.hedef = donemler.find(x => !x.oe)?.key ?? null;
+}
+// Bu dönemin notu: açıklanmış not kendiliğinden seçilidir; kullanıcı ondan sonra başka hedef seçtiyse o geçerlidir
+const planCurNot = c => (planState.cur[c.code] !== undefined && (planState.curP[c.code] ?? '') === (c.posted ?? '') ? planState.cur[c.code] : c.posted || '');
+
+// ---------- seçmeliler ----------
+// Tür başına müfredattaki yer sayısı ve durumu: { ASD: { toplam: 7, gecti, simdi, plan } }
+function planSecmeli(d, idx) {
+  const out = {}, zorunlu = new Set(d.curriculum.flatMap(s => s.courses.filter(c => !c.tip).map(c => c.code)));
+  for (const s of d.curriculum) for (const c of s.courses) if (c.tip && c.tip !== 'İYD') {
+    const o = (out[c.tip] ??= { toplam: 0, gecti: 0, simdi: 0, plan: 0, yerler: [] });
+    o.toplam++;
+    if (c.grade && c.grade !== 'FF' || c.ders && planGecti(c.ders, idx)) o.gecti++;
+    else if (c.ders && idx.get(c.ders)?.current) o.simdi++;
+    else o.yerler.push({ ...c, sem: s.sem });
+  }
+  const sayilan = new Set(d.curriculum.flatMap(s => s.courses.map(c => c.ders).filter(Boolean)));
+  for (const c of d.current) if (!zorunlu.has(c.code) && !sayilan.has(c.code) && !/^İYD|^(ALM|ARP|CIN|FRA|İSP|ITA|JAP|RUS) 0/.test(c.code)) {
+    const tip = Object.keys(out).find(t => d.secmeli?.[t]?.listeler.some(l => l.dersler.includes(c.code)));
+    if (tip && !c.prev && out[tip].yerler.length) { out[tip].simdi++; out[tip].yerler.shift(); }
+  }
+  for (const l of Object.values(planState.d)) for (const x of l) if (x.t && out[x.t]) out[x.t].plan++;
+  return out;
+}
+const planTipAdi = t => planData.secmeli?.[t]?.ad ?? 'Seçmeli';
 
 async function viewPlan() {
   const d = planData = await api('plan');
-  return header('Ortalama ve Ders Planı', 'Hedef notlarını seç, ortalamanın nasıl değişeceğini gör') +
+  planHazirla(d);
+  return header('Ortalama ve Ders Planı', 'Hedef notlarını seç, kalan dönemlerini planla') +
     (!d.curriculumError ? '' : `<div class="banner">${d.curriculumLogin ? `Müfredat Ortam'dan gelir, Ortam oturumu ise kapalı. Program kredisi ve önerilen dersler giriş yapınca görünür. ${loginButton('Giriş yap', 'ortam')}`
       : `Ortam müfredatı alınamadı (${esc(d.curriculumError)}). Program kredisi ve önerilen dersler şimdilik yok.`}</div>`) +
     `<div id="plan">${planBody()}</div>`;
 }
 
-const gradeSelect = (attr, value, prev) => `<select ${attr} aria-label="Hedef not"><option value="">—</option>${GRADE_LIST.map(g =>
+const gradeSelect = (attr, value) => `<select ${attr} aria-label="Hedef not"><option value="">—</option>${GRADE_LIST.map(g =>
   `<option value="${g}"${g === value ? ' selected' : ''}>${g}</option>`).join('')}</select>`;
+const planYon = x => (x > 0.004 ? 'up' : x < -0.004 ? 'down' : '');
 
 function planBody() {
-  const d = planData, idx = courseIndex(d);
-  planState.cur ??= {};
-  planState.next = (planState.next ?? []).filter(x => idx.has(x.code) && !idx.get(x.code).current);
-  const curOps = d.current.map(c => ({ code: c.code, credit: c.credit, grade: planState.cur[c.code] || '' }));
-  const nextOps = planState.next.map(x => ({ code: x.code, credit: idx.get(x.code).credit, grade: x.grade || '' }));
-  const gnoNow = gnoOf();
-  const gnoCur = gnoOf(curOps), gnoNext = gnoOf(curOps, nextOps);
-  const curSet = curOps.filter(o => o.grade), nextSet = nextOps.filter(o => o.grade);
+  const d = planData, idx = courseIndex(d), donemler = planDonemler();
+  const curOps = d.current.map(c => ({ code: c.code, credit: c.credit, grade: planCurNot(c) }));
+  const ops = new Map(donemler.map(t => [t.key, t.oe ? [] : (planState.d[t.key] ?? []).map(x => ({ code: x.k, credit: planDers(x, idx).credit, grade: x.g || '' }))]));
+  const planli = [...ops.values()];
+  const gnoNow = gnoOf(), gnoCur = gnoOf(curOps), gnoSon = gnoOf(curOps, ...planli);
+  const curSet = curOps.filter(o => o.grade);
 
   // Krediler
   const done = Number(d.totals?.doneCredit) || 0;
   const program = d.programCredits || 0;
-  const passedBefore = code => { const g = idx.get(code)?.last; return g && g !== 'FF'; };
-  const curNew = d.current.filter(c => !passedBefore(c.code)).reduce((a, c) => a + c.credit, 0);
+  const eskiden = new Set([...gradeMap(d.attempts).entries()].filter(([, v]) => v.grade !== 'FF').map(([k]) => k));
+  const curNew = d.current.filter(c => !eskiden.has(c.code)).reduce((a, c) => a + c.credit, 0);
   const curLoad = d.current.reduce((a, c) => a + c.credit, 0);
-  const nextLoad = nextOps.reduce((a, c) => a + c.credit, 0);
-  const lim = d.limits;
-  const nextSemCourses = d.curriculum.find(s => s.sem === d.nextSem)?.courses ?? [];
-  const nextSemCredits = nextSemCourses.reduce((a, c) => a + c.credit, 0);
+  const planYeni = planli.flat().filter(o => !eskiden.has(o.code) && !d.current.some(c => c.code === o.code)).reduce((a, o) => a + o.credit, 0);
+  const ubs = Number(String(d.gano).replace(',', '.')), posted = d.current.filter(c => c.posted).map(c => ({ code: c.code, credit: c.credit, grade: c.posted }));
+  const ayni = [gnoNow, gnoOf(posted)].some(x => Math.abs(round2(x) - ubs) < 0.006);
 
   const stat = (label, value, note = '') => `<div class="card plan-stat"><span class="muted">${label}</span><b>${value}</b>${note ? `<small class="muted">${note}</small>` : ''}</div>`;
   const pct = program ? Math.min(100, Math.round(done / program * 100)) : 0;
   const summary = `<div class="plan-stats">
-    ${stat('GNO', fmt2(gnoNow), Math.abs(round2(gnoNow) - Number(String(d.gano).replace(',', '.'))) < 0.006 ? 'UBS ile aynı' : `UBS: ${esc(d.gano)}`)}
+    ${stat('GNO', fmt2(gnoNow), `${d.current.length ? 'bu dönem hariç · ' : ''}${ayni ? 'UBS ile aynı' : `UBS: ${esc(d.gano)}`}`)}
     ${stat('Tamamlanan kredi', `${done}${program ? ` / ${program}` : ''}`, program ? `<span class="plan-bar"><i style="width:${pct}%"></i></span>%${pct}` : '')}
-    ${stat('Kalan kredi', program ? Math.max(0, program - done) : '—', program ? `bu dönem geçilirse ${Math.max(0, program - done - curNew)}` : '')}
     ${stat('Bu dönem', `${curLoad} kredi`, `${d.current.length} ders${d.currentTerm ? ` · ${esc(d.currentTerm)}` : ''}`)}
-    ${stat(`Sonraki dönem (${d.nextSem}. yarıyıl)`, d.curriculum.length ? `${nextSemCredits} kredi` : '—', d.curriculum.length ? `müfredata göre${lim ? ` · sınır ${lim.min}–${lim.max}` : ''}` : '')}
+    ${stat('Kalan kredi', program ? Math.max(0, program - done) : '—', program ? `bu dönem geçilirse ${Math.max(0, program - done - curNew)}` : '')}
+    ${stat('Planlanan', `${planli.flat().reduce((a, o) => a + o.credit, 0)} kredi`, program ? `${Math.max(0, program - done - curNew - planYeni) ? `${Math.max(0, program - done - curNew - planYeni)} kredi daha yerleşmeli` : 'program tamamlanıyor'}` : '')}
   </div>`;
 
-  // Bu dönem: hedef notlar
-  const impact = (layersWith, layersWithout) => gnoOf(...layersWith) - gnoOf(...layersWithout);
+  // Bu dönem: açıklanan notlar seçili gelir; FF bütünlemede, E eksik notu değişeceği için girilmemiş sayılır
   const curRows = d.current.map(c => {
-    const g = planState.cur[c.code] || '';
+    const g = planCurNot(c);
     const without = curOps.map(o => (o.code === c.code ? { ...o, grade: '' } : o));
-    const delta = g ? impact([curOps], [without]) : NaN;
+    const delta = g ? gnoCur - gnoOf(without) : NaN;
     const prev = c.prev ? `<span class="plan-prev" title="Tekrar: GNO'da son not geçerli">önceki ${gradeChip(c.prev.grade)}</span>` : '';
-    return `<tr><td><b>${esc(c.code)}</b> ${prev}<div class="muted small">${esc(c.name)}</div></td><td class="n">${c.credit}</td>
-      <td>${gradeSelect(`data-plan-cur="${esc(c.code)}"`, g)}</td><td class="n plan-delta ${delta > 0.004 ? 'up' : delta < -0.004 ? 'down' : ''}">${g ? signed(delta) : ''}</td></tr>`;
+    const not = c.posted ? `<span class="pill ${c.posted === 'FF' ? 'bad' : 'ok'}">Notun açıklandı: ${esc(c.posted)}</span>`
+      : c.bekleyen === 'FF' ? '<span class="pill warn">FF, bütünleme bekleniyor</span>' : c.bekleyen ? `<span class="pill warn">${esc(c.bekleyen)}${c.bekleyen === 'E' ? ' (eksik)' : ''}, not bekleniyor</span>` : '';
+    return `<tr><td><b>${esc(c.code)}</b> ${prev} ${not}<div class="muted small">${esc(c.name)}</div></td><td class="n">${c.credit}</td>
+      <td>${gradeSelect(`data-plan-cur="${esc(c.code)}"`, g)}</td><td class="n plan-delta ${planYon(delta)}">${g ? signed(delta) : ''}</td></tr>`;
   }).join('');
-  const curFoot = curSet.length ? `<div class="plan-result">Bu hedeflerle: dönem ortalaması <b>${fmt2(average(curSet))}</b> · GNO <b>${fmt2(gnoCur)}</b>
-    <span class="plan-delta ${gnoCur - gnoNow > 0.004 ? 'up' : gnoCur - gnoNow < -0.004 ? 'down' : ''}">(${signed(gnoCur - gnoNow)})</span>
-    ${curSet.length < d.current.length ? `<span class="muted small">· hedef seçilmeyen ${d.current.length - curSet.length} ders hesaba katılmadı</span>` : ''}</div>`
+  const curFoot = curSet.length ? `<div class="plan-result">Bu notlarla: dönem ortalaması <b>${fmt2(average(curSet))}</b> · GNO <b>${fmt2(gnoCur)}</b>
+    <span class="plan-delta ${planYon(gnoCur - gnoNow)}">(${signed(gnoCur - gnoNow)})</span>
+    ${curSet.length < d.current.length ? `<span class="muted small">· notu seçilmeyen ${d.current.length - curSet.length} ders hesaba katılmadı</span>` : ''}</div>`
     : '<p class="muted small">Her dersin hedef notunu seç; GNO etkisi satırda, sonuç altta görünür.</p>';
   const curSection = d.current.length ? `<h2>Bu dönem${d.currentTerm ? ` · ${esc(d.currentTerm)}` : ''}</h2><div class="card">
-    <div class="u-scroll"><table class="t plan-table"><thead><tr><th>Ders</th><th class="n">Kredi</th><th>Hedef</th><th class="n">GNO etkisi</th></tr></thead><tbody>${curRows}</tbody></table></div>${curFoot}</div>` : '';
+    <div class="u-scroll"><table class="t plan-table"><thead><tr><th>Ders</th><th class="n">Kredi</th><th>Not</th><th class="n">GNO etkisi</th></tr></thead><tbody>${curRows}</tbody></table></div>${curFoot}</div>` : '';
 
-  // Sonraki dönem planı
-  const nextRows = planState.next.map(x => {
-    const c = idx.get(x.code);
-    const without = nextOps.map(o => (o.code === x.code ? { ...o, grade: '' } : o));
-    const delta = x.grade ? impact([curOps, nextOps], [curOps, without]) : NaN;
-    const prev = c.last ? `<span class="plan-prev">şu an ${gradeChip(c.last)}</span>` : '';
-    return `<tr><td><b>${esc(c.code)}</b> ${prev}<div class="muted small">${esc(c.name)}</div></td><td class="n">${c.credit}</td>
-      <td>${gradeSelect(`data-plan-next="${esc(x.code)}"`, x.grade || '')}</td>
-      <td class="n plan-delta ${delta > 0.004 ? 'up' : delta < -0.004 ? 'down' : ''}">${x.grade ? signed(delta) : ''}</td>
-      <td><button class="plan-x" data-plan-remove="${esc(x.code)}" title="Plandan çıkar" aria-label="Plandan çıkar">×</button></td></tr>`;
+  // Kalan dönemler
+  const sec = planSecmeli(d, idx);
+  let katman = [curOps];
+  const kartlar = donemler.map((t, i) => {
+    const once = gnoOf(...katman), html = planDonemKarti(t, i, donemler, idx, ops.get(t.key), katman, once, sec);
+    katman = [...katman, ops.get(t.key)];
+    return html;
   }).join('');
-  const meterMax = lim ? Math.max(lim.max, nextLoad) : Math.max(nextLoad, 1);
-  const state = !lim ? '' : nextLoad > lim.max ? 'over' : nextLoad && nextLoad < lim.min ? 'under' : 'ok';
-  const meter = `<div class="plan-meter ${state}"><div class="plan-meter-bar"><i style="width:${Math.round(nextLoad / meterMax * 100)}%"></i>${lim ? `<b style="left:${Math.round(lim.min / meterMax * 100)}%" title="En az ${lim.min}"></b>` : ''}</div>
-    <span><b>${nextLoad}</b>${lim ? ` / ${lim.max} kredi` : ' kredi'}${state === 'over' ? ' · sınırı aşıyor' : state === 'under' ? ` · en az ${lim.min} kredi gerekir` : ''}</span></div>`;
-  const nextFoot = nextSet.length ? `<div class="plan-result">Plan gerçekleşirse: dönem ortalaması <b>${fmt2(average(nextSet))}</b> · GNO <b>${fmt2(gnoNext)}</b>
-    <span class="plan-delta ${gnoNext - gnoNow > 0.004 ? 'up' : gnoNext - gnoNow < -0.004 ? 'down' : ''}">(şu ana göre ${signed(gnoNext - gnoNow)})</span></div>` : '';
-  const nextSection = `<h2>Sonraki dönem planı${d.nextTerm ? ` · ${esc(d.nextTerm)}` : ''}</h2><div class="card">${meter}
-    ${planState.next.length ? `<div class="u-scroll"><table class="t plan-table"><thead><tr><th>Ders</th><th class="n">Kredi</th><th>Hedef</th><th class="n">GNO etkisi</th><td></td></tr></thead><tbody>${nextRows}</tbody></table></div>${nextFoot}`
-      : '<p class="muted">Aşağıdan ders ekle.</p>'}</div>${candidates(d, idx)}`;
+  const eksik = planEksik(d, idx, sec);
+  const hepsi = donemler.some(t => (planState.d[t.key] ?? []).length);
+  const son = !donemler.length ? '' : `<div class="card plan-son">${hepsi ? `<p>Plan gerçekleşirse: <b>${done + curNew + planYeni}${program ? ` / ${program}` : ''} kredi</b>${Number.isFinite(gnoSon) ? ` · GNO <b>${fmt2(gnoSon)}</b>` : ''}</p>` : ''}
+    ${eksik.length ? `<p class="muted small">Plana yerleşmemiş: ${eksik.map(esc).join(', ')}</p>` : d.curriculum.length ? '<p class="muted small">Müfredattaki bütün dersler yerleşti.</p>' : ''}
+    <div class="row plan-dug">${eksik.length ? `<button type="button" class="btn primary" data-plan-doldur>Kalan dersleri yerleştir</button>` : ''}
+      <button type="button" class="btn" data-plan-ek="1">Dönem ekle</button>${planState.ek ? '<button type="button" class="btn" data-plan-ek="-1">Son dönemi kaldır</button>' : ''}
+      ${hepsi ? '<button type="button" class="btn ghost" data-plan-temizle>Planı temizle</button>' : ''}</div></div>`;
+  const nextSection = donemler.length ? `<h2>Kalan dönemler</h2>
+    <p class="plan-lej">Bu dönemde açılması: ${Object.keys(AC_AD).map(s => planAcEtiket({ s, neden: '' })).join(' ')} <span class="muted small">Müfredat, bölüm çizelgeleri ve geçmiş dönemlerden tahmindir.</span></p>${kartlar}${son}` : '';
 
-  return summary + curSection + nextSection + goalSection(d, idx, curOps, nextOps) + planNotes(d);
+  return summary + curSection + nextSection + goalSection(d, curOps, planli.flat()) + planNotes(d);
 }
 
-// Eklenebilecek dersler: müfredatın sonraki yarıyılı, AA altı notlar (tekrar/yükseltme), geride kalan ve ileri yarıyıl dersleri.
-function candidates(d, idx) {
-  const chosen = new Set(planState.next.map(x => x.code));
+function planDonemKarti(t, i, donemler, idx, ops, katman, once, sec) {
+  const d = planData, lim = d.limits, bas = `<h3>${esc(t.ad)} <span class="muted">${t.sem}. yarıyıl</span></h3>`;
+  if (t.oe) return `<div class="card pd pd-oe">${bas}<span class="muted">Ortak Eğitim</span><button type="button" class="btn ghost" data-plan-oe="${t.key}" data-deger="0">Ders dönemi yap</button></div>`;
+  const liste = planState.d[t.key] ?? [], load = ops.reduce((a, c) => a + c.credit, 0), acik = planState.hedef === t.key;
+  const sonraki = donemler.slice(i + 1).find(x => !x.oe);
+  const rows = liste.map((x, n) => {
+    const c = planDers(x, idx), delta = x.g ? gnoOf(...katman, ops) - gnoOf(...katman, ops.map((o, m) => (m === n ? { ...o, grade: '' } : o))) : NaN;
+    const a = planAcilma(x.k, t.key, x.b), b = planBilgi(x.k, x.b), on = c.bos ? [] : planOnkosul(x.k, t.key, idx);
+    const alt = c.bos ? `<button type="button" class="btn pd-sec" data-plan-sec="${esc(c.tip || idx.get(x.k)?.tip)}" data-donem="${t.key}">Ders seç</button>`
+      : `${planAcEtiket(a)}${b?.hocalar?.length ? ` <span>${b.hocalar.map(h => esc(planAd(h))).join(', ')}</span>` : ''}${c.lab ? ` <span>${esc(c.lab)} ile birlikte</span>` : ''}${c.tahmin ? ' <span>kredisi bilinmiyor, 3 sayıldı</span>' : ''}`;
+    return `<tr><td>${c.bos ? `<b>${esc(planTipAdi(idx.get(x.k)?.tip))}</b>` : `<a class="pd-kod" href="#/ekstra/ders/${encodeURIComponent(planEsas(x.k))}"><b>${esc(x.k)}</b></a>`}
+        ${x.t && !c.bos ? `<span class="pill gray">${esc(x.t)}</span>` : ''}${c.last ? ` <span class="plan-prev">şu an ${gradeChip(c.last)}</span>` : ''}
+        <div class="muted small">${c.bos ? 'Henüz seçilmedi' : esc(c.name)}</div><div class="pd-alt small">${alt}</div>
+        ${on.length ? `<div class="pd-uyari small">Önkoşul: ${on.map(esc).join(', ')} daha önce alınmalı</div>` : ''}${a.s === 'x' && !c.bos ? `<div class="pd-uyari small">${esc(a.neden)}</div>` : ''}</td>
+      <td class="n">${c.credit}</td><td>${gradeSelect(`data-plan-next="${esc(x.k)}" data-donem="${t.key}"`, x.g || '')}</td>
+      <td class="n plan-delta ${planYon(delta)}">${x.g ? signed(delta) : ''}</td>
+      <td class="pd-is">${sonraki ? `<button type="button" class="plan-x" data-plan-tasi="${esc(x.k)}" data-donem="${t.key}" data-hedef="${sonraki.key}" title="Sonraki döneme taşı" aria-label="${esc(x.k)}: sonraki döneme taşı">›</button>` : ''}<button type="button" class="plan-x" data-plan-remove="${esc(x.k)}" data-donem="${t.key}" title="Plandan çıkar" aria-label="${esc(x.k)}: plandan çıkar">×</button></td></tr>`;
+  }).join('');
+  const max = lim ? Math.max(lim.max, load) : Math.max(load, 1), durum = !lim ? '' : load > lim.max ? 'over' : load && load < lim.min ? 'under' : 'ok';
+  const meter = `<div class="plan-meter ${durum}"><div class="plan-meter-bar"><i style="width:${Math.round(load / max * 100)}%"></i>${lim ? `<b style="left:${Math.round(lim.min / max * 100)}%" title="En az ${lim.min}"></b>` : ''}</div>
+    <span><b>${load}</b>${lim ? ` / ${lim.max} kredi` : ' kredi'}${durum === 'over' ? ' · sınırı aşıyor' : durum === 'under' ? ` · en az ${lim.min}` : ''}</span></div>`;
+  const secili = ops.filter(o => o.grade), gno = gnoOf(...katman, ops);
+  const foot = secili.length ? `<div class="plan-result">Dönem ortalaması <b>${fmt2(average(secili))}</b> · GNO <b>${fmt2(gno)}</b> <span class="plan-delta ${planYon(gno - once)}">(${signed(gno - once)})</span></div>` : '';
+  return `<div class="card pd" data-pd="${t.key}">${bas}${meter}
+    ${liste.length ? `<div class="u-scroll"><table class="t plan-table"><thead><tr><th>Ders</th><th class="n">Kredi</th><th>Hedef</th><th class="n">GNO etkisi</th><td></td></tr></thead><tbody>${rows}</tbody></table></div>${foot}` : ''}
+    <div class="row plan-dug"><button type="button" class="btn" data-plan-hedef="${t.key}" aria-expanded="${acik}">${acik ? 'Ders eklemeyi kapat' : 'Ders ekle'}</button>
+      ${t.muf || t.ek || liste.length ? '' : `<button type="button" class="btn ghost" data-plan-oe="${t.key}" data-deger="1">Ortak Eğitim yap</button>`}</div>
+    ${acik ? candidates(d, idx, t, sec) : ''}</div>`;
+}
+const planAd = h => h.split(' ').map(z => (z.length > 1 && z === z.toLocaleUpperCase('tr') ? z[0] + z.slice(1).toLocaleLowerCase('tr') : z)).join(' ');
+
+// Müfredatta olup geçilmemiş, bu dönem alınmayan ve plana konmamış dersler (seçmeliler tür ve sayıyla)
+function planEksikler(d, idx) {
+  const planda = new Set(Object.values(planState.d).flat().map(x => x.k));
+  return d.curriculum.flatMap(s => s.courses.map(c => ({ ...c, sem: s.sem }))).filter(c => c.credit > 0 && (!c.tip || c.tip === 'İYD') && !planGecti(c.code, idx) && !idx.get(c.code)?.current && !planda.has(c.code));
+}
+function planEksik(d, idx, sec) {
+  return [...planEksikler(d, idx).map(c => c.code), ...Object.entries(sec).map(([t, o]) => [t, o.toplam - o.gecti - o.simdi - o.plan]).filter(x => x[1] > 0).map(([t, n]) => `${n} ${planTipAdi(t).toLocaleLowerCase('tr')}`)];
+}
+
+// Kalan dersleri yerleştir: her ders müfredattaki yarıyılına, geride kalanlar açılması beklenen ilk uygun döneme; kredi sınırı aşılmaz,
+// önkoşullar önceki dönemde olur. Seçmeli yerleri "henüz seçilmedi" olarak konur. Var olan seçimlere dokunulmaz.
+function planDoldur() {
+  const d = planData, idx = courseIndex(d), t = planDonemler().filter(x => !x.oe), max = d.limits?.max ?? 23;
+  const yuk = key => (planState.d[key] ?? []).reduce((a, x) => a + planDers(x, idx).credit, 0);
+  const koy = (kod, credit, sem, tip, zorla) => {
+    const bas = Math.max(0, t.findIndex(x => x.sem >= sem)), aday = t.slice(sem > (t.at(-1)?.sem ?? 0) ? t.length - 1 : bas);
+    const uygun = f => aday.find(x => yuk(x.key) + credit <= max && f(planAcilma(kod, x.key).s) && (zorla || !planOnkosul(kod, x.key, idx).length));
+    const x = (tip || /^İYD/.test(kod) ? uygun(s => s !== 'x') ?? uygun(() => true) : uygun(s => s === 'b' || s === 'o') ?? uygun(s => s === '?') ?? uygun(() => true));
+    if (x) (planState.d[x.key] ??= []).push({ k: kod, g: '', ...(tip ? { t: tip } : {}) });
+    return !!x;
+  };
+  // Önkoşulu sonradan yerleşen dersler için yeniden denenir; yine olmuyorsa uyarısıyla konur
+  let bekleyen = planEksikler(d, idx).sort((a, b) => a.sem - b.sem), once;
+  do { once = bekleyen.length; bekleyen = bekleyen.filter(c => !koy(c.code, c.credit, c.sem)); } while (bekleyen.length && bekleyen.length < once);
+  for (const c of bekleyen) koy(c.code, c.credit, c.sem, null, true);
+  for (const [tip, o] of Object.entries(planSecmeli(d, idx))) {
+    const planda = new Set(Object.values(planState.d).flat().map(x => x.k));
+    for (const y of o.yerler.filter(y => !planda.has(y.code)).slice(-Math.max(0, o.toplam - o.gecti - o.simdi - o.plan) || o.yerler.length)) koy(y.code, y.credit, y.sem, tip);
+  }
+}
+
+// Eklenebilecek dersler (seçili dönem için): müfredatın o yarıyılı, geride kalanlar, seçmeliler, AA altı notlar, ileri yarıyıllar.
+const planAra = {}, planBulunan = {};       // seçmeli türü -> arama metni; listede olmayan dersler için sunucudan gelen sonuç
+function candidates(d, idx, t, sec) {
+  const chosen = new Set(Object.values(planState.d).flat().map(x => x.k));
   const free = c => !chosen.has(c.code) && !idx.get(c.code)?.current;
-  const passed = c => { const g = idx.get(c.code)?.last; return g && g !== 'FF'; };
-  // Kalan yükseltme hakkı: kullanılanlar + bu planda CC–BA notlu dersi yeniden almak (md. 25/3)
-  const planned = planState.next.filter(x => ['CC', 'CB', 'BB', 'BA'].includes(idx.get(x.code)?.last)).length;
+  // Kalan yükseltme hakkı: kullanılanlar + planda CC–BA notlu dersi yeniden almak (md. 25/3)
+  const YUK = ['CC', 'CB', 'BB', 'BA'];
+  const planned = [...chosen].filter(k => YUK.includes(idx.get(k)?.last)).length;
   const left = Math.max(0, d.improveMax - d.improveUsed - planned);
-  const chip = (c, note = '', disabled = false) => `<button class="plan-chip" data-plan-add="${esc(c.code)}"${disabled ? ' disabled' : ''}>
-    <b>${esc(c.code)}</b> <span>${esc(c.name)}</span> <small>${c.credit} kr${note ? ` · ${note}` : ''}</small></button>`;
-  const nextSem = (d.curriculum.find(s => s.sem === d.nextSem)?.courses ?? []).filter(c => c.credit > 0 && !passed(c) && free(c));
-  const behind = d.curriculum.filter(s => s.sem < d.nextSem).flatMap(s => s.courses).filter(c => c.credit > 0 && !idx.get(c.code)?.last && free(c));
+  const chip = (c, note = '', disabled = false) => {
+    const b = planBilgi(c.code), ad = planEsas(c.code) !== c.code && b ? b.ad : c.name, on = planOnkosul(c.code, t.key, idx);
+    return `<button type="button" class="plan-chip" data-plan-add="${esc(c.code)}" data-donem="${t.key}"${disabled ? ' disabled' : ''}>
+      <b>${esc(c.code)}</b> <span>${esc(ad)}</span> <small>${c.credit} kr${note ? ` · ${note}` : ''}${on.length ? ` · önkoşul ${on.map(esc).join(', ')}` : ''}</small>${planAcEtiket(planAcilma(c.code, t.key))}</button>`;
+  };
+  const zor = c => !c.tip || c.tip === 'İYD', kalan = c => c.credit > 0 && zor(c) && !planGecti(c.code, idx) && free(c);
+  const bu = (d.curriculum.find(s => s.sem === t.sem)?.courses ?? []).filter(kalan);
+  const behind = d.curriculum.filter(s => s.sem < t.sem).flatMap(s => s.courses.map(c => ({ ...c, sem: s.sem }))).filter(c => kalan(c) && idx.get(c.code)?.last !== 'FF');
   // AA altı: FF zorunlu tekrar, DD/DC serbest, CC–BA yükseltme hakkıyla; olası GNO kazancına göre sıralı
-  const latest = [...gradeMap(d.attempts).entries()].map(([code, v]) => ({ code, ...v, name: idx.get(code)?.name || '' }))
+  const posted = d.current.filter(c => c.posted).map(c => ({ code: c.code, credit: c.credit, grade: c.posted }));
+  const latest = [...gradeMap(d.attempts, posted).entries()].map(([code, v]) => ({ code, ...v, name: idx.get(code)?.name || '' }))
     .filter(c => c.grade !== 'AA' && free(c)).sort((a, b) => b.credit * (4 - GP[b.grade]) - a.credit * (4 - GP[a.grade]));
   const why = g => (g === 'FF' ? ' · tekrar zorunlu' : g === 'DD' || g === 'DC' ? ' · hak gerektirmez' : '');
-  const improve = latest.map(c => chip(c, `${c.grade}${why(c.grade)}`, ['CC', 'CB', 'BB', 'BA'].includes(c.grade) && left <= 0)).join('');
-  const later = d.curriculum.filter(s => s.sem > d.nextSem).flatMap(s => s.courses.map(c => ({ ...c, sem: s.sem }))).filter(c => c.credit > 0 && !passed(c) && free(c));
-  const group = (title, html, open = true) => html ? `<details class="plan-group" ${open ? 'open' : ''}><summary>${title}</summary><div class="plan-chips">${html}</div></details>` : '';
-  return `<div class="card plan-add"><h3>Ders ekle</h3>
-    ${group(`Müfredatta ${d.nextSem}. yarıyıl`, nextSem.map(c => chip(c)).join(''))}
-    ${group('Geride kalan dersler', behind.map(c => chip(c, `${c.sem}. yarıyıl`)).join(''))}
-    ${group(`AA altı notlu dersler — tekrar / not yükseltme <span class="plan-left">CC–BA yükseltme hakkı: ${left}/${d.improveMax} kaldı</span>`, improve)}
-    ${group('İleri yarıyıl dersleri (danışman onayıyla)', later.map(c => chip(c, `${c.sem}. yarıyıl`)).join(''), false)}</div>`;
+  const improve = latest.map(c => chip(c, `${c.grade}${why(c.grade)}`, YUK.includes(c.grade) && left <= 0)).join('');
+  const later = d.curriculum.filter(s => s.sem > t.sem).flatMap(s => s.courses.map(c => ({ ...c, sem: s.sem }))).filter(kalan);
+  const group = (id, title, html, open = true) => html ? `<details class="plan-group" data-plan-grp="${id}" ${planState.acik[id] ?? open ? 'open' : ''}><summary>${title}</summary><div class="plan-chips">${html}</div></details>` : '';
+  const tipler = Object.entries(sec).map(([tip, o]) => planTipKutusu(tip, o, t, idx, chosen)).join('');
+  return `<div class="plan-add">
+    ${group('bu', `Müfredatta ${t.sem}. yarıyıl`, bu.map(c => chip(c)).join(''))}
+    ${group('geride', 'Geride kalan dersler', behind.map(c => chip(c, `${c.sem}. yarıyıl`)).join(''))}
+    ${tipler ? `<details class="plan-group" data-plan-grp="secmeli" ${planState.acik.secmeli ?? true ? 'open' : ''}><summary>Seçmeli dersler</summary>${tipler}
+      ${d.bolum?.kurallar?.length ? `<details class="plan-group ps-kural" data-plan-grp="kural" ${planState.acik.kural ? 'open' : ''}><summary>Bölümün seçmeli ders kuralları</summary><ul>${d.bolum.kurallar.map(k => `<li>${esc(k.replace(/^\*+\s*/, ''))}</li>`).join('')}</ul></details>` : ''}</details>` : ''}
+    ${group('aaalti', `AA altı notlu dersler: tekrar ve not yükseltme <span class="plan-left">CC–BA yükseltme hakkı: ${left}/${d.improveMax} kaldı</span>`, improve, false)}
+    ${group('ileri', 'İleri yarıyıl dersleri (danışman onayıyla)', later.map(c => chip(c, `${c.sem}. yarıyıl`)).join(''), false)}</div>`;
 }
 
-// Hedef GNO: planlanan bütün derslerde (bu dönem + sonraki dönem) ortalama en az kaç olmalı?
-function goalSection(d, idx, curOps, nextOps) {
+// Bir seçmeli türü: kaç hakkın kaçı kullanıldı, aday dersler (açılması beklenenler önce) ve "henüz seçmedim"
+function planTipKutusu(tip, o, t, idx, chosen) {
+  const s = planData.secmeli?.[tip], dolu = o.gecti + o.simdi + o.plan, kalan = o.toplam - dolu, id = 'tip-' + tip;
+  const ayrili = Object.values(planState.d).flat().some(x => x.t === tip && planDers(x, idx).bos), bos = kalan > 0 && o.yerler.find(y => !chosen.has(y.code)), buYariyil = o.yerler.filter(y => y.sem === t.sem).length;
+  return `<details class="ps" data-plan-grp="${esc(id)}" ${planState.acik[id] ? 'open' : ''}><summary><b>${esc(planTipAdi(tip))}</b> <span class="muted">${esc(tip)}</span>
+      <span class="plan-left${kalan <= 0 ? ' dolu' : ''}">${dolu}/${o.toplam} ders</span>${buYariyil ? `<span class="muted small">bu yarıyılda ${buYariyil}</span>` : ''}</summary>
+    ${kalan <= 0 && !ayrili ? '<p class="muted small">Bu türde müfredattaki bütün yerler doldu.</p>' : `
+    <div class="ps-ust"><input type="search" data-plan-ara="${esc(tip)}" placeholder="Ders kodu ya da adı" value="${esc(planAra[tip] ?? '')}" aria-label="${esc(planTipAdi(tip))} ders ara" autocomplete="off">
+      ${bos ? `<button type="button" class="btn" data-plan-add="${esc(bos.code)}" data-tip="${esc(tip)}" data-donem="${t.key}">Henüz seçmedim, yer ayır</button>` : ''}</div>
+    <div class="plan-chips" data-plan-liste="${esc(tip)}">${planTipListesi(tip, t, idx, chosen)}</div>
+    ${s?.listeler.some(l => l.tahmini) ? '<p class="muted small">Bölüm bu tür için liste yayımlamamış; genel kurala göre önerildi. Sayılıp sayılmadığını danışmanına sor.</p>' : ''}`}</details>`;
+}
+function planTipListesi(tip, t, idx, chosen) {
+  const l = planData.secmeli?.[tip]?.listeler ?? [], q = trFold((planAra[tip] ?? '').trim()), qc = q.replace(/\s/g, '');
+  const alanlar = l.filter(x => x.ad), alan = alanlar.length > 1 ? alanlar.find(x => x.ad === planState.alan) ?? alanlar[0] : null;
+  const secenek = alan ? `<div class="tabs ps-alan">${alanlar.map(x => `<button type="button" data-plan-alan="${esc(x.ad)}" class="${x === alan ? 'on' : ''}">${esc(x.ad)}</button>`).join('')}</div>` : '';
+  const sira = { b: 0, o: 1, '?': 2, x: 3 };
+  const uygun = k => !chosen.has(k) && !planGecti(k, idx) && !idx.get(k)?.current;
+  const hepsi = [...new Set((alan ? [alan] : l).flatMap(x => x.dersler))].filter(k => uygun(k) && (!q || trFold(k).replace(/\s/g, '').includes(qc) || trFold(planBilgi(k)?.ad ?? '').includes(q)))
+    .sort((a, b) => sira[planAcilma(a, t.key).s] - sira[planAcilma(b, t.key).s] || a.localeCompare(b, 'tr'));
+  const chip = (k, ek) => {
+    const b = planBilgi(k, ek), on = planOnkosul(k, t.key, idx), kr = (b?.kredi || 3) + (b?.lab ? b.labKredi || 1 : 0);
+    return `<button type="button" class="plan-chip" data-plan-add="${esc(k)}" data-tip="${esc(tip)}" data-donem="${t.key}"><b>${esc(k)}</b> <span>${esc(b?.ad ?? '')}</span>
+      <small>${b?.lab ? `${b.kredi || 3}+${b.labKredi || 1}` : kr} kr${b?.hocalar?.length ? ` · ${esc(planAd(b.hocalar[0]))}` : ''}${on.length ? ` · önkoşul ${on.map(esc).join(', ')}` : ''}</small>${planAcEtiket(planAcilma(k, t.key, ek))}</button>`;
+  };
+  const cok = planState.acik['tum-' + tip] || q ? hepsi.length : 18, disi = q ? (planBulunan[tip] ?? []).filter(x => uygun(x.kod) && !hepsi.includes(x.kod)).slice(0, 12) : [];
+  return secenek + (hepsi.slice(0, cok).map(k => chip(k)).join('') || (disi.length ? '' : `<p class="muted small">${q ? 'Listede bulunamadı.' : 'Bu tür için ders listesi yok, yukarıdan ara.'}</p>`)) +
+    (hepsi.length > cok ? `<button type="button" class="plan-chip" data-plan-tum="${esc(tip)}">${hepsi.length - cok} ders daha</button>` : '') +
+    (disi.length ? `<p class="muted small ps-disi">Bölümün listesinde olmayan dersler</p>${disi.map(x => chip(x.kod, x)).join('')}` : '');
+}
+
+// Hedef GNO: planlanan bütün derslerde (bu dönem + kalan dönemler) ortalama en az kaç olmalı? Açıklanan notlar sabittir.
+function goalSection(d, curOps, planli) {
   const goal = parseFloat(String(planState.goal ?? '').replace(',', '.'));
-  const planned = [...curOps, ...nextOps];
+  const sabit = d.current.filter(c => c.posted && planCurNot(c) === c.posted).map(c => ({ code: c.code, credit: c.credit, grade: c.posted }));
+  const planned = [...new Map([...curOps.filter(o => !sabit.some(s => s.code === o.code)), ...planli].map(o => [o.code, o])).values()];
   let out = '<span class="muted">Hedef bir GNO yaz; planlanan derslerde gereken ortalamayı hesaplayalım.</span>';
   if (Number.isFinite(goal) && planned.length) {
     const codes = new Set(planned.map(o => o.code));
-    const base = [...gradeMap(d.attempts).entries()].filter(([code]) => !codes.has(code)).map(([, v]) => v);  // tekrar edilenlerin eski notu çıkar
+    const base = [...gradeMap(d.attempts, sabit).entries()].filter(([code]) => !codes.has(code)).map(([, v]) => v);  // tekrar edilenlerin eski notu çıkar
     const c0 = base.reduce((a, e) => a + e.credit, 0), p0 = base.reduce((a, e) => a + e.credit * GP[e.grade], 0);
     const cs = planned.reduce((a, o) => a + o.credit, 0);
     const need = (goal * (c0 + cs) - p0) / cs;
     const letter = GRADE_LIST.slice().reverse().find(g => GP[g] >= need - 1e-9);
-    out = need > 4 ? `<b class="bad">Bu planla ulaşılamıyor</b> — hepsinden AA alsan GNO ${fmt2((p0 + 4 * cs) / (c0 + cs))} olur.`
-      : need <= 0 ? '<b>Zaten sağlanıyor</b> — planlanan derslerden FF bile alsan hedefin altına düşmüyorsun.'
-      : `Planlanan ${planned.length} derste (${cs} kredi) ortalama en az <b>${fmt2(need)}</b> gerekiyor${letter ? ` — yaklaşık her dersten <b>${letter}</b>` : ''}.`;
-  } else if (Number.isFinite(goal)) out = '<span class="muted">Önce bu dönem ya da sonraki dönem için ders seç.</span>';
+    out = need > 4 ? `<b class="bad">Bu planla ulaşılamıyor.</b> Hepsinden AA alsan GNO ${fmt2((p0 + 4 * cs) / (c0 + cs))} olur.`
+      : need <= 0 ? '<b>Zaten sağlanıyor.</b> Planlanan derslerden FF alsan bile hedefin altına düşmüyorsun.'
+      : `Planlanan ${planned.length} derste (${cs} kredi) ortalama en az <b>${fmt2(need)}</b> gerekiyor${letter ? `, yaklaşık her dersten <b>${letter}</b>` : ''}.`;
+  } else if (Number.isFinite(goal)) out = '<span class="muted">Önce bu dönem ya da kalan dönemler için ders seç.</span>';
   return `<h2>Hedef GNO</h2><div class="card plan-goal"><label>Hedef GNO <input type="text" inputmode="decimal" placeholder="3,00" value="${esc(planState.goal ?? '')}" data-plan-goal></label>
     <p>${out}</p></div>`;
 }
@@ -1092,25 +1274,78 @@ function goalSection(d, idx, curOps, nextOps) {
 function planNotes(d) {
   return `<details class="plan-notes"><summary>Hesap nasıl yapılıyor?</summary><ul>
     <li>Ağırlıklı puan = kredi × not katsayısı (AA 4 · BA 3,5 · BB 3 · CB 2,5 · CC 2 · DC 1,5 · DD 1 · FF 0). Ortalama = puanlar toplamı / krediler toplamı, iki basamağa yuvarlanır.</li>
+    <li>Bu dönemin notları Ortam ve UBS'den birlikte alınır. Bütünleme bitene kadar FF, tamamlanana kadar E notu girilmemiş sayılır.</li>
     <li>Tekrar edilen derste GNO'ya yalnızca <b>son alınan not</b> girer; eski not çıkar. Son not daha düşükse GNO düşer (yönetmelik md. 25/4).</li>
     <li>CC, CB, BB, BA notlu derslerden lisans boyunca en fazla 5 ders tekrar edilebilir (md. 25/3); kullanılan: ${d.improveUsed}. FF alınan ders tekrar edilmek zorundadır, DD/DC ortalamayı yükseltmek için tekrar edilebilir.</li>
     <li>Dönem kredi yükü program kredisinin en az %9'u, en çok %16'sıdır${d.limits ? ` (${d.programCredits} kredilik program için ${d.limits.min}–${d.limits.max})` : ''}; tekrar edilen dersler de yüke dahildir (md. 16). İlk iki dönemden sonra GNO 2,00'ın altına düşerse (sınamalı ya da başarısız) alabileceğin yeni ders kredisi sınırlanır (md. 32).</li>
-    <li>"Sonraki dönem" dersleri müfredattaki yarıyıla göre önerilir; o dönem gerçekten açılan dersler ders kayıtlanmada kesinleşir.</li>
+    <li>Seçmeli sayıları müfredatındaki yerlerden sayılır; laboratuvarı ayrı kodla açılan ders tek seçimdir, kredileri toplanır.</li>
+    <li>Açılma bilgisi tahmindir; o dönem gerçekten açılan dersler ders kayıtlarında kesinleşir.</li>
   </ul><p class="muted small">Kaynak: <a href="#/ekstra/mevzuat/belge/mg-8-15287">TOBB ETÜ Lisans Eğitim-Öğretim ve Sınav Yönetmeliği</a></p></details>`;
 }
 
-const drawPlan = () => { const el = document.getElementById('plan'); if (el && planData) el.innerHTML = planBody(); };
+// Yeniden çizim: tıklanan bölüm ekranda aynı yerde kalır (üstte satır eklenince liste kaymasın), odak bölümde kalır
+function drawPlan(e) {
+  const el = document.getElementById('plan');
+  if (!el || !planData) return;
+  const grp = e?.target?.closest?.('[data-plan-grp]'), sec = grp ? `[data-plan-grp="${CSS.escape(grp.dataset.planGrp)}"]` : e?.target?.closest?.('[data-pd]') ? `[data-pd="${e.target.closest('[data-pd]').dataset.pd}"]` : null;
+  const once = sec && el.querySelector(sec)?.getBoundingClientRect().top;
+  el.innerHTML = planBody();
+  const yeni = sec && el.querySelector(sec);
+  if (yeni) { const fark = yeni.getBoundingClientRect().top - once; if (Math.abs(fark) > 1) window.scrollBy({ top: fark, behavior: 'instant' }); if (grp) yeni.querySelector('summary')?.focus({ preventScroll: true }); }
+}
+const planTipYenile = tip => {
+  const el = $view.querySelector(`[data-plan-liste="${CSS.escape(tip)}"]`), t = planDonemler().find(x => x.key === planState.hedef);
+  if (el && t) el.innerHTML = planTipListesi(tip, t, courseIndex(planData), new Set(Object.values(planState.d).flat().map(x => x.k)));
+};
+let planAraZaman = 0;
+$view.addEventListener('input', e => {
+  const tip = e.target.dataset?.planAra;
+  if (!tip) return;
+  const q = planAra[tip] = e.target.value;
+  planTipYenile(tip);
+  clearTimeout(planAraZaman);
+  if (q.trim().length >= 3) planAraZaman = setTimeout(async () => {
+    const r = await fetch('/api/plan-ara?q=' + encodeURIComponent(q.trim())).then(x => (x.ok ? x.json() : [])).catch(() => []);
+    if (planAra[tip] === q) { planBulunan[tip] = r; planTipYenile(tip); }
+  }, 250);
+});
 $view.addEventListener('change', e => {
   const t = e.target;
-  if (t.matches('[data-plan-cur]')) { planState.cur ??= {}; planState.cur[t.dataset.planCur] = t.value; savePlan(); drawPlan(); }
-  if (t.matches('[data-plan-next]')) { const x = planState.next.find(n => n.code === t.dataset.planNext); if (x) x.grade = t.value; savePlan(); drawPlan(); }
+  if (t.matches('[data-plan-cur]')) { const k = t.dataset.planCur; planState.cur[k] = t.value; planState.curP[k] = planData.current.find(c => c.code === k)?.posted ?? ''; savePlan(); drawPlan(e); $view.querySelector(`[data-plan-cur="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); }
+  if (t.matches('[data-plan-next]')) { const k = t.dataset.planNext, x = planState.d[t.dataset.donem]?.find(n => n.k === k); if (x) x.g = t.value; savePlan(); drawPlan(e); $view.querySelector(`[data-plan-next="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); }
   if (t.matches('[data-plan-goal]')) { planState.goal = t.value.trim(); savePlan(); drawPlan(); }
 });
+// Açılıp kapanan bölümler: ders ekleyince de sayfaya dönünce de aynı kalır
+$view.addEventListener('toggle', e => { const id = e.target.dataset?.planGrp; if (id && (planState.acik[id] ?? null) !== e.target.open) { planState.acik[id] = e.target.open; savePlan(); } }, true);
 $view.addEventListener('click', e => {
-  const add = e.target.closest('[data-plan-add]');
-  if (add) { planState.next = [...(planState.next ?? []), { code: add.dataset.planAdd, grade: '' }]; savePlan(); return drawPlan(); }
-  const rm = e.target.closest('[data-plan-remove]');
-  if (rm) { planState.next = planState.next.filter(x => x.code !== rm.dataset.planRemove); savePlan(); drawPlan(); }
+  const b = e.target.closest('[data-plan-add],[data-plan-remove],[data-plan-tasi],[data-plan-hedef],[data-plan-oe],[data-plan-ek],[data-plan-doldur],[data-plan-temizle],[data-plan-sec],[data-plan-alan],[data-plan-tum]');
+  if (!b || !planData) return;
+  const v = b.dataset, l = v.donem ? (planState.d[v.donem] ??= []) : null;
+  const cik = k => { const x = l.find(y => y.k === k); planState.d[v.donem] = l.filter(y => y !== x); return x; };
+  if (v.planAdd) {
+    const idx = courseIndex(planData), bosMu = x => x.t === v.tip && planDers(x, idx).bos, bos = v.tip ? l.findIndex(bosMu) : -1;
+    const disi = v.tip && !planData.bilgi?.[v.planAdd] && planBulunan[v.tip]?.find(x => x.kod === v.planAdd);
+    const x = { k: v.planAdd, g: '', ...(v.tip ? { t: v.tip } : {}), ...(disi ? { b: disi } : {}) };
+    // Ders seçilince o dönemde ayrılmış boş yerin yerine geçer; o dönemde yoksa ve tür dolduysa başka dönemdeki boş yer kalkar
+    if (bos >= 0 && !idx.get(x.k)?.tip) l[bos] = { ...x, g: l[bos].g };
+    else {
+      const o = v.tip && planSecmeli(planData, idx)[v.tip];
+      if (o && o.gecti + o.simdi + o.plan >= o.toplam) for (const y of Object.values(planState.d)) { const i = y.findIndex(bosMu); if (i >= 0) { y.splice(i, 1); break; } }
+      l.push(x);
+    }
+  } else if (v.planRemove) cik(v.planRemove);
+  else if (v.planTasi) { const x = cik(v.planTasi); if (x) (planState.d[v.hedef] ??= []).push(x); }
+  else if (v.planHedef) planState.hedef = planState.hedef === v.planHedef ? null : v.planHedef;
+  else if (v.planOe) { planState.oe[v.planOe] = v.deger === '1'; if (planState.hedef === v.planOe) planState.hedef = null; }
+  else if (v.planEk) { planState.ek = Math.max(0, (planState.ek ?? 0) + Number(v.planEk)); const g = new Set(planDonemler().map(x => x.key)); for (const k of Object.keys(planState.d)) if (!g.has(k)) delete planState.d[k]; }
+  else if ('planDoldur' in v) { planDoldur(); planState.hedef = null; }
+  else if ('planTemizle' in v) { if (!confirm('Bütün dönemlerin planı silinsin mi?')) return; planState.d = {}; }
+  else if (v.planSec) { planState.hedef = v.donem; planState.acik.secmeli = true; planState.acik['tip-' + v.planSec] = true; }
+  else if (v.planAlan) planState.alan = v.planAlan;
+  else if (v.planTum) planState.acik['tum-' + v.planTum] = true;
+  savePlan();
+  drawPlan(e);
+  if (v.planSec) { const k = $view.querySelector(`[data-plan-grp="tip-${CSS.escape(v.planSec)}"]`); k?.scrollIntoView({ block: 'center' }); k?.querySelector('input')?.focus({ preventScroll: true }); }
 });
 // ---------- Ortalama ve Ders Planı sonu ----------
 
