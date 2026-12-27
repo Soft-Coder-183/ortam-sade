@@ -283,7 +283,7 @@ const SITE_OF = { webmail: 'webmail', piazza: 'piazza', ubs: 'ubs', uzakydb: 'uz
 const GECIR = /^(program|etu-|mevzuat|hatirlatmalar|rezervasyon$)/;      // herkese açık veri: uygulamanın kendi sunucusu yanıtlar
 export function yeniDurum(o = {}) {
   return { email: null, ortam: false, pin: false, kilitli: false, guncelleme: false, okundu: new Set(), posta: POSTA.map(m => ({ ...m })),
-    guvenlik: { keepAlive: true, autoRelogin: true }, bildirimAyar: { takvim: false, toast: true, mail: true }, gecikme: 90, ...o };
+    guvenlik: { keepAlive: true, autoRelogin: true }, bildirimAyar: { takvim: false, sinav: true, toast: true, mail: true }, gecikme: 90, ...o };
 }
 const pdfler = {};                // yap.mjs üretir: ornek.pdf (ders notu), sinav.pdf (e-posta eki)
 const ornekPdf = ad => (pdfler[ad] ??= fs.readFileSync(path.join(BURASI, '..', 'dist', 'tanitim', ad)));

@@ -95,7 +95,10 @@ test('bildirim ayarları: eski kayıttaki "açık" kapatılır, kullanıcının 
   const ac = async (k, ad) => { await vault.write('.cache/notify.json', k); return (await import('../server/notify.mjs?' + ad)).list(); };
   const a = await ac(kayit, 'eski');
   assert.deepEqual([a.items.map(x => x.key), a.unread, a.byCourse.BIL214, a.settings.takvim, a.settings.mail], [['yeni'], 1, 1, false, true]);
+  assert.equal(a.settings.sinav, true);                                               // sınavlar ayrı ayar, açık
   assert.equal((await ac({ ...kayit, takvimSecildi: true }, 'secili')).settings.takvim, true);
+  const kapali = (await ac({ ...kayit, settings: { toast: true, mail: true, takvim: false } }, 'kapali')).settings;
+  assert.deepEqual([kapali.takvim, kapali.sinav], [false, false]);                    // ortak anahtarı kapatmış olan
   await vault.write('.cache/notify.json', once ?? {});
 });
 
@@ -108,4 +111,28 @@ test('hesap: kayıtlı şifreyi kabul eden siteler ayrı bildirilir', async () =
   const b = (await call('account?fast=1')).body;
   assert.deepEqual([b.sifreOk, b.blocked.includes('uzak')], [[], true]);
   await call('account/forget', {});
+});
+
+test('sınav hatırlatması takvimden ayrı: takvim kapalıyken gelir, kendi ayarı kapalıyken Ortam sorulmaz', async () => {
+  const notify = await import('../server/notify.mjs'), ortam = await import('../server/ortam.mjs');
+  okul.reset();
+  okul.live.ortam.add('o1'); pencere.cookies = [{ name: 'ci_session', value: 'o1' }];
+  await call('account/login', { email: EMAIL, password: PASSWORD, remember: false });
+  await call('login?site=ortam', {});
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(Date.now() + 5 * 3600_000).map(x => [x.type, x.value]));
+  const bas = ['Ders Kodu', 'Ders Adı', 'Tarih', 'Başlangıç', 'Bitiş', 'Derslik'];
+  okul.ortam = { '/final-takvimim': `<div id="kt_content"><table><thead><tr>${bas.map(b => `<th>${b}</th>`).join('')}</tr></thead><tbody><tr>${
+    ['BİL 214', 'Deneme', `${p.day}.${p.month}.${p.year}`, `${p.hour}:${p.minute}`, '23:59', '101'].map(b => `<td>${b}</td>`).join('')}</tr></tbody></table></div>` };
+  assert.equal((await ortam.exams()).exams.length, 1);
+  const say = r => r.items.filter(n => n.courseName === 'Sınav').length;
+  await notify.setSettings({ takvim: false, sinav: false });
+  okul.log.length = 0;
+  assert.equal(say(await notify.checkNow()), 0);
+  assert.equal(okul.count(/ortam .*takvimim/), 0);
+  await notify.setSettings({ sinav: true });
+  const r = await notify.checkNow();
+  assert.deepEqual([say(r), r.settings.takvim], [1, false]);
+  assert.equal(say(await notify.checkNow()), 1);                                      // yinelenmez
+  await call('account/forget', {});
+  okul.reset();
 });

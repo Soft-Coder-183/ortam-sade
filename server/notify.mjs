@@ -46,12 +46,14 @@ const KEEP = 200;                                  // saklanan en fazla bildirim
 const MAX_AGE = 24 * 3600_000;
 const SENT_KEEP = 30 * 24 * 3600_000;              // aynı bildirimin yinelenmemesi için gönderilenlerin anahtarı 30 gün tutulur
 
-let db = { seen: {}, items: [], settings: { toast: true, mail: true, takvim: false }, last: {} };      // yeni kurulumun ayarları; takvim: akademik takvim ve sınav hatırlatmaları
+let db = { seen: {}, items: [], settings: { toast: true, mail: true, takvim: false, sinav: true }, last: {} };      // yeni kurulumun ayarları; takvim: akademik takvim, sinav: öğrencinin kendi sınavları
 let loaded = false;
 async function load() {
   if (loaded) return;
   db = { ...db, ...(await vault.read(FILE)) };       // bildirim metinleri diskte şifreli (vault.mjs)
   // 1.21.0: takvim hatırlatmaları varsayılan kapalı. Eskiden açıktı ve kayda öyle yazıldı; kullanıcı kendisi açmadıkça kapatılır
+  // Sınav hatırlatması o zaman aynı anahtardaydı: kullanıcı onu kapattıysa sınavlar da kapalı kalır, yoksa açıktır
+  if (typeof db.settings.sinav !== 'boolean') db.settings = { ...db.settings, sinav: db.settings.takvim !== false };
   if (!db.takvimSecildi) db.settings = { ...db.settings, takvim: false };
   loaded = true;
 }
@@ -70,7 +72,7 @@ const save = async () => { await mergeDisk(); return vault.write(FILE, db).catch
 const LABELS = { piazza: 'Piazza yeni gönderi kontrolü', uzak: 'Uzak yeni içerik kontrolü', takvim: 'Akademik takvim ve sınav hatırlatmaları', ortam: 'Ortam yeni anket kontrolü' };
 export function schedule() {
   return Object.fromEntries(Object.entries(EVERY).map(([k, every]) => [k, { label: LABELS[k], every, last: db.last?.[k] ?? null,
-    on: k === 'takvim' ? db.settings.takvim === true : true }]));
+    on: k === 'takvim' ? db.settings.takvim || db.settings.sinav : true }]));
 }
 
 // Kaynaktaki kimlikleri öncekilerle karşılaştırır (görülenler birikir; listeden düşüp geri gelen eski öğe yeni sayılmaz).
@@ -234,12 +236,12 @@ async function checkOrtam() {
     text: `Yeni anket: ${x.title}`, link: '#/anasayfa', key: `ortam|${x.id}`, read: true }));
 }
 async function checkTakvim() {
-  if (!db.settings.takvim) return [];
+  if (!db.settings.takvim && !db.settings.sinav) return [];
   const now = Date.now();
   db.reminded ??= {};
   const out = [];
   const order = ['3', '0', 'son'];
-  for (const i of await importantDates()) {
+  for (const i of db.settings.takvim ? await importantDates() : []) {
     const multi = i.end - i.start > DAY;
     const key = `${i.start}|${norm(i.what)}`;       // metin değil tarih + büyük/küçük harfsiz ad: okulun yazımı değişse ya da düzey sekmesi değişse yinelenmez
     // En acil olan tek hatırlatma: son gün > başladığı gün > 3 gün kala (öncekiler de gönderilmiş sayılır)
@@ -255,7 +257,7 @@ async function checkTakvim() {
   }
   // Kişisel sınavlar: Akademik Takvim ara sınav, telafi ve bütünlemeleri her zaman göstermiyor; Ortam'daki sınav takvimine
   // (Ara Sınav / Final / Bütünleme, hangisi açıksa) göre her sınav için bir kez, son 24 saat içinde hatırlatılır.
-  try {
+  if (db.settings.sinav) try {
     const e = await ortam.exams();
     await sinavArsivi.ekle(e).catch(() => {});                        // Sınav Takvimi hiç açılmasa da yerler saklansın
     for (const x of e.exams ?? []) {
@@ -475,7 +477,7 @@ export async function markRead(course) {
 
 export async function setSettings(s) {
   await load();
-  for (const k of ['toast', 'mail', 'takvim']) if (typeof s[k] === 'boolean') db.settings[k] = s[k];
+  for (const k of ['toast', 'mail', 'takvim', 'sinav']) if (typeof s[k] === 'boolean') db.settings[k] = s[k];
   if (typeof s.takvim === 'boolean') db.takvimSecildi = true;
   await save();
   return db.settings;

@@ -2754,7 +2754,8 @@ const AYARLAR = [
   ['Arka planda yapılanlar', 'Hangi iş ne sıklıkta çalışıyor', 'görev zamanlayıcı kontrol', 'arka-plan', '.sec-jobs'],
   [TEL ? 'Telefon bildirimi' : 'Masaüstü bildirimi', 'Piazza ve Uzak\'taki yeni içerikler', 'bildirim aç kapat uyarı', 'bildirim', '[data-notif=toast]'],
   ['Bildirim e-postası', 'Yenilikler okul adresine de gelsin', 'mail özet', 'bildirim-posta', '[data-notif=mail]'],
-  ['Akademik takvim hatırlatmaları', 'Kayıt, ekle-sil, başvuru ve sınav tarihleri', 'son gün uyarı bildirim', 'takvim-hatirlat', '[data-notif=takvim]'],
+  ['Sınav hatırlatmaları', 'Sınavından bir gün önce', 'final ara sınav bütünleme uyarı bildirim', 'sinav-hatirlat', '[data-notif=sinav]'],
+  ['Akademik takvim hatırlatmaları', 'Kayıt, ekle-sil ve başvuru tarihleri', 'son gün uyarı bildirim', 'takvim-hatirlat', '[data-notif=takvim]'],
   ['Deneme bildirimi', 'Bildirimler çalışıyor mu?', 'test', 'bildirim-dene', '[data-notif-test]'],
   ['Pil kısıtlaması', 'Bildirimler gecikmesin', 'batarya optimizasyon izin', 'pil', '.phone-set', () => TEL],
   ['Gönderimi geciktir', 'Gönderilen postayı geri alabilme süresi', 'geri al webmail e-posta', 'wm-gecikme', '[data-wm-delay]'],
@@ -3587,7 +3588,7 @@ let lastLogin = null;            // son giriş denemesinin site sonuçları (ekr
 // ---------- Bildirimler ----------
 // Sunucu Piazza'yı 30, Uzak'ı 60 dakikada bir kontrol eder; yeni içerik Windows bildirimi ve (açıksa) e-postayla gelir.
 // Burada: menüdeki ve derslerin üzerindeki işaretler için okunmamış sayıları, Hesap'taki ayarlar.
-let notif = { items: [], unread: 0, byCourse: {}, bySource: {}, byCourseSrc: {}, settings: { toast: true, mail: true, takvim: false }, last: {} };
+let notif = { items: [], unread: 0, byCourse: {}, bySource: {}, byCourseSrc: {}, settings: { toast: true, mail: true, takvim: false, sinav: true }, last: {} };
 // Kaynağa göre renkli bildirim noktaları (Uzak: kırmızımsı turuncu, Piazza: mavi); ikisi de varsa iki nokta
 const SRC_LABEL = { uzak: 'Uzak', piazza: 'Piazza' };
 // plain: menüde sayısız renkli nokta; derslerin üzerinde sayılı rozet (course verilirse tıklanınca o dersin en yeni bildirimine gider)
@@ -3625,8 +3626,9 @@ function notifSection() {
     <p class="muted small" style="margin-top:0">Piazza ve Uzak'taki yeni içerikler: <span class="sdot src-uzak"></span>Uzak, <span class="sdot src-piazza"></span>Piazza.</p>
     <label class="check"><input type="checkbox" data-notif="toast"${notif.settings.toast ? ' checked' : ''}><span>Windows bildirimi</span></label>
     <label class="check"><input type="checkbox" data-notif="mail"${notif.settings.mail ? ' checked' : ''}><span>E-posta <span class="muted small set-d">Kendi okul adresine gönderilir.</span></span></label>
+    <label class="check"><input type="checkbox" data-notif="sinav"${notif.settings.sinav ? ' checked' : ''}><span>Sınav hatırlatmaları <span class="muted small set-d">Sınavından bir gün önce.</span></span></label>
     <label class="check"><input type="checkbox" data-notif="takvim"${notif.settings.takvim ? ' checked' : ''}><span>Akademik takvim hatırlatmaları
-      <span class="muted small set-d">Kayıt, ekle-sil, başvuru ve sınav tarihleri yaklaşınca.</span></span></label>
+      <span class="muted small set-d">Kayıt, ekle-sil ve başvuru tarihleri yaklaşınca.</span></span></label>
     ${phoneNotif()}
     <div class="set-act"><button type="button" class="btn" data-notif-check>Şimdi kontrol et</button>
       <button type="button" class="btn ghost" data-notif-test>Deneme bildirimi</button></div></div>`;
@@ -3930,7 +3932,7 @@ const SSS = [
   ['Uygulama hangi adreslere bağlanıyor?', 'Okulun siteleri (etu.edu.tr), Piazza, mevzuat kaynakları (mevzuat.gov.tr, Resmî Gazete) ve Ders Arşivi için Google Drive.' + (IS_PLAY ? ' Ders programı denetimi için de GitHub.' : ' Yeni sürüm ve ders programı denetimi için de GitHub.') + ' Başka bir yere bağlanmaz.'],
   ['Neden web sitesi değil de uygulama?', 'Web sitesi olsaydı şifren o sitenin sunucusundan geçerdi. Uygulama senin cihazında çalışır ve okula doğrudan bağlanır.'],
   ['Okulun sunucularını yorar mı?', 'Hayır. Yalnızca açtığın ekranın bilgisi istenir; arka plandaki kontroller seyrektir.'],
-  ['Bildirimler nasıl geliyor?', 'Piazza ve Uzak\'a yeni içerik eklenince bildirim gelir; istersen e-posta da. Akademik takvim ve sınav hatırlatmaları kapalı gelir. Hesap ve Ayarlar > Bildirimler\'den ayarlanır.'],
+  ['Bildirimler nasıl geliyor?', 'Piazza ve Uzak\'a yeni içerik eklenince bildirim gelir; istersen e-posta da. Sınavların bir gün önceden hatırlatılır. Akademik takvim hatırlatmaları kapalı gelir. Hesap ve Ayarlar > Bildirimler\'den ayarlanır.'],
   ['İndirdiğim dosyanın bu koddan üretildiğini nasıl anlarım?', 'GitHub CLI ile: gh attestation verify OrtamSade-win-x64.zip --repo Soft-Coder-183/ortam-sade. "Verification succeeded" yazıyorsa dosya bu depodan üretilmiştir.'],
   ['Otomatik silme e-postalarımı kalıcı olarak siler mi?', 'Hayır, e-postalar Çöp kutusuna taşınır ve oradan geri alınabilir. "Çöp kutusunu boşalt" açıksa Çöp\'tekiler 30 gün sonra kalıcı silinir. Yıldızlılar hiç silinmez.'],
   ['Bazı bilgiler neden yok?', 'Ortam bazı bilgileri doğrulamalı aramayla veriyor. Uygulama doğrulamaları aşmaz, okulun sayfasına bağlantı verir.'],
@@ -4771,7 +4773,7 @@ function maybeAskNotif(tries = 0) {
   asDialog(d, 'Bildirimleri aç');
   d.innerHTML = `<div class="agree-box"><h2>Bildirimleri aç</h2>
     <div class="agree-text"><p>Yeni bir Piazza gönderisini ya da Uzak'a eklenen bir içeriği uygulamayı açmadan öğrenmek ister misin? Bildirimler bunun için.</p>
-    <ul><li>Piazza, Uzak ve Ortam'daki yeniliklerden hemen haberin olur.</li><li>İstersen ayarlardan sınav ve son gün hatırlatmalarını da açabilirsin.</li>
+    <ul><li>Piazza, Uzak ve Ortam'daki yeniliklerden hemen haberin olur.</li><li>Sınavların bir gün önceden hatırlatılır.</li>
     <li>Bildirimleri uygulama telefonunda kendisi üretir; araya başka bir sunucu girmez. İstediğin zaman telefon ayarlarından kapatabilirsin.</li></ul>
     ${N.notifAskMode?.() === 'settings' ? '<p class="muted">Bildirim izni daha önce verilmedi; telefon artık kendisi sormuyor. Düğmeye basınca bildirim ayarları açılır, oradan açabilirsin.</p>' : ''}</div>
     <button type="button" class="btn primary" data-notif-yes>${icon('bell')}Bildirimleri aç</button>

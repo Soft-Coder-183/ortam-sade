@@ -211,7 +211,7 @@ Uygulama açıkken (penceresi kapalı olsa da tepside) çalışır; tepsideki "K
 | Piazza oturumu | 240 dk |
 | Piazza yeni gönderi kontrolü | 30 dk |
 | Uzak yeni içerik kontrolü | 60 dk |
-| Akademik takvim ve sınav hatırlatmaları (1.21.0'dan beri varsayılan kapalı: `notify.mjs` `db.settings.takvim`; eski kayıttaki açık değer `takvimSecildi` yoksa kapatılır) | 180 dk |
+| Akademik takvim ve sınav hatırlatmaları (1.21.0'dan beri iki ayrı ayar, `notify.mjs` `db.settings`: `takvim` varsayılan kapalı, eski kayıttaki açık değer `takvimSecildi` yoksa kapatılır; `sinav` varsayılan açık, eski ortak anahtarı kapatmış olanda kapalı) | 180 dk |
 | Webmail otomatik silme kontrolü (ayar açıksa) | 60 dk |
 | Yeni sürüm denetimi | 2 saat |
 
