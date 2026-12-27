@@ -861,7 +861,7 @@ a.inapp { color: var(--accent); font-weight: 600; }
 .faq p { max-width: 75ch; margin: 0 0 16px; line-height: 1.65; color: var(--ink); overflow-wrap: anywhere; }
 /* Hakkında ve SSS sayfaları */
 /* Sürüm: kart değil, sayfa boyunca ince bir şerit */
-.hk-surum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 18px; padding: 0 0 14px; border-bottom: 1px solid var(--line-2); }
+.hk-surum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 22px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line-2); }
 .hk-surum p, .hk-surum .btn { margin: 0; }
 .hk-kart { display: grid; gap: 14px; align-items: start; }
 .hk .card { margin-bottom: 0; }
@@ -1655,6 +1655,7 @@ button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
 .dg-on:not(:empty) { margin-top: 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); overflow: hidden; }
 .dg-alt { align-items: center; justify-content: space-between; margin-bottom: 14px; } .dg-son .row { justify-content: flex-start; gap: 10px; }
 .dg-son h2 { margin-top: 0; }
+.db-sinir h3 { margin: 14px 0 2px; font-size: 1rem; } .db-sinir h3:first-child { margin-top: 0; } .dg-ip { margin: 4px 0 -6px; }
 .db-s { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 0; }
 .dg-pre { max-height: 46vh; overflow: auto; margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); font-size: .84rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 700px) {

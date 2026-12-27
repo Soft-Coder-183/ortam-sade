@@ -135,16 +135,20 @@ test('gelen bilgi: yinelenen atılır, çelişen ve yanlış olan bekletilir', (
 });
 
 test('harf sınırları: gidiş dönüş, aralık, çelişki', () => {
-  const m = hazirla([{ kod: 'BİL 211', donem: '2023B', K: 'D', a: '84,5', p: '72,5', hf: 'BB' }]);
+  const m = hazirla([{ kod: 'BİL 211', donem: '2023B', h: 'Ada Örnek', K: 'D', a: '84,5', p: '72,5', hf: 'BB' }]);
   assert.match(m.metin, /harf sistemi: düzenlenmiş katalog \| AA sınırı: 84,5 \| puan ve harf: 72,5 BB/);
   assert.deepEqual(coz(m.metin), { satirlar: m.satirlar, bozuk: [] });
-  for (const [x, re] of [[{ a: '101' }, /AA sınırı 0 ile 100/], [{ p: '70' }, /birlikte/], [{ hf: 'BB' }, /birlikte/], [{ p: '70', hf: 'ZZ' }, /harf geçersiz/], [{ K: 'X' }, /harf sistemi/]]) assert.throws(() => hazirla([{ kod: 'BİL 211', donem: '2023B', ...x }]), re);
-  const k = {}, al = x => birlestir(k, [satir({ kod: 'BİL 211', donem: '2023B', ...x })]), e = () => k['BİL 211']['2023B'];
+  for (const [x, re] of [[{ a: '101' }, /AA sınırı 0 ile 100/], [{ p: '70' }, /birlikte/], [{ hf: 'BB' }, /birlikte/], [{ p: '70', hf: 'ZZ' }, /harf geçersiz/], [{ K: 'X' }, /harf sistemi/]]) assert.throws(() => hazirla([{ kod: 'BİL 211', donem: '2023B', h: 'Ada Örnek', ...x }]), re);
+  for (const h of ['', 'Ada Örnek, Can Örnek']) assert.throws(() => hazirla([{ kod: 'BİL 211', donem: '2023B', h, K: 'C' }]), /hocaya göre/);
+  const k = { 'BİL 211': { '2023B': { h: ['Ada Örnek', 'Can Deneme'] } } }, al = x => birlestir(k, [satir({ kod: 'BİL 211', donem: '2023B', h: 'Dr. Ada ÖRNEK', ...x })]), e = () => k['BİL 211']['2023B'].S;
   al({ K: 'C', a: '85', p: '72', hf: 'BB' }); al({ a: '88', p: '78', hf: 'BB' }); al({ p: '90', hf: 'AA' }); al({ p: '0', hf: 'FF' });
-  assert.deepEqual(e(), { K: 'C', a: [85, 88], p: { AA: [90, 90], BB: [72, 78], FF: [0, 0] } });
+  al({ h: 'Can Deneme', K: 'K', p: '75', hf: 'CB' });                                                     // başka hoca: çelişki sayılmaz
+  assert.deepEqual(e(), { 'Ada Örnek': { K: 'C', a: [85, 88], p: { AA: [90, 90], BB: [72, 78], FF: [0, 0] } }, 'Can Deneme': { K: 'K', p: { CB: [75, 75] } } });
   const once = JSON.stringify(k);
   for (const [x, re] of [[{ K: 'K' }, /çan/], [{ a: '70' }, /çelişiyor/], [{ p: '75', hf: 'CB' }, /alınmış/], [{ p: '80', hf: 'AA' }, /AA sınırı/], [{ p: '89', hf: 'BA' }, /AA sınırı/]]) { assert.match(al(x).bekleyen.join(), re); assert.equal(JSON.stringify(k), once); }
-  assert.equal(al({ p: '75', hf: 'BB' }).ayni, 1);
+  assert.equal(al({ p: '75', hf: 'BB' }).ayni, 2);
+  assert.match(al({ h: 'Hiç Bilinmeyen', K: 'C' }).bekleyen.join(), /tanınmıyor.*hocası onaylanınca/);
+  assert.equal(JSON.stringify(k), once);
 });
 
 test('dönem programı: eksik dersler var, derslik yok', async () => {

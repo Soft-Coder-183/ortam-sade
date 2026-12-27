@@ -90,24 +90,32 @@ export function birlestir(katki, satirlar, { onayla = new Set() } = {}) {
       else if (!zorla && (e.s || sube)) tut(`şube sayısı ${x.s} denmiş, bizde ${e.s ?? sube}`);
       else { e.s = x.s; ekle(`${x.s} şube`); }
     }
-    if (x.K) {
-      if (e.K === x.K) r.ayni++;
-      else if (!zorla && e.K) tut(`harf sistemi ${SISTEM[x.K]} denmiş, bizde ${SISTEM[e.K]}`);
-      else { e.K = x.K; ekle(`harf sistemi ${SISTEM[x.K]}`); }
-    }
-    if (x.a !== null) {                                       // tahmin: yakın olanlar aralık olur
-      const y = e.a && !zorla ? [Math.min(e.a[0], x.a), Math.max(e.a[1], x.a)] : [x.a, x.a], c = !zorla && harfCelisir(e.p, y);
-      if (ayni(y, e.a)) r.ayni++;
-      else if (!zorla && x.a < 40) tut(`AA sınırı ${x.a}`);
-      else if (!zorla && y[1] - y[0] > 6) tut(`AA sınırı çelişiyor: gelen ${x.a}, bizde ${e.a.join('-')}`);
-      else if (c) tut(c);
-      else { e.a = y; ekle(`AA sınırı ${x.a}`); }
-    }
-    if (x.hf) {                                               // tek tek puan saklanmaz, harfin aralığı genişler
-      const b = e.p?.[x.hf], y = { ...e.p, [x.hf]: b ? [Math.min(b[0], x.p), Math.max(b[1], x.p)] : [x.p, x.p] }, c = !zorla && harfCelisir(y, e.a);
-      if (ayni(y, e.p)) r.ayni++;
-      else if (c) tut(c);
-      else { e.p = Object.fromEntries(HARFLER.filter(h => y[h]).map(h => [h, y[h]])); ekle(`${x.hf} aralığı ${[...new Set(y[x.hf])].join('-')}`); }
+    if (x.K || x.a !== null || x.hf) {                        // harf sınırları hocaya göre: e.S = { hoca: { K, a, p } }
+      const h = [...resmi, ...(e.h ?? [])].find(y => hocaEkle([y], x.h).length === 1);
+      if (!h) tut('harf sınırları, hocası onaylanınca eklenir');
+      else {
+        const q = { ...e.S?.[h] }, ilk = JSON.stringify(q);
+        if (x.K) {
+          if (q.K === x.K) r.ayni++;
+          else if (!zorla && q.K) tut(`harf sistemi ${SISTEM[x.K]} denmiş, bizde ${SISTEM[q.K]}`);
+          else { q.K = x.K; ekle(`${h}: harf sistemi ${SISTEM[x.K]}`); }
+        }
+        if (x.a !== null) {                                       // tahmin: yakın olanlar aralık olur
+          const y = q.a && !zorla ? [Math.min(q.a[0], x.a), Math.max(q.a[1], x.a)] : [x.a, x.a], c = !zorla && harfCelisir(q.p, y);
+          if (ayni(y, q.a)) r.ayni++;
+          else if (!zorla && x.a < 40) tut(`AA sınırı ${x.a}`);
+          else if (!zorla && y[1] - y[0] > 6) tut(`AA sınırı çelişiyor: gelen ${x.a}, bizde ${q.a.join('-')}`);
+          else if (c) tut(c);
+          else { q.a = y; ekle(`${h}: AA sınırı ${x.a}`); }
+        }
+        if (x.hf) {                                               // tek tek puan saklanmaz, harfin aralığı genişler
+          const b = q.p?.[x.hf], y = { ...q.p, [x.hf]: b ? [Math.min(b[0], x.p), Math.max(b[1], x.p)] : [x.p, x.p] }, c = !zorla && harfCelisir(y, q.a);
+          if (ayni(y, q.p)) r.ayni++;
+          else if (c) tut(c);
+          else { q.p = Object.fromEntries(HARFLER.filter(h => y[h]).map(h => [h, y[h]])); ekle(`${h}: ${x.hf} aralığı ${[...new Set(y[x.hf])].join('-')}`); }
+        }
+        if (JSON.stringify(q) !== ilk) e.S = { ...e.S, [h]: q };
+      }
     }
     const veriVar = x.h.length || x.d || x.ort !== null || x.n || x.s || x.K || x.a !== null || x.hf;
     if (JSON.stringify(e) !== once) (katki[k] ??= {})[don] = e;

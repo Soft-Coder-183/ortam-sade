@@ -41,6 +41,7 @@ export function satir(x, i = 0) {
   const a = puan(x.a, 'AA sınırı'), p = puan(x.p, 'puanın'), hf = temiz(x.hf, 2).toUpperCase();
   if (hf && !HARFLER.includes(hf)) hata(i, 'aldığın harf geçersiz');
   if ((p === null) !== !hf) hata(i, 'puanını ve aldığın harfi birlikte yaz');
+  if ((K || a !== null || hf) && h.length !== 1) hata(i, h.length ? 'harf sınırları hocaya göre değişir, dersi aldığın tek hocayı yaz' : 'harf sınırları hocaya göre değişir, dersi aldığın hocayı da yaz');
   const [A, T] = [x.A, x.T].map(k => (bos(k) ? '' : MEVSIM[k] ? k : hata(i, 'asıl ya da tekrar dönemi geçersiz')));
   if (A && A === T) hata(i, 'asıl dönem ile tekrar dönemi aynı olamaz');
   const not = temiz(x.not, 500).replace(/\|/g, '/');

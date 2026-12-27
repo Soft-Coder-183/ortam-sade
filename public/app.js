@@ -2382,9 +2382,15 @@ function dbDagilim(d) {
     `<span title="${DB_HARF[i]}: ${n} öğrenci"><small>${n}</small><i style="height:${n ? Math.max(3, Math.round(n / en * 34)) : 1}px"></i><small class="muted">${DB_HARF[i]}</small></span>`).join('')}</div>`;
 }
 const DB_SISTEM = { K: 'Katalog', D: 'Düzenlenmiş katalog', C: 'Çan' }, dbSayi = n => String(n).replace('.', ','), dbAralik = l => [...new Set(l)].map(dbSayi).join('–');
-// Harf sınırları: öğrencilerin bildirdiği, kesin değildir
+// Harf sınırları hocaya göre değişir, onlar için ayrı tutulur; öğrencilerin bildirdiğidir, kesin değildir
 const dbHarf = t => (!t.K && !t.a && !t.p ? '' : `<p class="db-s small">${[t.K && `<b>${DB_SISTEM[t.K]}</b>`, t.a && `AA sınırı yaklaşık ${dbAralik(t.a)}`, ...Object.entries(t.p ?? {}).map(([h, l]) => `${esc(h)}: ${dbAralik(l)}`)].filter(Boolean).map(x => `<span>${x}</span>`).join('')}</p>`);
-const dbDonem = t => `<li><div class="db-d"><b>${esc(t.ad)}</b>${t.hocalar.length ? `<span class="db-hoca">${esc(t.hocalar.join(', '))}</span>` : ''}${t.ort ? `<span class="pill gray" title="Geçme ortalaması">Ort. ${esc(dbOrt(t.ort))}</span>` : ''}${t.n ? `<span class="muted small">${t.n[0] === t.n[1] ? t.n[0] : t.n.join('–')} öğrenci</span>` : ''}${t.s ? `<span class="muted small">${t.s} şube</span>` : ''}</div>${dbHarf(t)}${t.d ? dbDagilim(t.d) : ''}</li>`;
+function dbSinirlar(donemler) {
+  const m = new Map();
+  for (const t of donemler) for (const [h, s] of Object.entries(t.S ?? {})) m.set(h, [...(m.get(h) ?? []), [t.ad, s]]);
+  return !m.size ? '' : `<h2>Hocaya göre harf sınırları</h2><div class="card db-sinir">${[...m].map(([h, l]) => `<h3>${esc(h)}</h3><ul class="db-t">${l.map(([ad, s]) => `<li><b>${esc(ad)}</b>${dbHarf(s)}</li>`).join('')}</ul>`).join('')}</div>
+    <p class="muted small">Öğrencilerin bildirdiği puanlardır, kesin değildir; hoca her dönem değiştirebilir.</p>`;
+}
+const dbDonem = t => `<li><div class="db-d"><b>${esc(t.ad)}</b>${t.hocalar.length ? `<span class="db-hoca">${esc(t.hocalar.join(', '))}</span>` : ''}${t.ort ? `<span class="pill gray" title="Geçme ortalaması">Ort. ${esc(dbOrt(t.ort))}</span>` : ''}${t.n ? `<span class="muted small">${t.n[0] === t.n[1] ? t.n[0] : t.n.join('–')} öğrenci</span>` : ''}${t.s ? `<span class="muted small">${t.s} şube</span>` : ''}</div>${t.d ? dbDagilim(t.d) : ''}</li>`;
 function dbMufredat(d) {
   const z = new Map(), s = new Map(), ekle = (m, k, v) => m.set(k, [...new Set([...(m.get(k) ?? []), v])]);
   for (const x of d.zorunlu) ekle(z, `${x.yil}. ${x.mevsim === 'N' ? 'sınıf' : `yıl ${DB_MEVSIM[x.mevsim]}`}${x.eski ? ' (eski müfredat)' : ''}`, x.bolum);
@@ -2414,8 +2420,8 @@ async function viewDersSayfa(kod) {
     (satir.length || d.icerik ? `<div class="card">${satir.length ? `<dl class="db-kv">${satir.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}${d.icerik ? `<p class="db-i">${esc(d.icerik)}</p>` : ''}</div>` : '') +
     `<h2>Ne zaman açılır?</h2><div class="card"><dl class="db-kv">${Object.entries(DB_MEVSIM).map(([m, ad]) => { const x = d.durum[m], [l, c] = DB_DURUM[x.s]; return `<div><dt>${ad}</dt><dd><span class="pill ${c}">${l}</span>${x.s === '?' ? '' : ` <span class="muted small">${esc(x.neden)}</span>`}</dd></div>`; }).join('')}</dl></div>
     <h2>Açıldığı dönemler</h2>${donemler.length ? `<div class="card"><ul class="db-t">${ilk.map(dbDonem).join('')}</ul>${kalan.length ? `<details data-keep="db-eski"><summary>Daha eski ${kalan.length} dönem</summary><ul class="db-t">${kalan.map(dbDonem).join('')}</ul></details>` : ''}</div>
-      <p class="muted small">Listede olmayan dönem, ders o dönem açılmadı demek değildir. Hocası yazmıyorsa bilinmiyordur.${donemler.some(t => t.K || t.a || t.p) ? ' Harf sınırları öğrencilerin bildirdiği puanlardır, kesin değildir.' : ''}</p>` : `<div class="card msg">Bu dersin açıldığı dönemler henüz bilinmiyor.</div>`}` +
-    dbMufredat(d) +
+      <p class="muted small">Listede olmayan dönem, ders o dönem açılmadı demek değildir. Hocası yazmıyorsa bilinmiyordur.</p>` : `<div class="card msg">Bu dersin açıldığı dönemler henüz bilinmiyor.</div>`}` +
+    dbSinirlar(donemler) + dbMufredat(d) +
     `<p class="muted small db-not">Bilgiler okulun sitesindeki müfredat ve bölüm çizelgelerinden, dönem ders programından, Ders Arşivi'nden${hasAccount ? ' ve Ortam\'da açtığın ders sayfalarından' : ''} derlendi; kesin değildir, bölüm değiştirebilir. Veri tarihi: ${fmtDay(d.guncel)}.${d.kaynak ? ` Çizelge: ${/^https:/.test(d.kaynak.adres) ? `<a href="${esc(d.kaynak.adres)}" target="_blank" rel="noopener">${esc(d.kaynak.ad)}</a>` : esc(d.kaynak.ad)} (${esc(d.kaynak.tarih)}).` : ''}</p>`;
 }
 
@@ -2456,6 +2462,7 @@ function dgListe() {
       <div class="dg-f"><label for="dg-a${i}">Asıl dönemi</label><select id="dg-a${i}" data-dg-a="A">${sec(s.A, [['', 'Bilmiyorum'], ...Object.entries(DB_MEVSIM)])}</select></div>
       <div class="dg-f"><label for="dg-t${i}">Tekrar dönemi</label><select id="dg-t${i}" data-dg-a="T">${sec(s.T, [['', 'Bilmiyorum'], ...Object.entries(DB_MEVSIM)])}</select></div>
       <fieldset class="dg-f dg-tam"><legend>Not dağılımı <span class="muted">(öğrenci sayısı)</span></legend><div class="dg-n">${DB_HARF.map((h, k) => `<label>${h}<input data-dg-d="${k}" value="${esc(s.d[k])}" inputmode="numeric" maxlength="4" autocomplete="off"></label>`).join('')}</div></fieldset>
+      <p class="muted small dg-tam dg-ip">Harf sınırları hocaya göre değişir: aşağıdakileri yazarsan yukarıya o dersi aldığın tek hocayı yaz.</p>
       <div class="dg-f"><label for="dg-c${i}">Harf sistemi</label><select id="dg-c${i}" data-dg-a="K">${sec(s.K, [['', 'Bilmiyorum'], ...Object.entries(DB_SISTEM)])}</select></div>
       <div class="dg-f"><label for="dg-b${i}">AA sınırı <span class="muted">(tahmini, 100 üzerinden)</span></label><input id="dg-b${i}" data-dg-a="a" value="${esc(s.a)}" inputmode="decimal" placeholder="85" autocomplete="off" maxlength="6"></div>
       <div class="dg-f dg-tam"><label for="dg-p${i}">Senin puanın ve harfin <span class="muted">(100 üzerinden)</span></label><div class="dg-2"><input id="dg-p${i}" data-dg-a="p" value="${esc(s.p)}" inputmode="decimal" placeholder="72,5" autocomplete="off" maxlength="6">
@@ -3881,8 +3888,8 @@ function viewSss(r, ctx) {
 }
 const viewSiteler = () => header('Okulun Siteleri', 'Her zaman doğrudan okulun sitesine gidebilirsin') + `<div class="hk">${sitelerHtml()}</div>`;
 const viewSorumluluk = (r, ctx) => { ctx.after = kabulYaz; return header('Sorumluluk Reddi') + `<div class="hk">${sorumlulukHtml()}</div>`; };
-const viewGeriBildirim = (r, ctx) => { ctx.after = surumYaz; return header('Geri Bildirim') + `<div class="hk"><div id="surum-b" class="hk-surum"></div>${geriBildirimHtml()}</div>`; };
-const viewHakkimizda = (r, ctx) => { ctx.after = surumYaz; return header('Hakkımızda') + `<div class="hk"><div id="surum-b" class="hk-surum"></div>${hakkimizdaHtml()}</div>${isGuest() ? '<p class="muted small"><a href="#/geri-bildirim">Geri Bildirim</a></p>' : ''}`; };
+const viewGeriBildirim = (r, ctx) => { ctx.after = surumYaz; return header('Geri Bildirim') + `<div class="hk">${geriBildirimHtml()}<div id="surum-b" class="hk-surum"></div></div>`; };
+const viewHakkimizda = (r, ctx) => { ctx.after = surumYaz; return header('Hakkımızda') + `<div class="hk">${hakkimizdaHtml()}${isGuest() ? '<p class="muted small"><a href="#/geri-bildirim">Geri Bildirim</a></p>' : ''}<div id="surum-b" class="hk-surum"></div></div>`; };
 const hakkimizdaHtml = () => `<div class="hk-kart">` +
     aboutCard('ETÜ Ortam', `<p>Ortam, UBS, Uzak, UZAKYDB, Webmail ve Piazza tek, sade bir uygulamada. TOBB ETÜ öğrencileri için bağımsız bir öğrenci projesidir.</p>`) +
     aboutCard('Nasıl çalışır?', `<ul>
@@ -4326,10 +4333,11 @@ setInterval(() => {
 }, 15_000);
 
 // Uygulama (sunucu) açık mı: menünün altında küçük gösterge; kapalıysa sayfanın üstünde uyarı
-let serverUp = true;
+let serverUp = true, guncelleniyor = false;          // güncelleme kurulurken uygulama kısa süre kapanır: uyarı gösterilmez
 async function checkServer() {
+  if (guncelleniyor) return;
   const ok = await fetch('/api/lock', { cache: 'no-store' }).then(r => r.ok).catch(() => false);
-  if (ok === serverUp) return;
+  if (ok === serverUp || guncelleniyor) return;
   serverUp = ok;
   const el = document.querySelector('.srv-state');
   if (el) el.outerHTML = srvStateHtml();
@@ -4871,8 +4879,10 @@ document.addEventListener('click', async e => {
   const card = document.getElementById('upd'), msg = card.querySelector('.upd-msg');
   card.querySelectorAll('button').forEach(b => { b.disabled = true; });
   msg.textContent = 'İndiriliyor ve doğrulanıyor… (bir iki dakika sürebilir)';
+  guncelleniyor = true;
   const r = await fetch('/api/update/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => null);
   const j = r ? await r.json().catch(() => ({})) : {};
+  if (!r?.ok || j.needPermission || j.installer) guncelleniyor = false;
   if (!r?.ok) {
     msg.textContent = j.error || 'Güncelleme yapılamadı.';
     // Telefonda kurulumu Play Protect durdurabilir; o zaman APK sürüm sayfasından elle indirilip kurulabilir
@@ -4897,7 +4907,7 @@ document.addEventListener('click', async e => {
   const poll = async () => {
     const u = await fetch('/api/update').then(x => x.json()).catch(() => null);
     if (u?.current === j.version) return location.reload();
-    if (Date.now() - t0 > 120_000) { msg.textContent = 'Yeniden başlatma uzun sürdü. Uygulamayı Başlat menüsünden yeniden açın.'; return; }
+    if (Date.now() - t0 > 120_000) { msg.textContent = 'Yeniden başlatma uzun sürdü. Uygulamayı Başlat menüsünden yeniden aç.'; guncelleniyor = false; checkServer(); return; }
     setTimeout(poll, 1500);
   };
   setTimeout(poll, 2500);
