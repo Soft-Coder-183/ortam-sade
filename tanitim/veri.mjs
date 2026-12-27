@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as dersler from '../server/dersler.mjs';
+import paket from '../package.json' with { type: 'json' };
 
 const BURASI = path.dirname(fileURLToPath(import.meta.url));
 // Videodaki "şimdi": Salı 17 Kasım 2026, 10:42 (BİL 212 dersinin ortası, ara sınav haftası)
@@ -273,7 +274,7 @@ const hesap = d => ({ email: d.email, remembered: !!d.email, sessions: Object.fr
 const ISLER = [['ping-ortam', 'Ortam oturumunu açık tutma', 10], ['ping-ubs', 'UBS oturumunu açık tutma', 15], ['ping-uzakydb', 'UZAKYDB oturumunu açık tutma', 180], ['ping-webmail', 'Webmail oturumunu açık tutma', 150],
   ['ping-uzak', 'Uzak oturumunu açık tutma', 180], ['ping-piazza', 'Piazza oturumunu açık tutma', 240], ['notify-piazza', 'Piazza yeni gönderi kontrolü', 30], ['notify-uzak', 'Uzak yeni içerik kontrolü', 60],
   ['notify-takvim', 'Akademik takvim ve sınav hatırlatmaları', 180], ['update', 'Yeni sürüm denetimi (GitHub)', 360]];
-const durumu = d => ({ version: '1.8.0', pid: 4242, startedAt: dk(60 * 26 + 12), now: SIMDI, keepAlive: d.guvenlik.keepAlive, autoRelogin: d.guvenlik.autoRelogin, lock: d.pin, lockIdle: 15,
+const durumu = d => ({ version: paket.version, pid: 4242, startedAt: dk(60 * 26 + 12), now: SIMDI, keepAlive: d.guvenlik.keepAlive, autoRelogin: d.guvenlik.autoRelogin, lock: d.pin, lockIdle: 15,
   sessions: Object.fromEntries(Object.keys(SITELER).map(s => [s, { cookies: !!d.email, loggedOut: false, usedAt: dk(3) }])),
   jobs: ISLER.map(([id, label, every], i) => ({ id, label, every, on: true, last: dk(Math.round(every * (0.2 + (i % 4) * 0.2))), next: dk(-Math.round(every * (0.8 - (i % 4) * 0.2))) })), encrypted: true });
 
@@ -298,9 +299,9 @@ export async function yanitla(route, d) {
   if (ad === 'lock/unlock') { d.kilitli = false; return json(200, { ok: true }); }
   if (ad === 'lock/set') { d.pin = true; return json(200, { ok: true }); }
   if (ad === 'lock/lock') { d.kilitli = true; return json(200, { ok: true }); }
-  if (ad === 'update') return json(200, d.guncelleme ? { current: '1.7.0', latest: '1.8.0', newer: true, size: 29.4 * 1048576,
+  if (ad === 'update') return json(200, d.guncelleme ? { current: '1.7.0', latest: paket.version, newer: true, size: 29.4 * 1048576,
     notes: 'Giriş ekranı: Windows ve web arayüzü artık kendi giriş ekranıyla açılıyor.\nTek tip "Giriş yap" düğmeleri ve "oturum kapalı" kutusu.\nWebmail: okunan bildirimler 6 saatte gider.' }
-    : { current: '1.8.0', latest: '1.8.0', newer: false });
+    : { current: paket.version, latest: paket.version, newer: false });
   if (ad === 'account' && !POST) return json(200, hesap(d));
   if (ad === 'status') return json(200, durumu(d));
   if (ad === 'plan-ara') return json(200, dersler.planAra(q.get('q')));

@@ -21,8 +21,9 @@ const NAV = [
   { id: 'ekstra', label: 'Ekstralar', short: 'Ekstralar', icon: 'star', rare: true, side: true, glow: true, items: [
     ['acilan', 'Açılan Dersler', 'book'], ['ders', 'Ders Bilgisi', 'info'], ['rezervasyon', 'Rezervasyon', 'door'], ['takvim', 'Akademik Takvim', 'calendar'], ['kadro', 'Akademik Kadro', 'users'],
     ['yabanci-diller', 'Yabancı Diller', 'languages'], ['mevzuat', 'Mevzuat', 'scale'], ['duyurular', 'Öğrenci İşleri Duyuruları', 'megaphone'], ['cap', 'ÇAP/YAP - Başvurular', 'clipboard']] },
-  { id: 'geri-bildirim', label: 'Geri Bildirim', short: 'Geri Bildirim', icon: 'megaphone', bottom: true, side: true, yol: '#/hakkinda/geri-bildirim' },
-  { id: 'hakkinda', label: 'Hakkında ve SSS', short: 'Hakkında', icon: 'help', bottom: true, rare: true, side: true },
+  { id: 'geri-bildirim', label: 'Geri Bildirim', short: 'Geri Bildirim', icon: 'megaphone', bottom: true, side: true },
+  { id: 'hakkinda', label: 'Hakkında ve SSS', short: 'Hakkında', icon: 'help', bottom: true, rare: true, side: true, items: [
+    ['hakkimizda', 'Hakkımızda'], ['siteler', 'Okulun Siteleri'], ['sss', 'Sık Sorulan Sorular'], ['sorumluluk', 'Sorumluluk Reddi']] },
   { id: 'hesap', label: 'Hesap ve Ayarlar', short: 'Hesap', icon: 'settings', bottom: true, side: true },
 ];
 
@@ -2746,21 +2747,19 @@ const SAYFA_K = { anasayfa: 'başlangıç özet home', sinav: 'vize final bütü
   'profil/ortak': 'staj oeg işyeri', 'profil/yabanci-dil': 'iyd almanca fransızca ispanyolca', 'profil/odeme': 'harç ücret burs taksit borç', 'profil/adres': 'telefon ev iletişim', 'donem/derslerim': 'aldığım dersler', 'donem/program': 'haftalık ders programı saat derslik bugün',
   'ekstra/ders': 'ders içeriği önkoşul kredi akts açıldığı dönemler hoca ortalama katalog', 'ekstra/acilan': 'şube ders programı oluştur kombinasyon çakışma plan kayıt hoca', 'ekstra/rezervasyon': 'kütüphane grup çalışma odası müzik stüdyosu', 'ekstra/takvim': 'kayıt haftası ekle sil son gün tatil dönem başlangıcı', 'ekstra/kadro': 'öğretim üyesi profesör ofis e-posta hoca',
   'ekstra/yabanci-diller': 'hazırlık muafiyet almanca', 'ekstra/mevzuat': 'yönetmelik yönerge kural madde kanun', 'ekstra/duyurular': 'öğrenci işleri haber', 'ekstra/cap': 'çift anadal yandal staj öğrenim hareketliliği erasmus başvuru mezun', arsiv: 'çıkmış sorular sınavlar notlar ödev lab kitap tobbetu bilgisayar topluluğu drive',
-  hakkinda: 'yardım bilgi', 'hakkinda/hakkimizda': 'sürüm güncelleme denetle açık kaynak github', 'hakkinda/sss': 'yardım soru', 'hakkinda/geri-bildirim': 'öneri hata bildir iletişim şikayet', 'hakkinda/siteler': 'bağlantılar adres', 'hakkinda/sorumluluk': 'koşullar gizlilik' };
+  'hakkinda/hakkimizda': 'sürüm güncelleme denetle açık kaynak github', 'hakkinda/sss': 'yardım soru', 'geri-bildirim': 'öneri hata bildir iletişim şikayet', 'hakkinda/siteler': 'bağlantılar adres', 'hakkinda/sorumluluk': 'koşullar gizlilik' };
 let araYerel = null;                       // { misafir, dizin }
 function araDizin() {
   const g = isGuest();
   if (araYerel?.misafir === g) return araYerel.dizin;
   const nav = navNow().filter(n => n.id !== 'ara'), l = [];
   for (const n of nav) {
-    if (n.yol) continue;
     if (!n.items) { l.push({ g: 'sayfa', t: n.label, a: '', k: SAYFA_K[n.id], h: '#/' + n.id, ic: n.icon, oncelik: 6 }); continue; }
     for (const [id, label, ic] of n.items) l.push({ g: 'sayfa', t: label, a: n.label, k: SAYFA_K[`${n.id}/${id}`], h: `#/${n.id}/${id}`, ic: ic || n.icon, oncelik: 6 });
   }
   l.push({ g: 'sayfa', t: 'Ders bilgisi gönder', a: 'Ders Bilgisi', k: 'katkı veri ekle düzelt', h: '#/ekstra/ders/gonder', ic: 'send', oncelik: 2 });
   if (!g) for (const [t, a, k, id, , kosul] of AYARLAR) if (!kosul || kosul()) l.push({ g: 'ayar', t, a, k: k + ' ayar', h: '#/hesap/ayar-' + id, ic: 'settings', oncelik: 4 });
-  for (const [id, label] of HAKKINDA) l.push({ g: 'sayfa', t: label, a: nav.find(n => n.id === 'hakkinda').label, k: SAYFA_K['hakkinda/' + id], h: '#/hakkinda/' + id, ic: 'help', oncelik: 6 });
-  if (!IS_PLAY) l.push({ g: 'ayar', t: 'Güncellemeleri denetle', a: 'Hakkımızda', k: 'yeni sürüm güncelle ayar', h: '#/hakkinda/surum', ic: 'download', oncelik: 2 });
+  if (!IS_PLAY) l.push({ g: 'ayar', t: 'Güncellemeleri denetle', a: 'Hakkımızda', k: 'yeni sürüm güncelle ayar', h: '#/hakkinda/hakkimizda', ic: 'download', oncelik: 2 });
   SSS.forEach(([q, a], i) => l.push({ g: 'sss', t: q, a, h: '#/hakkinda/sss/' + i, ic: 'help' }));
   for (const [grup, list] of SITE_LINKS) for (const [ad, url, not] of list) l.push({ g: 'site', t: ad, a: [not, grup].filter(Boolean).join(' · '), k: url.replace(/^https:\/\/|\W+/g, ' '), h: url, ic: 'external' });
   araYerel = { misafir: g, dizin: new Dizin(l) };
@@ -3437,7 +3436,7 @@ function recentGet() {
 }
 function recentAdd(hash, label) {
   if (!hash || !label || /^#?\/?(anasayfa|ara.*)?$/.test(hash)) return;
-  hash = hash.replace(/^(#\/hakkinda)\/.*/, '$1');          // tek sayfa: her başlığı ayrı kısayol olmasın
+  hash = hash.replace(/^(#\/hakkinda\/sss)\/.*/, '$1');          // her soru ayrı kısayol olmasın
   const list = [{ h: hash, l: label.slice(0, 48) }, ...recentGet().filter(x => x.h !== hash)].slice(0, 12);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch {}
 }
@@ -3849,30 +3848,27 @@ $view.addEventListener('click', e => {
   document.getElementById('acct-go')?.remove();
 });
 
-// ---------- Hakkında: tek sayfa (Geri Bildirim, Hakkımızda, Sık Sorulan Sorular, Okulun Siteleri, Sorumluluk Reddi) ----------
-// #/hakkinda/<bölüm> o başlığa, #/hakkinda/sss/<sıra> o soruya, #/hakkinda/surum sürüm kartına kaydırır.
-const HAKKINDA = [['geri-bildirim', 'Geri Bildirim'], ['hakkimizda', 'Hakkımızda'], ['sss', 'Sık Sorulan Sorular'], ['siteler', 'Okulun Siteleri'], ['sorumluluk', 'Sorumluluk Reddi']];
+// ---------- Hakkında ve SSS: Hakkımızda, Okulun Siteleri, Sık Sorulan Sorular, Sorumluluk Reddi (alt menüde ayrı sayfalar) ----------
 // Google Play'den kurulan telefon sürümü: güncellemeleri Play yapar, pil ayarı listeden seçilir.
 const IS_PLAY = window.Native?.dagitim?.() === 'play';
-const aboutCard = (title, html, id = '') => `<section class="card about"${id ? ` id="${id}"` : ''}><h3${id ? ' tabindex="-1"' : ''}>${esc(title)}</h3>${html}</section>`;
-function viewHakkinda(r, ctx) {
+const aboutCard = (title, html) => `<section class="card about"><h3>${esc(title)}</h3>${html}</section>`;
+// #/hakkinda/sss/<sıra>: o soru açık gelir
+function viewSss(r, ctx) {
   const y = scrollAt.get(scrollKey);                                    // geri dönüldüyse bırakıldığı yer
-  ctx.after = () => { surumYaz(); kabulYaz(); hakkindaGit(r.param, y); };
-  const govde = { 'geri-bildirim': geriBildirimHtml, hakkimizda: hakkimizdaHtml, sss: sssHtml, siteler: sitelerHtml, sorumluluk: sorumlulukHtml };
-  return header(r.group.label) +
-    `<nav class="hk-git" aria-label="Bu sayfada">${HAKKINDA.map(([id, label]) => `<a href="#/hakkinda/${id}">${label}</a>`).join('')}</nav>` +
-    HAKKINDA.map(([id, label]) => `<section id="hk-${id}" class="hk-b"><h2 tabindex="-1">${label}</h2>${govde[id]()}</section>`).join('');
+  ctx.after = () => {
+    const soru = r.param ? $view.querySelectorAll('.faq')[+r.param] : null;
+    if (!soru) return;
+    soru.open = true;
+    if (y !== undefined) return;
+    soru.scrollIntoView({ block: 'center' });
+    soru.querySelector('summary').focus({ preventScroll: true });
+  };
+  return header('Sık Sorulan Sorular') + `<div class="hk">${sssHtml()}</div>`;
 }
-function hakkindaGit(param, y) {
-  const [b, sira] = String(param ?? '').split('/');
-  const soru = b === 'sss' && sira ? $view.querySelectorAll('.faq')[+sira] : null;
-  if (soru) soru.open = true;
-  if (y !== undefined) return window.scrollTo(0, y);
-  const hedef = soru?.querySelector('summary') ?? (b && document.getElementById('hk-' + b)?.querySelector('h2, h3'));
-  if (!hedef) return window.scrollTo(0, 0);
-  hedef.scrollIntoView({ block: soru ? 'center' : 'start' });
-  hedef.focus({ preventScroll: true });
-}
+const viewSiteler = () => header('Okulun Siteleri', 'Her zaman doğrudan okulun sitesine gidebilirsin') + `<div class="hk">${sitelerHtml()}</div>`;
+const viewSorumluluk = (r, ctx) => { ctx.after = kabulYaz; return header('Sorumluluk Reddi') + `<div class="hk">${sorumlulukHtml()}</div>`; };
+const viewGeriBildirim = () => header('Geri Bildirim') + `<div class="hk">${geriBildirimHtml()}</div>`;
+const viewHakkimizda = (r, ctx) => { ctx.after = surumYaz; return header('Hakkımızda') + `<div class="hk"><div id="surum-b" class="hk-surum"></div>${hakkimizdaHtml()}</div>${isGuest() ? '<p class="muted small"><a href="#/geri-bildirim">Geri Bildirim</a></p>' : ''}`; };
 const hakkimizdaHtml = () => `<div class="hk-kart">` +
     aboutCard('ETÜ Ortam', `<p>Ortam, UBS, Uzak, UZAKYDB, Webmail ve Piazza tek, sade bir uygulamada. TOBB ETÜ öğrencileri için bağımsız bir öğrenci projesidir.</p>`) +
     aboutCard('Nasıl çalışır?', `<ul>
@@ -3883,14 +3879,13 @@ const hakkimizdaHtml = () => `<div class="hk-kart">` +
       <li>Şifren yalnızca "Beni hatırla" seçiliyse saklanır: bu bilgisayarda, Windows'un şifreli kasasında.</li>
       <li>Oturumlar ve okuldan alınan bilgiler bu bilgisayarda şifreli durur. Hiçbir yere gönderilmez.</li>
       <li>Bildirim e-postaları kendi adresinden sana gönderilir.</li></ul>`) +
-    aboutCard('Açık kaynak', `<p>Kodun tamamı herkese açık: <a href="https://github.com/Soft-Coder-183/ortam-sade" target="_blank" rel="noopener">github.com/Soft-Coder-183/ortam-sade</a> (MIT lisansı).</p>`) +
-    aboutCard('Sürüm', `<div id="surum-b"></div>`, 'hk-surum') + '</div>';
+    aboutCard('Açık kaynak', `<p>Kodun tamamı herkese açık: <a href="https://github.com/Soft-Coder-183/ortam-sade" target="_blank" rel="noopener">github.com/Soft-Coder-183/ortam-sade</a> (MIT lisansı).</p>`) + '</div>';
 // Sürüm bilgisi sonradan gelebilir; sayfa onu beklemez
 async function surumYaz() {
   const yaz = () => {
     const el = document.getElementById('surum-b');
-    if (el) el.innerHTML = `<p>ETÜ Ortam <b id="app-ver">${esc(updateInfo?.current || '…')}</b> <span class="pill warn" title="Beta sürüm: hata olabilir">Beta</span></p>
-      <p>${updateInfo?.store ? 'Güncellemeler Google Play\'den gelir.' : 'Güncellemeler yalnızca onayınla kurulur.'}</p>
+    if (el) el.innerHTML = `<p>Sürüm: ETÜ Ortam <b id="app-ver">${esc(updateInfo?.current || '…')}</b> <span class="pill warn" title="Beta sürüm: hata olabilir">Beta</span></p>
+      <p class="muted">${updateInfo?.store ? 'Güncellemeler Google Play\'den gelir.' : 'Güncellemeler yalnızca onayınla kurulur.'}</p>
       ${updateInfo?.store ? `<a class="btn" href="${esc(updateInfo.url)}" target="_blank" rel="noopener">${icon('download')}Google Play'de aç</a>`
         : `<button type="button" class="btn" data-upd-check>${icon('download')}Güncellemeleri denetle</button>`}`;
   };
@@ -3920,9 +3915,9 @@ const SSS = [
   ['Açılan Dersler\'deki şube ve saatler ne kadar güncel?', 'Sayfada son güncelleme tarihi yazar. Kayıttan önce okulun programından kontrol et.'],
   ['Uygulama arka planda çalışıyor mu?', 'Pencereyi kapatınca tepside çalışmaya devam eder, bildirimler gelir. Tamamen kapatmak için tepsideki simgeden Kapat\'ı ya da Hesap ve Ayarlar > Uygulama > "Uygulamayı kapat"ı kullan.'],
   ['Oturumların açık tutulması güvenli mi?', 'Oturumlar yalnızca bu bilgisayarda şifreli saklanır. İstersen Hesap ve Ayarlar\'dan oturumları silebilir ya da PIN koyabilirsin.'],
-  ['Okulun sitelerine doğrudan nasıl giderim?', 'Adresler Hakkında ve SSS sayfasındaki Okulun Siteleri bölümünde.'],
+  ['Okulun sitelerine doğrudan nasıl giderim?', 'Adresler Hakkında ve SSS > Okulun Siteleri sayfasında.'],
   ['Neden bazen eski bilgi görüyorum?', 'Hız için önce son kaydedilen bilgi gösterilir, birkaç saniye içinde yenilenir.'],
-  ['Bir sorun buldum, ne yapmalıyım?', 'Hakkında ve SSS sayfasındaki Geri Bildirim bölümünden yaz. Önemli işlemlerde okulun kendi sitesini esas al.'],
+  ['Bir sorun buldum, ne yapmalıyım?', 'Menüdeki Geri Bildirim sayfasından yaz. Önemli işlemlerde okulun kendi sitesini esas al.'],
 ];
 // Uygulamanın bağlandığı okul sitelerinin ve sık kullanılan sayfaların orijinal adresleri: her zaman doğrudan okulun sitesine gidilebilsin.
 const SITE_LINKS = [
@@ -3963,14 +3958,14 @@ const sitelerHtml = () => `<div class="hk-kart">${SITE_LINKS.map(([title, list])
 const sssHtml = () => `<div class="card faq-l">${SSS.map(([q, a]) =>
   `<details class="faq"><summary><span>${esc(q)}</span><span class="chev" aria-hidden="true">›</span></summary><p>${esc(a)}</p></details>`).join('')}</div>`;
 // Sorumluluk metni hem Hakkında sayfasında hem ilk açılıştaki onay ekranında aynıdır. Metin değişirse AGREE_VER'i artır (herkesten yeniden onay istenir).
-const AGREE_VER = 3;
+const AGREE_VER = 4;
 const SORUMLULUK = `<ul>
   <li><b>Resmî değildir.</b> Bu uygulama, TOBB Ekonomi ve Teknoloji Üniversitesi'nin resmî bir uygulaması değildir; üniversite tarafından geliştirilmemiş, onaylanmamış ve desteklenmemektedir. Okulun adları ve sistemleri yalnızca hangi siteye bağlanıldığını belirtmek için anılır.</li>
   <li><b>Bilgiler okulun sitelerinden anlık alınır.</b> Gösterim sırasında hata, eksik ya da gecikme olabilir. Ders kaydı, not, sınav tarihi ve yeri, başvuru ve ödeme gibi resmî konularda <b>okulun kendi sistemleri esastır</b>.</li>
   <li><b>Açılan Dersler ve ders planı.</b> Ders, şube ve saat bilgisi güncel olmayabilir ve değişebilir. Çakışmasız görünen bir plan, sonradan yapılan ders değişikliklerinde geçerli olmayabilir. Ders kaydından önce okulun kendi programından kontrol etmek sana aittir.</li>
   <li><b>Akademik Takvim ve ders programı.</b> Takvim güncel olmayabilir; son günlerde ve önemli işlerde okulun kendi takvimine bakmalısın. Şu anki dersin yeri ya da saati başka olabilir.</li>
   <li><b>Mevzuat özetleri bilgi amaçlıdır.</b> Mevzuat bölümündeki hızlı yanıtlar ve belge metinleri okulun yayımladığı metinlerden özetlenir ya da otomatik aktarılır; her yerde dayandığı kaynak gösterilir ama özet ve aktarımda hata, eksik ya da güncelliğini yitirmiş bilgi olabilir. Esas olan kaynak belge ve okulun yetkili birimleridir; mevzuat özetlerine dayanılarak yapılan ya da yapılmayan başvuru ve işlemlerden geliştirici sorumlu tutulamaz.</li>
-  <li><b>Beta sürümdür.</b> Uygulama geliştirilmeye devam ediyor; yeni özellikler gerçek hesaplarda yeterince denenmemiş olabilir, hata ve eksik olabilir. Bir sorun görürsen Hakkında > Geri Bildirim'den yaz. Eski sürümleri kullanıyorsan son sürüme güncelle.</li>
+  <li><b>Beta sürümdür.</b> Uygulama geliştirilmeye devam ediyor; yeni özellikler gerçek hesaplarda yeterince denenmemiş olabilir, hata ve eksik olabilir. Bir sorun görürsen Geri Bildirim'den yaz. Eski sürümleri kullanıyorsan son sürüme güncelle.</li>
   <li><b>Hesaplamalar tahmindir.</b> Ortalama ve ders planı hesapları yönetmeliğe göre yapılır ama resmî sonuç yerine geçmez.</li>
   <li><b>E-postalar senin adınadır.</b> Uygulama, senin okul e-posta hesabınla e-posta gönderebilir, taslak oluşturabilir ve e-postaları okundu yapıp taşıyabilir ya da silebilir (ör. Geri Bildirim, bildirim özetleri, okundu bilgisi taslağı, ayarlarını açtığın otomatik silme). Bunlar senin hesabından yapılmış sayılır; ayarlarını bilerek açıp kapatman gerekir.</li>
   <li><b>İşlemler senin onayınla yapılır.</b> Form gönderme, e-posta gönderme/silme gibi işlemler yalnızca senin tıklamanla ya da açtığın bir ayarla okulun sistemine iletilir ve oradaki işlemle aynı sonucu doğurur.</li>
@@ -4437,7 +4432,7 @@ const views = {
   arsiv: viewArsiv, ara: viewAra, uzak: viewUzak,
   ubs: viewUbs, uzakydb: viewUzakydb, webmail: viewWebmail, piazza: viewPiazza, hesap: viewHesap,
   'ekstra/mevzuat': viewMevzuat, 'ekstra/duyurular': viewMvDuyurular,
-  hakkinda: viewHakkinda,
+  'hakkinda/hakkimizda': viewHakkimizda, 'hakkinda/siteler': viewSiteler, 'hakkinda/sss': viewSss, 'hakkinda/sorumluluk': viewSorumluluk, 'geri-bildirim': viewGeriBildirim,
 };
 
 // Misafirin Ekstralar'ı: alt sayfalar liste olarak (Açılan Dersler gerektiğinde menüdeki gibi parlar)
@@ -4470,6 +4465,8 @@ function route() {
   }
   // Ders Arşivi Ekstralar'dan ana menüye taşındı
   if (/^#\/ekstra\/arsiv(\/|$)/.test(location.hash)) location.replace(location.hash.replace('#/ekstra/', '#/'));
+  // Geri Bildirim'in kendi menüsü var (önce Hakkında'nın altındaydı)
+  if (/^#\/hakkinda\/geri-bildirim/.test(location.hash)) location.replace('#/geri-bildirim');
   // Güncelleme bildirimine basıldı (#/guncelle): "Sonra" denmiş olsa da güncelleme kartı yeniden açılır, sayfa Ana Sayfa olur
   if (location.hash === '#/guncelle') {
     location.replace('#/anasayfa');
@@ -4481,7 +4478,7 @@ function route() {
   if (cap) location.replace(`#/ekstra/cap${cap[1] && cap[1] !== 'capyap' ? '/' + cap[1] : ''}`);
   const [g, s, ...rest] = location.hash.replace(/^#\/?/, '').split('/');
   const nav = navNow();
-  const group = nav.find(n => n.id === g && !n.yol) || nav.find(n => n.id === (isGuest() ? 'ekstra' : 'anasayfa'));     // misafir Ekstralar'la başlar
+  const group = nav.find(n => n.id === g) || (g === 'geri-bildirim' && NAV.find(n => n.id === g)) || nav.find(n => n.id === (isGuest() ? 'ekstra' : 'anasayfa'));     // misafir Ekstralar'la başlar
   // Liste gruplarında (misafirin Ekstralar'ı) alt sayfa seçilmediyse alt sayfaların listesi açılır
   if (group.list && !group.items.some(i => i[0] === s)) return { group, sub: null, param: null, key: group.id + '/liste' };
   const item = group.items && (group.items.find(i => i[0] === s) || group.items[0]);
@@ -4504,14 +4501,14 @@ const glowSub = (n, id) => (n.id === 'profil' && id === 'ortalama') || (n.id ===
 const GLOW_DEFS = '<svg class="glow-defs" aria-hidden="true" width="0" height="0"><defs><linearGradient id="etu-grad" x1="0" y1="0" x2="1" y2="1">' +
   '<stop offset="0" style="stop-color:var(--accent)"/><stop offset=".5" style="stop-color:var(--red)"/><stop offset="1" style="stop-color:var(--yellow)"/>' +
   '<animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="8s" repeatCount="indefinite"/></linearGradient></defs></svg>';
-function renderNav({ group, sub, param }) {
-  const secili = group.id === 'hakkinda' && param === 'geri-bildirim' && !isGuest() ? param : group.id;
+function renderNav({ group, sub }) {
+  const secili = group.id === 'geri-bildirim' && isGuest() ? 'hakkinda' : group.id;
   const NV = navNow();
   const firstBottom = NV.find(n => n.bottom);
   document.body.classList.toggle('no-drawer', !NV.some(n => n.side));   // misafir: çekmecede bölüm yok, Menü düğmesi gizli
   // Marka: TOBB ETÜ logosundaki üç renk (mavi, kırmızı, turuncu) küçük bir işaret olarak
   $nav.innerHTML = `<a class="brand" href="#/anasayfa"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>ETÜ Ortam<small class="beta-tag" title="Beta sürüm: hata olabilir">Beta</small></a>` + NV.map(n => {
-    const href = n.yol ?? '#/' + n.id + (n.items && !n.list ? '/' + n.items[0][0] : '');
+    const href = '#/' + n.id + (n.items && !n.list ? '/' + n.items[0][0] : '');
     const subs = n.id === group.id && n.items ? `<div class="subs">${n.items.map(([id, label, ic]) =>
       `<a href="#/${n.id}/${id}" class="${[id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}${n.id === 'donem' && id === 'derslerim' ? srcDots(notif.bySource, true) : ''}</a>`).join('')}</div>` : '';
     const cls = ['grp', n.id === firstBottom.id && 'push', n.side && 'side', n.id === secili && 'on', n.glow && 'glow'].filter(Boolean).join(' ');
@@ -4523,7 +4520,7 @@ function renderNav({ group, sub, param }) {
       // Alt sayfası olan bölüm masaüstündeki gibi açılır; alt sayfaya basınca gidilir
       ? `<div class="dr-sec${n.id === group.id ? ' on open' : ''}"><button type="button" class="dr-grp${n.glow ? ' glow' : ''}" data-dr-toggle aria-expanded="${n.id === group.id}">${icon(n.icon)}<span>${esc(n.label)}</span><span class="chev">›</span></button>
         <div class="dr-subs">${n.items.map(([id, label, ic]) => `<a href="#/${n.id}/${id}" class="${[n.id === group.id && id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}</a>`).join('')}</div></div>`
-      : `<a href="${n.yol ?? '#/' + n.id}" class="${n.id === secili ? 'on' : ''}">${icon(n.icon)}<span>${esc(n.label)}</span></a>`).join('')}</div>`;
+      : `<a href="#/${n.id}" class="${n.id === secili ? 'on' : ''}">${icon(n.icon)}<span>${esc(n.label)}</span></a>`).join('')}</div>`;
 }
 function setDrawer(open) {
   if (open === document.body.classList.contains('drawer-open')) return;
@@ -5064,16 +5061,7 @@ window.addEventListener('hashchange', () => {
   markScroll();
   scrollTo0 = scrollAt.get(scrollKey) ?? 0;
   if (/^#\/webmail\/?$/.test(location.hash) && !/^#\/webmail/.test(prevHash)) state.mbox = 'INBOX';
-  // Hakkında'nın başlıkları arasında sayfa yeniden çizilmez: yazılan geri bildirim ve açık sorular kalır
-  const ayniSayfa = [prevHash, location.hash].every(h => /^#\/hakkinda(\/|$)/.test(h)) && document.getElementById('hk-sss');
   prevHash = location.hash;
-  if (ayniSayfa) {
-    const r = route();
-    scrollTo0 = null;
-    lastPage = location.hash;
-    renderNav(r);
-    return hakkindaGit(r.param, scrollAt.get(scrollKey));
-  }
   render();
 });
 // Bulunulan sayfaya giden bağlantı (ör. bildirimden açılan dersteki "Yeni" kutusunda aynı gönderinin "Piazza" bağlantısı):
@@ -5083,7 +5071,6 @@ document.addEventListener('click', e => {
   if (!a || e.defaultPrevented || a.target || e.ctrlKey || e.metaKey || e.shiftKey) return;
   if (a.getAttribute('href') !== location.hash) return;
   e.preventDefault();
-  if (document.getElementById('hk-sss')) return hakkindaGit(route().param);
   render();
 });
 checkLock();

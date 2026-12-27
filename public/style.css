@@ -859,18 +859,15 @@ a.inapp { color: var(--accent); font-weight: 600; }
 .faq .chev, .son-k .chev { flex: none; color: var(--muted); font-size: 1.3rem; line-height: 1; transition: transform .15s; }
 .faq[open] .chev, .son-k [open] .chev { transform: rotate(90deg); }
 .faq p { max-width: 75ch; margin: 0 0 16px; line-height: 1.65; color: var(--ink); overflow-wrap: anywhere; }
-/* Hakkında: tek sayfa, başlıklı bölümler */
-.hk-git { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 4px; font-size: .92rem; }
-.hk-git a { display: inline-flex; align-items: center; min-height: 32px; }
-.hk-b { margin-top: 30px; }
-.hk-b > h2 { margin: 0 0 12px; font-size: 1.2rem; }
-.hk-b h2, .hk-b h3 { scroll-margin-top: 16px; }
-.hk-b h2:focus, .hk-b h3:focus { outline: none; }
+/* Hakkında ve SSS sayfaları */
+/* Sürüm: kart değil, sayfa boyunca ince bir şerit */
+.hk-surum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 18px; padding: 0 0 14px; border-bottom: 1px solid var(--line-2); }
+.hk-surum p, .hk-surum .btn { margin: 0; }
 .hk-kart { display: grid; gap: 14px; align-items: start; }
-.hk-b .card { margin-bottom: 0; }
-.hk-b .about p { max-width: 75ch; margin: 0 0 10px; }
-.hk-b .about p:last-child { margin-bottom: 0; }
-.hk-b .about .btn { margin: 0; }
+.hk .card { margin-bottom: 0; }
+.hk .about p { max-width: 75ch; margin: 0 0 10px; }
+.hk .about p:last-child { margin-bottom: 0; }
+.hk .about .btn { margin: 0; }
 .hk-fb { border-top: 3px solid var(--accent); }
 .hk-fb .row { gap: 8px; justify-content: flex-start; }
 #fb-out:empty { margin-top: -10px; }
@@ -1659,7 +1656,7 @@ button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
 .dg-pre { max-height: 46vh; overflow: auto; margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); font-size: .84rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   .dg-g { grid-template-columns: minmax(0, 1fr); } .dg-n { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .hk-git a, .db-ust a.pill { min-height: 40px; }
+  .db-ust a.pill { min-height: 40px; }
   .db-kv > div { grid-template-columns: 96px minmax(0, 1fr); }
   .db-d { grid-template-columns: minmax(0, 1fr) auto; } .db-d > .pill { grid-column: 2; } .db-hoca { grid-column: 1 / -1; grid-row: 2; } .db-h { margin-left: 0; }
 }
