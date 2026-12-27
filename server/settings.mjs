@@ -2,12 +2,13 @@
 //  keepAlive:   oturumlar arka planda düzenli kontrolle açık tutulsun mu
 //  autoRelogin: oturum kapanınca kendiliğinden yeniden girilsin mi (1.12.0'dan beri hep açık, ayarı yok)
 //  loggedOut:   kullanıcının "Oturumu kapat" dediği siteler: kullanıcı yeniden giriş yapana kadar uygulama bu sitelere girmez
+//  sifreOk:     kayıtlı şifreyi en son kabul eden siteler (Hesap > Oturumlar'daki "Şifre" sütunu); şifrenin kendisi burada yoktur
 //  lock:        isteğe bağlı giriş PIN'i (yalnızca tuzlu scrypt özeti saklanır); lockIdle: hareketsizlikte kilitlenme (dakika, 0 = kapalı)
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 
 const FILE = '.cache/settings.json';
-const DEFAULTS = { keepAlive: true, autoRelogin: true, loggedOut: [], lock: null, lockIdle: 15 };
+const DEFAULTS = { keepAlive: true, autoRelogin: true, loggedOut: [], sifreOk: [], lock: null, lockIdle: 15 };
 let s = { ...DEFAULTS };
 try { s = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; } catch {}
 // 1.12.0: ayar arayüzden kaldırıldı; oturum düşünce her zaman yeniden girilir (kullanıcı çıkış yaptığı siteler hariç)
@@ -21,6 +22,7 @@ export function set(patch) {
   return s;
 }
 export const setLoggedOut = (site, on) => set({ loggedOut: on ? [...new Set([...s.loggedOut, site])] : s.loggedOut.filter(x => x !== site) });
+export const setSifreOk = (site, on) => { if (s.sifreOk.includes(site) !== on) set({ sifreOk: on ? [...s.sifreOk, site] : s.sifreOk.filter(x => x !== site) }); };
 export const isLoggedOut = site => s.loggedOut.includes(site);
 
 // ---------- PIN ----------

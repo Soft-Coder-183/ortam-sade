@@ -34,7 +34,7 @@ import * as sinavArsivi from './sinav-arsivi.mjs';
 import * as katki from './ders-katki.mjs';
 
 const CACHE_DIR = '.cache/api';
-const CACHE_VER = 23;            // ayrıştırıcıların çıktısı değişince artır: eski kayıtlar açılışta silinir
+const CACHE_VER = 24;            // ayrıştırıcıların çıktısı değişince artır: eski kayıtlar açılışta silinir
 const STALE_AFTER = 20_000;      // varsayılan: kayıtlı veri hemen gösterilir, bu süreden eskiyse arka planda yenilenir
 // Seyrek değişen bilgiler okulun sunucusuna her açılışta sorulmaz (dakika cinsinden).
 const STALE_MIN = { exams: 10, schedule: 30, courses: 30, course: 360, derslerim: 10, mufredat: 60, bilgilerim: 60, notlar: 10,
@@ -269,6 +269,7 @@ const CHANGES_MAIL = new Set(['mark', 'move', 'delete', 'save-draft', 'send', 's
 // fast: siteye hiç istek atılmaz, durumu bilinmeyen oturum null döner (arayüz sonra tam durumu ister).
 async function accountStatus(fast = false) {
   const sessions = Object.fromEntries(await Promise.all(Object.keys(SITES).map(async s => [s, knownAlive(s) ?? (fast ? null : await isAlive(s).catch(() => false))])));
+  if (sessions.ortam && credentials.get()) settings.setSifreOk('ortam', true);        // Ortam'a pencereden, kayıtlı şifreyle girilir
   return { email: credentials.get()?.email ?? null, remembered: await credentials.remembered(), sessions, custom: Object.keys(credentials.get()?.sites ?? {}), ...autologin.status() };
 }
 
@@ -626,7 +627,7 @@ export async function handleApi(req) {
   }
   // Ortam giriş sayfası arka planda hazırlanır (giriş formu ya da "Giriş yap" düğmesi göründüğünde)
   if (name === 'hazirla' && req.method === 'POST') { ortamHazirla('ortam'); return send(200, { ok: true }); }
-  if (name === 'account/forget' && req.method === 'POST') { await credentials.forget(); return send(200, { ok: true }); }
+  if (name === 'account/forget' && req.method === 'POST') { await credentials.forget(); settings.set({ sifreOk: [] }); return send(200, { ok: true }); }
 
   // Tek site girişi: kayıtlı bilgiyle doğrudan girilebiliyorsa pencere açılmaz; yoksa giriş penceresi açılır.
   if (name === 'login') {

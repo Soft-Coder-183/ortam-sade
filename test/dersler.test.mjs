@@ -36,8 +36,23 @@ test('Ortam geçmiş satırı: dönem anahtarı, ortalama, dağılım', () => {
   assert.deepEqual(s('2025', 'Bahar', { AA: '3', FF: '2', 'Geçme Ortalaması': '2,10' }), ['2025B', { ort: 2.1, d: [3, 0, 0, 0, 0, 0, 0, 2] }]);
   assert.deepEqual(s('2024', 'GÜZ', { 'Geçme Ortalaması': '-' }), ['2024G', {}]);
   assert.deepEqual(s('2024-2025', 'Yaz', { 'Geçme Ortalaması': 'CB' }), ['2024Y', { ort: 'CB' }]);
+  assert.deepEqual(s('2025', 'Bahar', { hocalar: ['Ada ÖRNEK'] }), ['2025B', { h: ['Ada ÖRNEK'] }]);
   assert.equal(s('', 'Bahar'), null);
   assert.deepEqual(gecmis.hocaEkle(['HÜSEYİN MERDAN'], ['Prof. Dr. Hüseyin Merdan', 'Ömer Akın']), ['HÜSEYİN MERDAN', 'Ömer Akın']);
+});
+
+test('ders sayfası: dönemin hocası bilgi simgesinin ipucundan okunur', async () => {
+  okul.live.ortam.add('o1'); pencere.cookies = [{ name: 'ci_session', value: 'o1' }];
+  await call('account/login', { email: EMAIL, password: PASSWORD, remember: false });
+  await call('login?site=ortam', {});
+  const satir = i => `<tr><td>2025</td><td>Bahar ${i}</td><td>3</td></tr>`;
+  okul.ortam = { '/derslerim/90': `<div id="kt_content"><table><thead><tr><th>Öğretim Yılı</th><th>Öğretim Dönemi</th><th>AA</th></tr></thead><tbody>${[
+    '<i class="fas fa-info-circle" data-toggle="tooltip" title="" data-original-title="ADA ÖRNEK"></i>', '<span title="Dr. Ada Örnek<br>Can Deneme"><i></i></span>', '<i data-bs-content="Ada Örnek, Can Deneme"></i>', '<i title="bilgi"></i>', ''].map(satir).join('')}</tbody></table></div>` };
+  const h = (await call('course?id=90')).body.history;
+  assert.deepEqual(h.map(r => r.hocalar), [['ADA ÖRNEK'], ['Dr. Ada Örnek', 'Can Deneme'], ['Ada Örnek', 'Can Deneme'], [], []]);
+  assert.equal(h[0]['Öğretim Dönemi'], 'Bahar');
+  await call('account/forget', {});
+  okul.reset();
 });
 
 const BASLIK = ['Öğretim Yılı', 'Öğretim Dönemi', 'AA', 'BA', 'BB', 'CB', 'CC', 'DC', 'DD', 'FF', 'Başarısızlık', 'Geçme Ortalaması'];

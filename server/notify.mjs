@@ -39,17 +39,20 @@ export function configure({ every, defaults, ...rest }) {
   Object.assign(db.settings, defaults);
   Object.assign(platform, rest);
 }
+const SHOW_AGE = 7 * 24 * 3600_000;                 // bundan eski bildirim listede ve sayılarda gösterilmez
 const KEEP = 200;                                  // saklanan en fazla bildirim
 // 24 saatten eski içerik (uygulama kapalıyken ya da oturum açılamadığı için geç fark edilen) Windows bildirimi ve e-posta olarak
 // gelmez; yalnızca uygulamadaki listeye okunmuş olarak yazılır.
 const MAX_AGE = 24 * 3600_000;
 const SENT_KEEP = 30 * 24 * 3600_000;              // aynı bildirimin yinelenmemesi için gönderilenlerin anahtarı 30 gün tutulur
 
-let db = { seen: {}, items: [], settings: { toast: true, mail: true, takvim: true }, last: {} };
+let db = { seen: {}, items: [], settings: { toast: true, mail: true, takvim: false }, last: {} };      // yeni kurulumun ayarları; takvim: akademik takvim ve sınav hatırlatmaları
 let loaded = false;
 async function load() {
   if (loaded) return;
   db = { ...db, ...(await vault.read(FILE)) };       // bildirim metinleri diskte şifreli (vault.mjs)
+  // 1.21.0: takvim hatırlatmaları varsayılan kapalı. Eskiden açıktı ve kayda öyle yazıldı; kullanıcı kendisi açmadıkça kapatılır
+  if (!db.takvimSecildi) db.settings = { ...db.settings, takvim: false };
   loaded = true;
 }
 // Telefonda arka plan işi ile açık uygulama ayrı süreçlerdir ve her biri kendi bellekteki kaydı yazar: sonuncu yazan öbürünün
@@ -67,7 +70,7 @@ const save = async () => { await mergeDisk(); return vault.write(FILE, db).catch
 const LABELS = { piazza: 'Piazza yeni gönderi kontrolü', uzak: 'Uzak yeni içerik kontrolü', takvim: 'Akademik takvim ve sınav hatırlatmaları', ortam: 'Ortam yeni anket kontrolü' };
 export function schedule() {
   return Object.fromEntries(Object.entries(EVERY).map(([k, every]) => [k, { label: LABELS[k], every, last: db.last?.[k] ?? null,
-    on: k === 'takvim' ? db.settings.takvim !== false : true }]));
+    on: k === 'takvim' ? db.settings.takvim === true : true }]));
 }
 
 // Kaynaktaki kimlikleri öncekilerle karşılaştırır (görülenler birikir; listeden düşüp geri gelen eski öğe yeni sayılmaz).
@@ -231,7 +234,7 @@ async function checkOrtam() {
     text: `Yeni anket: ${x.title}`, link: '#/anasayfa', key: `ortam|${x.id}`, read: true }));
 }
 async function checkTakvim() {
-  if (db.settings.takvim === false) return [];
+  if (!db.settings.takvim) return [];
   const now = Date.now();
   db.reminded ??= {};
   const out = [];
@@ -446,7 +449,7 @@ export async function list() {
   await load();
   // En çok 2,5 saniye beklenir; uzarsa arka planda sürer, sonuç sonraki listede (uygulama dakikada bir sorar) görünür
   await Promise.race([syncPiazzaRead(), new Promise(r => setTimeout(r, 2500))]);
-  const unread = db.items.filter(n => !n.read);
+  const items = db.items.filter(n => ageOf(n) < SHOW_AGE), unread = items.filter(n => !n.read);
   // Kaynağa göre sayılar: menüde ve derslerin üzerinde Uzak (turuncu) ve Piazza (mavi) ayrı noktalarla gösterilir
   const byCourse = {}, bySource = {}, byCourseSrc = {};
   for (const n of unread) {
@@ -455,7 +458,7 @@ export async function list() {
     const c = (byCourseSrc[n.course] ??= {});
     c[n.source] = (c[n.source] ?? 0) + 1;
   }
-  return { items: db.items.slice(0, 50), unread: unread.length, byCourse, bySource, byCourseSrc, settings: { takvim: true, ...db.settings }, last: db.last,
+  return { items: items.slice(0, 50), unread: unread.length, byCourse, bySource, byCourseSrc, settings: db.settings, last: db.last,
     outbox: (db.outbox ?? []).length, lastMail: db.lastMail ?? null };
 }
 
@@ -473,6 +476,7 @@ export async function markRead(course) {
 export async function setSettings(s) {
   await load();
   for (const k of ['toast', 'mail', 'takvim']) if (typeof s[k] === 'boolean') db.settings[k] = s[k];
+  if (typeof s.takvim === 'boolean') db.takvimSecildi = true;
   await save();
   return db.settings;
 }
@@ -487,7 +491,7 @@ export function checkNow() {
 // Başka bir öğrenci giriş yaptı: öncekinin bildirimleri ve görülenler kaydı silinir, ayarlar kalır.
 export async function reset() {
   await load();
-  db = { seen: {}, items: [], settings: db.settings, last: {} };
+  db = { seen: {}, items: [], settings: db.settings, takvimSecildi: db.takvimSecildi, last: {} };
   await vault.write(FILE, db).catch(() => {});
 }
 

@@ -65,7 +65,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - Depodaki `.cache`'te gerçek kayıtlı bilgi var: depodaki sunucuyu açmak arka planda gerçek giriş yaptırabilir. Yalnızca arayüz
   deneniyorsa sunucusuz dene (`public/` dosyalarını ve `/api/*`'yi `page.route` ile ver; örnek `tanitim/ekran.mjs`).
 - Okul sitelerine istek yalnızca `server/istemci.mjs` `guardedFetch` (ya da onu kullanan `session.rawFetch`) ile: uygulama kimliği ve hata freni orada.
-- Okul sunucularını yorma: yalnızca açılan ekranın verisini çek. Derslik boş/dolu durumu hiçbir yerde gösterilmez; Açılan Dersler'de derslik hiç yoktur (öğrencinin kendi programı ve sınav yeri hariç).
+- Okul sunucularını yorma: yalnızca açılan ekranın verisini çek (tek istisna: farenin üstünde durduğu bağlantı, `app.js` `ONDEN`; UZAKYDB oraya eklenmez). Derslik boş/dolu durumu hiçbir yerde gösterilmez; Açılan Dersler'de derslik hiç yoktur (öğrencinin kendi programı ve sınav yeri hariç).
 - Sayısal ya da hukuki bilgi kaynaksız yazılmaz; Mevzuat yanıtları maddeden alıntıya dayanır.
 - Görünmez güncelleme yok: uygulamada hiçbir şey kullanıcı onayı olmadan kurulmaz.
 - README kısa kalır (kullanıcı istedi, 1.14.0): İngilizce özet, beta notu ve uzun açıklama eklenmez; ayrıntı uygulamada SSS'ye yazılır.

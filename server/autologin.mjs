@@ -5,6 +5,7 @@
 import * as cheerio from 'cheerio';
 import { SITES, rawFetch, newJar, commitJar, aliveState, markAlive, loggedIn, setRelogin } from './session.mjs';
 import * as credentials from './credentials.mjs';
+import * as settings from './settings.mjs';
 
 const FORM = { 'Content-Type': 'application/x-www-form-urlencoded' };
 const form = fields => new URLSearchParams(fields).toString();
@@ -89,11 +90,12 @@ export function loginSite(site, creds) {
     try {
       await ADAPTERS[site](user, password, jar);
       const { state, status } = await aliveState(site, jar, { verify: true });
-      if (state === 'login') { blocked.add(site); return { ok: false, rejected: true }; }
+      if (state === 'login') { blocked.add(site); settings.setSifreOk(site, false); return { ok: false, rejected: true }; }
       if (state !== 'ok') return { ok: false, error: `${SITES[site].name} beklenmedik bir yanıt verdi (HTTP ${status}), sonra yeniden dene` };
       commitJar(site, jar);
       markAlive(site);                  // az önce doğrulandı: Hesap ekranı hemen "açık" gösterir
       blocked.delete(site);
+      settings.setSifreOk(site, true);
       try { afterLogin(site); } catch {}
       return { ok: true };
     } catch (e) {
@@ -112,6 +114,7 @@ const late = site => new Promise(r => setTimeout(r, LOGIN_WAIT, { ok: false, err
 // ilk: bir site şifreyi kabul edince bir kez çağrılır (Ortam penceresi yavaş siteleri beklemeden açılsın).
 export async function loginAll(creds, remember, ilk = null) {
   blocked.clear();
+  settings.set({ sifreOk: [] });
   const sites = Object.keys(ADAPTERS).filter(s => !SITES[s].onDemand);
   const results = Object.fromEntries(await Promise.all(sites.map(async s => {
     const r = await Promise.race([loginSite(s, creds), late(s)]);
@@ -135,4 +138,4 @@ export async function relogin(site) {
 }
 setRelogin(relogin);
 
-export const status = () => ({ direct: Object.keys(ADAPTERS), blocked: [...blocked] });
+export const status = () => ({ direct: Object.keys(ADAPTERS), blocked: [...blocked], sifreOk: settings.get().sifreOk });

@@ -270,7 +270,7 @@ const bildirimler = d => {
 };
 const SITELER = { ortam: 'Ortam', ubs: 'UBS', uzakydb: 'UZAKYDB', webmail: 'Webmail', uzak: 'Uzak', piazza: 'Piazza' };
 const DOGRUDAN = ['webmail', 'uzakydb', 'uzak', 'piazza', 'ubs'];
-const hesap = d => ({ email: d.email, remembered: !!d.email, sessions: Object.fromEntries(Object.keys(SITELER).map(s => [s, !!d.email && (s !== 'ortam' || d.ortam)])), custom: [], direct: DOGRUDAN, blocked: [] });
+const hesap = d => ({ email: d.email, remembered: !!d.email, sessions: Object.fromEntries(Object.keys(SITELER).map(s => [s, !!d.email && (s !== 'ortam' || d.ortam)])), custom: [], direct: DOGRUDAN, blocked: [], sifreOk: d.email ? Object.keys(SITELER) : [] });
 const ISLER = [['ping-ortam', 'Ortam oturumunu açık tutma', 10], ['ping-ubs', 'UBS oturumunu açık tutma', 15], ['ping-uzakydb', 'UZAKYDB oturumunu açık tutma', 180], ['ping-webmail', 'Webmail oturumunu açık tutma', 150],
   ['ping-uzak', 'Uzak oturumunu açık tutma', 180], ['ping-piazza', 'Piazza oturumunu açık tutma', 240], ['notify-piazza', 'Piazza yeni gönderi kontrolü', 30], ['notify-uzak', 'Uzak yeni içerik kontrolü', 60],
   ['notify-takvim', 'Akademik takvim ve sınav hatırlatmaları', 180], ['update', 'Yeni sürüm ve ders programı denetimi (GitHub)', 120]];
@@ -283,7 +283,7 @@ const SITE_OF = { webmail: 'webmail', piazza: 'piazza', ubs: 'ubs', uzakydb: 'uz
 const GECIR = /^(program|etu-|mevzuat|hatirlatmalar|rezervasyon$)/;      // herkese açık veri: uygulamanın kendi sunucusu yanıtlar
 export function yeniDurum(o = {}) {
   return { email: null, ortam: false, pin: false, kilitli: false, guncelleme: false, okundu: new Set(), posta: POSTA.map(m => ({ ...m })),
-    guvenlik: { keepAlive: true, autoRelogin: true }, bildirimAyar: { takvim: true, toast: true, mail: true }, gecikme: 90, ...o };
+    guvenlik: { keepAlive: true, autoRelogin: true }, bildirimAyar: { takvim: false, toast: true, mail: true }, gecikme: 90, ...o };
 }
 const pdfler = {};                // yap.mjs üretir: ornek.pdf (ders notu), sinav.pdf (e-posta eki)
 const ornekPdf = ad => (pdfler[ad] ??= fs.readFileSync(path.join(BURASI, '..', 'dist', 'tanitim', ad)));

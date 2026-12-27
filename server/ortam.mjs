@@ -154,17 +154,28 @@ export async function courses() {
   return { courses: list };
 }
 
+// Not dağılımı tablosunda dönemin hocası, "Öğretim Dönemi" hücresindeki bilgi simgesinin ipucundadır (birden çok olabilir)
+const IPUCU = ['data-bs-original-title', 'data-original-title', 'data-bs-title', 'data-bs-content', 'data-content', 'data-title', 'title', 'aria-label'];
+function donemHocalari($, table) {
+  const i = $(table).find('thead th').map((_, h) => txt($(h).text())).get().indexOf('Öğretim Dönemi');
+  return $(table).find('tbody tr').map((_, tr) => {
+    const hucre = $(tr).find('th,td').eq(i), ham = hucre.find('*').addBack().map((_, el) => IPUCU.map(a => $(el).attr(a)).find(v => v?.trim()) ?? '').get().find(Boolean) ?? '';
+    return [ham.replace(/<[^>]*>/g, ',').split(/[,;/\n]+/).map(txt).filter(h => /^[\p{L} .'’-]{5,80}$/u.test(h) && h.includes(' '))];
+  }).get();
+}
+
 export async function course(id) {
   if (!/^\d+$/.test(id || '')) throw new Error('Geçersiz ders numarası');
   const $ = await load('/derslerim/' + id);
   const body = txt($('#kt_content').text());
   const num = re => (body.match(re) || [])[1];
   const mail = $('#kt_content a[href^="mailto:"]').first();
+  const tablo = $('#kt_content table').first(), hocalar = donemHocalari($, tablo);
   return {
     id, section: num(/(\d+)\.\s*Şube/), credit: num(/Kredi\s*([\d.,]+)/), students: num(/Öğrenci Sayısı\s*(\d+)/),
     avgGno: num(/([\d.,]+)\s*Dersi Alan Öğrencilerin GNO/),
     instructor: txt(mail.parent().contents().first().text()), instructorEmail: txt(mail.text()),
-    history: tableRows($, $('#kt_content table').first()),
+    history: tableRows($, tablo).map((r, i) => ({ ...r, hocalar: hocalar[i] ?? [] })),
   };
 }
 

@@ -26,7 +26,7 @@ export function satir(r) {
   if (!yil || !mevsim) return null;
   const d = HARFLER.map(h => sayi(r[h])), o = String(r['Geçme Ortalaması'] ?? '').trim().replace(',', '.');
   const ort = /^[0-4](\.\d+)?$/.test(o) && +o > 0 && +o <= 4 ? +o : HARFLER.includes(o) ? o : null;
-  return [yil + { güz: 'G', bahar: 'B', yaz: 'Y' }[mevsim], { ...(ort ? { ort } : {}), ...(d.some(Boolean) ? { d } : {}) }];
+  return [yil + { güz: 'G', bahar: 'B', yaz: 'Y' }[mevsim], { ...(ort ? { ort } : {}), ...(d.some(Boolean) ? { d } : {}), ...(r.hocalar?.length ? { h: r.hocalar } : {}) }];
 }
 
 // Ders sayfaları kayda işlenir. dersList: [{ kod, ad, veri: ortam.course() çıktısı }]; donem: bu dersin alındığı dönem ("2026G") ya da null
@@ -34,7 +34,7 @@ export async function isle(dersList, donem) {
   const kayit = await oku(), once = JSON.stringify(kayit);
   for (const { kod, ad, veri } of dersList) {
     const k = dersKodu(kod), x = kayit[k] ?? { ad: ad ?? '', d: {} };
-    for (const r of veri.history ?? []) { const s = satir(r); if (s) x.d[s[0]] = { ...x.d[s[0]], ...s[1] }; }
+    for (const r of veri.history ?? []) { const s = satir(r); if (s) { const h = hocaEkle(x.d[s[0]]?.h ?? [], s[1].h ?? []); x.d[s[0]] = { ...x.d[s[0]], ...s[1], ...(h.length ? { h } : {}) }; } }
     if (donem && veri.instructor) x.d[donem] = { ...x.d[donem], h: hocaEkle(x.d[donem]?.h ?? [], [veri.instructor]) };
     if (Object.keys(x.d).length) kayit[k] = x;
   }

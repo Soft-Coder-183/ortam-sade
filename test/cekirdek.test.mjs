@@ -81,6 +81,31 @@ test('takvim hatırlatması, penceresi dışındaki tarihler varken de gelir', a
   const notify = await import('../server/notify.mjs');
   const gun = 86_400_000, trh = t => new Date(t).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: 'long', year: 'numeric' });
   okul.takvim = [[trh(Date.now() + 60 * gun), 'Derslerin son günü'], [trh(Date.now() + 2 * gun), 'Dersten vazgeçme']];
+  assert.equal((await notify.list()).settings.takvim, false);                       // varsayılan kapalı
+  assert.equal((await notify.checkNow()).items.some(n => n.source === 'takvim'), false);
+  await notify.setSettings({ takvim: true });
   const r = await notify.checkNow();
   assert.ok(r.items.some(n => n.source === 'takvim' && /Dersten vazgeçme/.test(n.text)), JSON.stringify(r.items));
+});
+
+test('bildirim ayarları: eski kayıttaki "açık" kapatılır, kullanıcının seçimi kalır; 1 haftadan eski bildirim görünmez', async () => {
+  const vault = await import('../server/vault.mjs'), gun = 86_400_000, once = await vault.read('.cache/notify.json');
+  const n = (k, t, ek = {}) => ({ key: k, source: 'uzak', course: 'BIL214', courseName: 'x', text: k, read: false, t, ...ek });
+  const kayit = { seen: {}, last: {}, settings: { toast: true, mail: true, takvim: true }, items: [n('yeni', Date.now() - gun), n('eski', Date.now() - 8 * gun), n('gec', Date.now(), { at: Date.now() - 9 * gun })] };
+  const ac = async (k, ad) => { await vault.write('.cache/notify.json', k); return (await import('../server/notify.mjs?' + ad)).list(); };
+  const a = await ac(kayit, 'eski');
+  assert.deepEqual([a.items.map(x => x.key), a.unread, a.byCourse.BIL214, a.settings.takvim, a.settings.mail], [['yeni'], 1, 1, false, true]);
+  assert.equal((await ac({ ...kayit, takvimSecildi: true }, 'secili')).settings.takvim, true);
+  await vault.write('.cache/notify.json', once ?? {});
+});
+
+test('hesap: kayıtlı şifreyi kabul eden siteler ayrı bildirilir', async () => {
+  okul.reset();
+  await call('account/login', { email: EMAIL, password: PASSWORD, remember: false });
+  const a = (await call('account?fast=1')).body;
+  assert.ok(a.sifreOk.includes('uzak') && a.sifreOk.includes('ubs') && !a.sifreOk.includes('uzakydb'));
+  await call('account/login', { email: EMAIL, password: 'yanlis', remember: false });
+  const b = (await call('account?fast=1')).body;
+  assert.deepEqual([b.sifreOk, b.blocked.includes('uzak')], [[], true]);
+  await call('account/forget', {});
 });
