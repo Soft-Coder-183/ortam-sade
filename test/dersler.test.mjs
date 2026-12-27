@@ -97,3 +97,21 @@ test('ders verisi gönderme: denetim, önizleme ve giden metin aynı', async () 
   assert.match(okul.giden[0].konu, /· Ders bilgisi\] BİL 211$/);
   assert.match((await call('feedback', { text: 'Merhaba dünya' })).body.error, /Az önce/);                    // aynı bekleme süresi
 });
+
+test('dönem programı: eksik dersler var, derslik yok', async () => {
+  const p = (await import('../server/program.mjs')).get(), k = new Set(p.courses.map(c => c.c));
+  for (const c of ['YAP 495', 'GİT 221', 'BİL 264']) assert.ok(k.has(c), c);
+  assert.ok(p.courses.every(c => c.s.every(s => s.m.every(m => m.length === 3))));
+});
+
+test('lisansüstü ders aranır ve işaretlidir, planda önerilmez', async () => {
+  const d = await import('../server/dersler.mjs');
+  assert.equal(d.ara('BİL 504')[0].lisansustu, true);
+  assert.equal(d.ders('BİL 504').lisansustu, true);
+  assert.equal(d.ders('ALM 001').lisansustu, undefined);
+  assert.deepEqual(d.planAra('BİL 504'), []);
+  assert.ok(d.planAra('BİL 331').length);
+  const liste = new Set(d.veri().bolumler.flatMap(b => b.surumler.flatMap(s => s.havuz.flatMap(h => h.dersler))));
+  for (const b of d.veri().bolumler) for (const tip of ['BSD', 'FSD', 'ÜSD', 'SSD']) for (const l of d.adaylar({ ...b, donemler: b.surumler[0]?.donemler ?? [], havuz: [] }, tip)) for (const k of l.dersler)
+    assert.ok(!d.veri().dersler[k].l || liste.has(k), `${b.ad} ${tip} ${k}`);
+});

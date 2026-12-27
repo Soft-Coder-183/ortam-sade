@@ -19,7 +19,7 @@ function sabit() {
   if (sabitMemo) return sabitMemo;
   const acilan = acilanlar(program.get());
   // Ders Bilgisi: bütün bölümlerin dersleri (açılan derslerin altında kalır)
-  const bilgi = Object.entries(dersler.veri().dersler).map(([k, d]) => ({ g: 'dersbilgi', t: `${k} ${d.n}`, a: [d.k != null && `${d.k} kredi`, d.a != null && `${d.a} AKTS`].filter(Boolean).join(' · '), h: '#/ekstra/ders/' + e(k), oncelik: -1 }));
+  const bilgi = Object.entries(dersler.veri().dersler).map(([k, d]) => ({ g: 'dersbilgi', t: `${k} ${d.n}`, a: [d.l && 'Lisansüstü', d.k != null && `${d.k} kredi`, d.a != null && `${d.a} AKTS`].filter(Boolean).join(' · '), h: '#/ekstra/ders/' + e(k), oncelik: -1 }));
   const yanit = ANSWERS.map(x => ({ g: 'yanit', t: x.q, a: metin(x.a), k: x.tags.join(' '), h: '#/ekstra/mevzuat/ara/' + e(x.q), oncelik: 1 }));
   // Arşiv: klasörün yolu alt metin olur ("BIL › BIL214 › Sınavlar"); dosyalar klasörden sonra gelir
   const d = arsiv.dizin(), yollar = [], ar = [], dersi = [];          // dersi: klasörün ait olduğu ders ("diferansiyel final" MAT202'nin dosyalarını da bulsun)

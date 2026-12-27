@@ -1483,7 +1483,7 @@ const dropZero = t => String(t).replace(/^0/, '');
 function prepProgram(p) {
   const courses = p.courses.map(c => {
     const s = c.s.map(x => ({ id: x.s || 'tek', sec: x.s, hoca: x.h, code: c.c,
-      meets: x.m.map(([d, from, to, r]) => ({ d, from, to, r, a: tmin(from), b: tmin(to) })) }));
+      meets: x.m.map(([d, from, to]) => ({ d, from, to, a: tmin(from), b: tmin(to) })) }));
     return { c: c.c, n: c.n, s, fold: trFold(`${c.c} ${c.n}`), compact: trFold(c.c).replace(/\s/g, '') };
   });
   const hocas = new Map();
@@ -1495,7 +1495,7 @@ function prepProgram(p) {
 }
 const secLabel = x => (x.sec ? `Şube ${x.sec}` : 'Tek şube');
 const secShort = x => (x.sec ? `Ş.${x.sec}` : '');
-const meetText = m => `${PL_SHORT[m.d]} ${dropZero(m.from)}–${dropZero(m.to)} · ${m.r}`;
+const meetText = m => `${PL_SHORT[m.d]} ${dropZero(m.from)}–${dropZero(m.to)}`;
 const plList = () => (taslak.courses || []).map(c => acilanData.byCode.get(c)).filter(Boolean);
 const plPicked = c => c.s.find(x => x.id === taslak.picks?.[c.c]) ?? null;
 const plHidden = x => !!taslak.off?.[x.code]?.includes(x.id);
@@ -1512,7 +1512,7 @@ async function viewAcilan(r) {
   taslak.groups ??= {};
   const modes = [['ders', 'Ders'], ['hoca', 'Ders hocası']];
   return header('Açılan Dersler', `${d.term} · ${d.courses.length} ders, ${d.hocas.size} ders hocası`) +
-    `<p class="pl-note">${icon('clock')}<span>Son güncelleme: <b>${fmtDay(d.updated)}</b>. Bilgiler güncel olmayabilir; ders, şube, saat ve derslik değişebilir. Çakışmasız görünen plan, sonradan yapılan değişikliklerde geçerli olmayabilir. Kayıttan önce okulun kendi programına bak: <a href="https://ubs.etu.edu.tr" target="_blank" rel="noopener">UBS</a>.</span></p>
+    `<p class="pl-note">${icon('clock')}<span>Son güncelleme: <b>${fmtDay(d.updated)}</b>. Bilgiler güncel olmayabilir; ders, şube ve saat değişebilir. Çakışmasız görünen plan, sonradan yapılan değişikliklerde geçerli olmayabilir. Kayıttan önce okulun kendi programına bak: <a href="https://ubs.etu.edu.tr" target="_blank" rel="noopener">UBS</a>.</span></p>
     <div class="card ac-search"><div class="ac-top"><div class="tabs ac-modes">${modes.map(([id, label]) => `<button type="button" data-ac-mode="${id}" class="${id === acilanMode ? 'on' : ''}">${label}</button>`).join('')}</div>
         ${isGuest() ? '' : `<button type="button" class="btn ghost" data-muf-open>${icon('book')}Müfredattan getir</button>`}</div>
       <div id="ac-muf">${mufBox()}</div>
@@ -1881,7 +1881,7 @@ function plCalendar(clashes) {
         return `<button type="button" class="pl-b sel${i.c.s.length === 1 ? ' tek' : ''}${bad.length ? ' clash' : ''}" style="${pos}" data-pl-pick="${esc(i.c.c)}|${esc(i.x.id)}" data-sec="${esc(i.c.c)}|${esc(i.x.id)}" aria-pressed="true"
           title="${esc(`${i.c.c} ${i.c.n} · ${secLabel(i.x)}${i.x.hoca ? ` · ${i.x.hoca}` : ''}${bad.map(k => ` · Çakışma: ${dropZero(hhmm(k.a))}–${dropZero(hhmm(k.b))}`).join('')}${i.c.s.length === 1 ? ' · Tek şube: başka saat seçeneği yok' : ' · Seçimi kaldırmak için tıkla'}`)}">${
           // Yalnızca gerçekten çakışan saat dilimi çizgili
-          bad.map(k => `<i class="pl-ov" style="top:${y(k.a) - y(i.a)}px;height:${y(k.b) - y(k.a)}px"></i>`).join('')}<b>${esc(i.c.c)}${i.x.sec ? ` <em>·</em> ${esc(secShort(i.x))}` : ''}</b><span>${esc(i.c.n)}</span><small>${esc(i.m.r)}</small>${hocaLines(i.x.hoca)}</button>`;
+          bad.map(k => `<i class="pl-ov" style="top:${y(k.a) - y(i.a)}px;height:${y(k.b) - y(k.a)}px"></i>`).join('')}<b>${esc(i.c.c)}${i.x.sec ? ` <em>·</em> ${esc(secShort(i.x))}` : ''}</b><span>${esc(i.c.n)}</span>${hocaLines(i.x.hoca)}</button>`;
       }
       return `<div class="pl-b alt${i.quiet ? ' quiet' : ''}" style="${pos}" title="${esc(`${i.c.c} ${i.c.n}`)}"><b>${esc(i.c.c)}</b><span class="pl-mini">${esc(i.c.n)}</span>${new Set(i.secs.map(x => x.hoca)).size === 1 ? hocaLines(i.secs[0].hoca) : ''}<span class="pl-pills">${i.secs.map(x =>
         `<button type="button" data-pl-pick="${esc(i.c.c)}|${esc(x.id)}" data-sec="${esc(i.c.c)}|${esc(x.id)}" title="${esc(`${secLabel(x)}${x.hoca ? ` · ${x.hoca}` : ''}`)}">${esc(x.sec || '✓')}</button>`).join('')}</span></div>`;
@@ -2339,7 +2339,7 @@ function viewDers(r, ctx) {
     <div class="card db-katki"><div><b>Bildiğin bir dersi ekle</b><p class="muted small">Dersin hangi dönem açıldığını, hocasını ya da not ortalamasını gönder; kontrol edilip herkese açılsın.</p></div>
       <a class="btn" href="#/ekstra/ders/gonder">${icon('send')}Bilgi gönder</a></div>`;
 }
-const dbSatir = x => `<a class="db-r" href="${dersHref(x.kod)}"><span><b>${esc(x.kod)}</b> ${esc(x.ad)}</span><span class="muted small">${[x.kredi != null && `${esc(x.kredi)} kredi`, x.acik && 'bu dönem açık'].filter(Boolean).join(' · ')}</span></a>`;
+const dbSatir = x => `<a class="db-r" href="${dersHref(x.kod)}"><span><b>${esc(x.kod)}</b> ${esc(x.ad)}</span><span class="muted small">${[x.lisansustu && 'lisansüstü', x.kredi != null && `${esc(x.kredi)} kredi`, x.acik && 'bu dönem açık'].filter(Boolean).join(' · ')}</span></a>`;
 function dbAra(q) {
   const my = ++dbSeq, s = q.trim();
   clearTimeout(dbTimer);
@@ -2402,10 +2402,10 @@ async function viewDersSayfa(kod) {
   const say = new Map();
   for (const t of donemler) for (const h of t.hocalar) say.set(h, (say.get(h) ?? 0) + 1);
   const sik = [...say].filter(x => x[1] > 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const satir = [d.onkosul && ['Önkoşul', kodlar(d.onkosul)], d.lab && ['Laboratuvar', `<a href="${dersHref(d.lab)}">${esc(d.lab)}</a> <span class="muted">(${esc(d.labKredi)} kredi, birlikte alınır)</span>`],
+  const satir = [d.bolumler?.length && ['Bölüm', esc(d.bolumler.join(', '))], d.onkosul && ['Önkoşul', kodlar(d.onkosul)], d.lab && ['Laboratuvar', `<a href="${dersHref(d.lab)}">${esc(d.lab)}</a> <span class="muted">(${esc(d.labKredi)} kredi, birlikte alınır)</span>`],
     d.ana && ['Ders', `<a href="${dersHref(d.ana)}">${esc(d.ana)}</a> <span class="muted">(bu, laboratuvarı)</span>`], sik.length && ['Sık veren', sik.map(([h, n]) => `${esc(h)} <span class="muted">(${n} dönem)</span>`).join(', ')]].filter(Boolean);
   return geri + header(`${d.kod}${d.ad ? ' · ' + d.ad : ''}`) +
-    `<div class="db-ust">${dbKredi(d).map(x => `<span class="pill">${esc(x)}</span>`).join('')}${d.program.acik ? `<a class="pill ok" href="#/ekstra/acilan/ara/${encodeURIComponent(d.kod)}">Bu dönem açık ›</a>` : ''}
+    `<div class="db-ust">${d.lisansustu ? '<span class="pill info">Lisansüstü</span>' : ''}${dbKredi(d).map(x => `<span class="pill">${esc(x)}</span>`).join('')}${d.program.acik ? `<a class="pill ok" href="#/ekstra/acilan/ara/${encodeURIComponent(d.kod)}">Bu dönem açık ›</a>` : ''}
       ${d.arsiv ? `<a class="btn ghost" href="#/arsiv/${esc(d.arsiv.id)}">${icon('archive')}Ders Arşivi'nde aç</a>` : ''}<a class="btn ghost" href="${gonder}">${icon('pencil')}Bilgi ekle ya da düzelt</a></div>` +
     (satir.length || d.icerik ? `<div class="card">${satir.length ? `<dl class="db-kv">${satir.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}${d.icerik ? `<p class="db-i">${esc(d.icerik)}</p>` : ''}</div>` : '') +
     `<h2>Ne zaman açılır?</h2><div class="card"><dl class="db-kv">${Object.entries(DB_MEVSIM).map(([m, ad]) => { const x = d.durum[m], [l, c] = DB_DURUM[x.s]; return `<div><dt>${ad}</dt><dd><span class="pill ${c}">${l}</span>${x.s === '?' ? '' : ` <span class="muted small">${esc(x.neden)}</span>`}</dd></div>`; }).join('')}</dl></div>
@@ -3967,7 +3967,7 @@ const AGREE_VER = 3;
 const SORUMLULUK = `<ul>
   <li><b>Resmî değildir.</b> Bu uygulama, TOBB Ekonomi ve Teknoloji Üniversitesi'nin resmî bir uygulaması değildir; üniversite tarafından geliştirilmemiş, onaylanmamış ve desteklenmemektedir. Okulun adları ve sistemleri yalnızca hangi siteye bağlanıldığını belirtmek için anılır.</li>
   <li><b>Bilgiler okulun sitelerinden anlık alınır.</b> Gösterim sırasında hata, eksik ya da gecikme olabilir. Ders kaydı, not, sınav tarihi ve yeri, başvuru ve ödeme gibi resmî konularda <b>okulun kendi sistemleri esastır</b>.</li>
-  <li><b>Açılan Dersler ve ders planı.</b> Ders, şube, saat ve derslik bilgisi güncel olmayabilir ve değişebilir. Çakışmasız görünen bir plan, sonradan yapılan ders değişikliklerinde geçerli olmayabilir. Ders kaydından önce okulun kendi programından kontrol etmek sana aittir.</li>
+  <li><b>Açılan Dersler ve ders planı.</b> Ders, şube ve saat bilgisi güncel olmayabilir ve değişebilir. Çakışmasız görünen bir plan, sonradan yapılan ders değişikliklerinde geçerli olmayabilir. Ders kaydından önce okulun kendi programından kontrol etmek sana aittir.</li>
   <li><b>Akademik Takvim ve ders programı.</b> Takvim güncel olmayabilir; son günlerde ve önemli işlerde okulun kendi takvimine bakmalısın. Şu anki dersin yeri ya da saati başka olabilir.</li>
   <li><b>Mevzuat özetleri bilgi amaçlıdır.</b> Mevzuat bölümündeki hızlı yanıtlar ve belge metinleri okulun yayımladığı metinlerden özetlenir ya da otomatik aktarılır; her yerde dayandığı kaynak gösterilir ama özet ve aktarımda hata, eksik ya da güncelliğini yitirmiş bilgi olabilir. Esas olan kaynak belge ve okulun yetkili birimleridir; mevzuat özetlerine dayanılarak yapılan ya da yapılmayan başvuru ve işlemlerden geliştirici sorumlu tutulamaz.</li>
   <li><b>Beta sürümdür.</b> Uygulama geliştirilmeye devam ediyor; yeni özellikler gerçek hesaplarda yeterince denenmemiş olabilir, hata ve eksik olabilir. Bir sorun görürsen Hakkında > Geri Bildirim'den yaz. Eski sürümleri kullanıyorsan son sürüme güncelle.</li>

@@ -1,9 +1,9 @@
 // Ders veri seti: data/dersler.json üretir (`node scripts/dersler.mjs`, ~1 dakika).
 // Kaynaklar, hepsi herkese açık: etu.edu.tr bölüm sayfaları (ders müfredatı, ders içerikleri), bölümlerin ders açılma çizelgeleri
-// (data/ders-cizelge.json, elle yazılmış, kaynağı içinde), dönem ders programı (data/ders-programi.json) ve Ders Arşivi dizinindeki
-// dönem klasörleri (data/arsiv.json: "BIL334/Sınavlar/25Güz" → ders o dönem açılmış). Öğrenci verisi yoktur.
+// (data/ders-cizelge.json, elle yazılmış, kaynağı içinde), dönem ders programı (data/ders-programi.json; bkz. scripts/program.mjs),
+// ders-verisi/tum-dersler.json (yalnızca öbür kaynaklarda olmayan dersler; çoğu lisansüstü) ve Ders Arşivi dizinindeki dönem klasörleri (data/arsiv.json: "BIL334/Sınavlar/25Güz" → ders o dönem açılmış). Öğrenci verisi yoktur.
 // Biçim:
-//   dersler:   { "BİL 331": { n: ad, k: kredi, a: AKTS, o: önkoşul, i: içerik } }
+//   dersler:   { "BİL 331": { n: ad, k: kredi, a: AKTS, o: önkoşul, i: içerik, l: 1 (lisansüstü), b: [bölümler] (yalnızca ders-verisi'nden gelen derste) } }
 //   acildi:    { "BİL 331": { "2026G": [hocalar] } }          dönem anahtarı: öğretim yılının ilk yılı + G/B/Y (2025B = 2025-2026 Bahar)
 //   cizelge:   { "BİL 331": { G: 'T', B: 'A', kaynak: 0 } }   A: her yıl, T: tekrar olarak, O: gerek görülürse
 //   gecmis:    { "BİL 211": { "2025B": { ort, d: [AA…FF sayıları] } } }   data/ders-katki.json'dan
@@ -277,12 +277,13 @@ for (const b of bolumler) {                          // sıra sabit kalsın diye
 const acildi = {};
 const ac = (c, don, hocalar = []) => { const d = (acildi[c] ??= {}), l = (d[don] ??= []); for (const h of hocalar) if (h && !l.includes(h)) l.push(h); };
 // Dönem ders programı: bu dönem kesin açılanlar ve hocaları
-const prog = oku('ders-programi.json');
+const prog = oku('ders-programi.json'), progEk = new Set();        // progEk: yalnızca dönem programından bilinen dersler
 const pm = /(\d{4})-\d{4}\s+(Güz|Bahar|Yaz)/.exec(prog.term);
 const MK = { Güz: 'G', Bahar: 'B', Yaz: 'Y' };
 for (const c of prog.courses) {
   const k = kod(c.c);
   if (!k) { console.log('programda çözülemeyen kod:', c.c); continue; }
+  if (!dersler[k]?.n) progEk.add(k);
   dersEkle(k, { n: c.n });
   ac(k, pm[1] + MK[pm[2]], [...new Set(c.s.map(s => txt(s.h)))]);
 }
@@ -315,6 +316,18 @@ cizelgeVeri.cizelgeler.forEach((z, i) => {
   for (const [c, m] of Object.entries(z.dersler)) cizelge[c] = { ...Object.fromEntries(m.split(' ').map(x => [x[0], x[1]])), kaynak: i };
   for (const [c, [n, k]] of Object.entries(z.adlar ?? {})) dersEkle(c, { n, k });
 });
+
+// Ayrı veri setindeki dersler: yalnızca burada olmayanlar eklenir, var olan dersin adı ve kredisi değişmez
+const EK_AD = { 'ELE 263': 'Sayısal Sistem Tasarımı', 'ELE 263L': 'Sayısal Sistem Tasarımı Laboratuvarı' };        // sayfada iki dersin adı bitişik
+for (const { kod: s, ad, bolumler: bl } of JSON.parse(fs.readFileSync(path.join(KOK, 'ders-verisi', 'tum-dersler.json'), 'utf8')).dersler) {
+  const k = kod(s);
+  if (!k) { console.log('tum-dersler: çözülemeyen kod:', s); continue; }
+  if (dersler[k]?.n && !progEk.has(k)) continue;
+  dersEkle(k, { n: EK_AD[k] ?? ad });
+  if (bl?.length) dersler[k].b = bl;
+}
+// Lisansüstü: 5xx ve üstü; Fen Bilimleri Enstitüsü'nün hazırlık dersleri 0xx (dil dersleri de 0xx'tir ama lisanstır)
+for (const [k, d] of Object.entries(dersler)) if (/ [5-9]\d\d/.test(k) && !/^TIP /.test(k) || /^(BİL|BMM|ELE|END|MAK|MBN|MNT|YAP) 0\d\d/.test(k)) d.l = 1;
 
 // Yalnızca listede geçen, adı bilinmeyen kodlar (Endüstri'nin seçmeli listesi yalnızca kod yazar): adı başka sayfada yoksa kodla kalır
 for (const c of Object.keys(dersler)) { delete dersler[c].m; if (!dersler[c].n) delete dersler[c]; }

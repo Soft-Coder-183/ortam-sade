@@ -18,6 +18,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - **Testler:** `npm test` (giriş, oturum, önbellek, hatırlatma; sahte okul siteleri, gerçek istek yok, birkaç saniye). `server/` değişince koş.
 - Sözdizimi: `node --check public/app.js` (ve değişen `.mjs`)
 - **Ders arşivi dizini:** `node scripts/arsiv.mjs` → `data/arsiv.json` (tobbetu.org/arsiv'in aranan listesi, ~1 dakika). Yayından önce yenile.
+- **Dönem programı (Açılan Dersler):** `node scripts/program.mjs` → `data/ders-programi.json` (`ders-verisi/donemler`'in en yeni dosyasından; derslik yok, istek yok). Dönem başında önce bu, sonra `dersler.mjs`.
 - **Ders veri seti:** `node scripts/dersler.mjs` → `data/dersler.json` (bütün bölümlerin dersleri, müfredatları, açılma dönemleri; okulun açık sayfaları, ~1 dakika).
   Gelen kullanıcı bilgisi `data/ders-katki.json`'a eklenir, betik yeniden koşulur (HANDOVER > Ders planı, Ders Bilgisi ve veri seti)
 - **Tanıtım videosu:** `npm run tanitim` → `dist\tanitim\OrtamSade-tanitim.mp4` (sahte veri, 3100 portu; ffmpeg ve uv gerekir).
@@ -44,7 +45,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - `masaustu/`: `OrtamSade.exe` (C#, .NET Framework 4.8, WinForms + WebView2) · `kurulum/`: Inno Setup betiği ve simge
 - `notlar/vX.Y.Z.md`: sürüm notları · `data/`: uygulamayla gelen veri · `.github/workflows/surum.yml`: yayın
 - `tanitim/`: tanıtım videosu (senaryo `sahneler.mjs`, sahte veri `veri.mjs`); arayüzde seçici/metin değişince sahnesi de güncellenir
-- `ders-verisi/`: ayrı ders veri seti (tek betik + çıktılar: dönem dersleri, lisansüstü dahil bütün derslerin ad listesi). Uygulama okumaz; `ders-verisi/BENIOKU.md`
+- `ders-verisi/`: ayrı ders veri seti (tek betik + çıktılar: dönem dersleri, lisansüstü dahil bütün derslerin ad listesi). Uygulama doğrudan okumaz, `scripts/program.mjs` ve `scripts/dersler.mjs` buradan alır; `ders-verisi/BENIOKU.md`
 
 ## Kod kuralları
 - Arayüz metni Türkçe. Türkçe karşılaştırmada `trFold` (arayüz) / `norm` (mevzuat); JS `/i` `İ`/`i`'yi eşlemez.
@@ -64,7 +65,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - Depodaki `.cache`'te gerçek kayıtlı bilgi var: depodaki sunucuyu açmak arka planda gerçek giriş yaptırabilir. Yalnızca arayüz
   deneniyorsa sunucusuz dene (`public/` dosyalarını ve `/api/*`'yi `page.route` ile ver; örnek `tanitim/ekran.mjs`).
 - Okul sitelerine istek yalnızca `server/istemci.mjs` `guardedFetch` (ya da onu kullanan `session.rawFetch`) ile: uygulama kimliği ve hata freni orada.
-- Okul sunucularını yorma: yalnızca açılan ekranın verisini çek. Derslik boş/dolu durumu hiçbir yerde gösterilmez.
+- Okul sunucularını yorma: yalnızca açılan ekranın verisini çek. Derslik boş/dolu durumu hiçbir yerde gösterilmez; Açılan Dersler'de derslik hiç yoktur (öğrencinin kendi programı ve sınav yeri hariç).
 - Sayısal ya da hukuki bilgi kaynaksız yazılmaz; Mevzuat yanıtları maddeden alıntıya dayanır.
 - Görünmez güncelleme yok: uygulamada hiçbir şey kullanıcı onayı olmadan kurulmaz.
 - README kısa kalır (kullanıcı istedi, 1.14.0): İngilizce özet, beta notu ve uzun açıklama eklenmez; ayrıntı uygulamada SSS'ye yazılır.

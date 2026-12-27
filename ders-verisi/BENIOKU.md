@@ -36,4 +36,4 @@ node ders-verisi/ders-verisi.mjs isle             # istek göndermeden, inmiş s
 
 `tum-dersler.json` → `{ guncelleme, dersler: [{ kod, ad, bolumler, donemler }] }`
 
-Bu veri seti uygulamadan ayrıdır: uygulama `data/ders-programi.json` dosyasını okur, betik ona dokunmaz.
+Uygulama bu klasörü doğrudan okumaz. Dönem dosyası yenilenince `node scripts/program.mjs` ile Açılan Dersler verisi, ardından `node scripts/dersler.mjs` ile Ders Bilgisi verisi (buradaki ek derslerle) üretilir.

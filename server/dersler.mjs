@@ -22,6 +22,9 @@ export function kod(s) {
   return kodlar.get(duz(s)) ?? null;
 }
 
+// Lisansüstü ders (ya da lisansüstüne hazırlık dersi): aramada çıkar, planda önerilmez. Bir bölüm onu lisans listesine koyduysa önerilir.
+const yalnizLisansustu = k => !!veri().dersler[k]?.l && !yerler().has(k);
+
 // Dersin müfredatlardaki yerleri: [{ bolum, yil, mevsim, eski }] (zorunlu) ve seçmeli olarak sayıldığı listeler
 function yerler() {
   if (yer) return yer;
@@ -83,7 +86,7 @@ export function ders(s) {
   const k = kod(s);
   if (!k) return null;
   const d = veri(), y = yerler().get(k) ?? { zorunlu: [], secmeli: [] }, c = d.cizelge[k];
-  return { ...(ozet(k) ?? { kod: k, ad: '', kredi: null, akts: null, onkosul: '', durum: Object.fromEntries('GBY'.split('').map(m => [m, durum(k, m)])), hocalar: [] }), icerik: d.dersler[k]?.i ?? '', ...y,
+  return { ...(ozet(k) ?? { kod: k, ad: '', kredi: null, akts: null, onkosul: '', durum: Object.fromEntries('GBY'.split('').map(m => [m, durum(k, m)])), hocalar: [] }), ...(d.dersler[k]?.l ? { lisansustu: true } : {}), ...(d.dersler[k]?.b ? { bolumler: d.dersler[k].b } : {}), icerik: d.dersler[k]?.i ?? '', ...y,
     donemler: Object.entries(d.acildi[k] ?? {}).sort(([a], [b]) => donemSirasi(b) - donemSirasi(a))
       .map(([x, hocalar]) => ({ donem: x, ad: donemAdi(x), hocalar, ...(d.gecmis[k]?.[x] ?? {}) })),
     kaynak: c ? d.kaynaklar[c.kaynak] : null, guncel: d.guncel };
@@ -98,11 +101,11 @@ export function ara(q, enCok = 40) {
     const kk = duz(k), n = duz(d.n), puan = kk === s ? 0 : kk.startsWith(s) ? 1 : n.startsWith(s) ? 2 : sozler.every(z => (/^\d+$/.test(z) ? kk.replace(/^\D+/, '').startsWith(z) : (kk + ' ' + n).includes(z))) ? 3 : -1;
     if (puan >= 0) l.push([puan, k]);
   }
-  return l.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1], 'tr')).slice(0, enCok).map(([, k]) => ({ kod: k, ad: veri().dersler[k].n, kredi: veri().dersler[k].k ?? null }));
+  return l.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1], 'tr')).slice(0, enCok).map(([, k]) => ({ kod: k, ad: veri().dersler[k].n, kredi: veri().dersler[k].k ?? null, ...(veri().dersler[k].l ? { lisansustu: true } : {}) }));
 }
 
 // Planlayıcıda bölümün listesinde olmayan dersler (laboratuvar kodları ayrı çıkmaz, dersiyle birlikte seçilir)
-export const planAra = q => ara(q, 24).filter(x => !/\dL$/.test(x.kod)).map(({ kod: k }) => { const o = ozet(k);
+export const planAra = q => ara(q, 60).filter(x => !/\dL$/.test(x.kod) && !yalnizLisansustu(x.kod)).slice(0, 24).map(({ kod: k }) => { const o = ozet(k);
   return { kod: k, ad: o.ad, kredi: o.kredi, ...(o.lab ? { lab: o.lab, labKredi: o.labKredi } : {}), durum: o.durum, hocalar: o.hocalar.slice(0, 1) }; });
 
 // Müfredattaki seçmeli ve ikinci yabancı dil yerleri: "ASD – 1", "BSD3", "Bilim SD", "FSD", "ÜSD-2", "İYD - 1", "TSD 1" → { tip, no }
@@ -121,8 +124,8 @@ export function adaylar(b, tip) {
   const fak = new Set(veri().bolumler.filter(x => x.fakulte === b.fakulte).map(x => x.on));
   const yeni = Object.entries(veri().acildi).filter(([k, d]) => veri().dersler[k] && !zorunlu.has(k) && Object.keys(d).some(x => +x.slice(0, 4) >= 2024)).map(([k]) => k);
   const on = k => k.split(' ')[0], no = k => +(/\d+/.exec(k)?.[0] ?? 0), dil = /^(ALM|ARP|CIN|FRA|İSP|ITA|JAP|RUS|İNG|TÜR|AİT|OEG|TOE)$/;
-  const s = tip === 'BSD' || tip === 'ASD' || tip === 'TSD' ? Object.keys(veri().dersler).filter(k => on(k) === b.on && no(k) >= 300 && no(k) < 600 && !zorunlu.has(k) && !/\dL$/.test(k))
-    : yeni.filter(k => no(k) < 600 && !dil.test(on(k)) && !/\dL$/.test(k) && (tip === 'FSD' ? fak.has(on(k)) && on(k) !== b.on && no(k) >= 200 : tip === 'ÜSD' ? !fak.has(on(k)) : on(k) !== b.on));
+  const s = tip === 'BSD' || tip === 'ASD' || tip === 'TSD' ? Object.keys(veri().dersler).filter(k => on(k) === b.on && no(k) >= 300 && no(k) < 600 && !zorunlu.has(k) && !yalnizLisansustu(k) && !/\dL$/.test(k))
+    : yeni.filter(k => no(k) < 600 && !yalnizLisansustu(k) && !dil.test(on(k)) && !/\dL$/.test(k) && (tip === 'FSD' ? fak.has(on(k)) && on(k) !== b.on && no(k) >= 200 : tip === 'ÜSD' ? !fak.has(on(k)) : on(k) !== b.on));
   return s.length ? [{ ad: '', dersler: s, tahmini: true }] : [];
 }
 
