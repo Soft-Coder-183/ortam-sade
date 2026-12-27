@@ -1,13 +1,11 @@
 // Ders bilgisi: bütün bölümlerin dersleri, müfredatları, seçmeli listeleri ve derslerin açıldığı dönemler.
 // Veri uygulamayla gelir (data/dersler.json; biçimi ve kaynakları scripts/dersler.mjs'in başında), istek yapılmaz.
 // Bu dönemin açılan dersleri data/ders-programi.json'dadır ve veri setinin içine de işlenmiştir.
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { oku, degisince } from './veri.mjs';
 
-const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'dersler.json');
-let v = null, yer = null;
-export const veri = () => (v ??= JSON.parse(fs.readFileSync(FILE, 'utf8')));
+let yer = null;
+export const veri = () => oku('dersler.json');
+degisince(() => { yer = null; kodlar = null; });
 
 const MEVSIM = { G: 'Güz', B: 'Bahar', Y: 'Yaz' }, SIRA = { G: 0, B: 1, Y: 2 };
 export const donemAdi = d => `${d.slice(0, 4)}-${+d.slice(0, 4) + 1} ${MEVSIM[d[4]]}`;

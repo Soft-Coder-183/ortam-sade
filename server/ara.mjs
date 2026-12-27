@@ -4,6 +4,7 @@
 // sayfalar, ayarlar ve SSS arayüzde aranır (public/app.js). Motor: public/arama.js.
 import { Dizin, parca, eksiksiz } from '../public/arama.js';
 import * as program from './program.mjs';
+import { degisince } from './veri.mjs';
 import * as arsiv from './arsiv.mjs';
 import * as dersler from './dersler.mjs';
 import { ANSWERS } from './mevzuat-yanitlar.mjs';
@@ -15,6 +16,7 @@ const e = encodeURIComponent;
 
 // ---------- değişmeyen veri: bir kez dizilir ----------
 let sabitMemo = null;
+degisince(() => { sabitMemo = null; });
 function sabit() {
   if (sabitMemo) return sabitMemo;
   const acilan = acilanlar(program.get());

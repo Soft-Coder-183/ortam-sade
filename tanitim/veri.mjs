@@ -273,7 +273,7 @@ const DOGRUDAN = ['webmail', 'uzakydb', 'uzak', 'piazza', 'ubs'];
 const hesap = d => ({ email: d.email, remembered: !!d.email, sessions: Object.fromEntries(Object.keys(SITELER).map(s => [s, !!d.email && (s !== 'ortam' || d.ortam)])), custom: [], direct: DOGRUDAN, blocked: [] });
 const ISLER = [['ping-ortam', 'Ortam oturumunu açık tutma', 10], ['ping-ubs', 'UBS oturumunu açık tutma', 15], ['ping-uzakydb', 'UZAKYDB oturumunu açık tutma', 180], ['ping-webmail', 'Webmail oturumunu açık tutma', 150],
   ['ping-uzak', 'Uzak oturumunu açık tutma', 180], ['ping-piazza', 'Piazza oturumunu açık tutma', 240], ['notify-piazza', 'Piazza yeni gönderi kontrolü', 30], ['notify-uzak', 'Uzak yeni içerik kontrolü', 60],
-  ['notify-takvim', 'Akademik takvim ve sınav hatırlatmaları', 180], ['update', 'Yeni sürüm denetimi (GitHub)', 360]];
+  ['notify-takvim', 'Akademik takvim ve sınav hatırlatmaları', 180], ['update', 'Yeni sürüm ve ders programı denetimi (GitHub)', 120]];
 const durumu = d => ({ version: paket.version, pid: 4242, startedAt: dk(60 * 26 + 12), now: SIMDI, keepAlive: d.guvenlik.keepAlive, autoRelogin: d.guvenlik.autoRelogin, lock: d.pin, lockIdle: 15,
   sessions: Object.fromEntries(Object.keys(SITELER).map(s => [s, { cookies: !!d.email, loggedOut: false, usedAt: dk(3) }])),
   jobs: ISLER.map(([id, label, every], i) => ({ id, label, every, on: true, last: dk(Math.round(every * (0.2 + (i % 4) * 0.2))), next: dk(-Math.round(every * (0.8 - (i % 4) * 0.2))) })), encrypted: true });

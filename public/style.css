@@ -912,6 +912,8 @@ a.seb { display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1p
 .upd-notes { white-space: pre-line; max-height: 180px; overflow: auto; margin-top: 6px; color: var(--ink); }
 .upd-act { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 .upd-act button { margin: 0; }
+.upd-act { flex-wrap: wrap; }
+.upd .upd-acil { padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft, var(--line)); border-radius: 6px; }
 .upd-msg:empty { display: none; }
 @media (max-width: 760px) { .upd { right: 16px; bottom: 80px; } }
 

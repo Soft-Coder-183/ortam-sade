@@ -3907,7 +3907,7 @@ const SSS = [
   ['Şifrelerim her sitede aynı değil, ne yapmalıyım?', 'Giriş ekranında "Bazı sitelerde şifren farklı mı?" bölümünü ya da Hesap ve Ayarlar\'da "Siteye özel şifreler"i aç ve farklı olan şifreyi yaz. Boş bıraktığın sitelerde Ortam şifren denenir.'],
   ['Windows "bilgisayarınızı korudu" diyor, güvenli mi?', 'Kurulum dosyası kod imzası sertifikasıyla imzalı olmadığı için Windows onu tanımıyor. Uyarıda "Ek bilgi"ye, sonra "Yine de çalıştır"a bas. Kod açıktır ve dosya GitHub\'da bu koddan üretilir. Zip sürümünü kullanıyorsan açmadan önce zip\'e sağ tıkla, Özellikler\'de "Engellemeyi kaldır"ı işaretle.'],
   ['Android "zararlı olabilir" diyor, ne yapmalıyım?', 'Uygulama Play Store dışından geldiği ve imzası Google\'ca tanınmadığı için Play Protect uyarıyor. Küçük yazılı "Yine de yükleyin"e bas. Çıkmazsa Play Store\'da profilinden Play Protect ayarlarına gir, "Uygulamaları Play Protect ile tara"yı kurulum süresince kapat, sonra yeniden aç.'],
-  ['Uygulama hangi adreslere bağlanıyor?', 'Okulun siteleri (etu.edu.tr), Piazza, mevzuat kaynakları (mevzuat.gov.tr, Resmî Gazete) ve Ders Arşivi için Google Drive.' + (IS_PLAY ? '' : ' Yeni sürüm denetimi için de GitHub.') + ' Başka bir yere bağlanmaz.'],
+  ['Uygulama hangi adreslere bağlanıyor?', 'Okulun siteleri (etu.edu.tr), Piazza, mevzuat kaynakları (mevzuat.gov.tr, Resmî Gazete) ve Ders Arşivi için Google Drive.' + (IS_PLAY ? ' Ders programı denetimi için de GitHub.' : ' Yeni sürüm ve ders programı denetimi için de GitHub.') + ' Başka bir yere bağlanmaz.'],
   ['Neden web sitesi değil de uygulama?', 'Web sitesi olsaydı şifren o sitenin sunucusundan geçerdi. Uygulama senin cihazında çalışır ve okula doğrudan bağlanır.'],
   ['Okulun sunucularını yorar mı?', 'Hayır. Yalnızca açtığın ekranın bilgisi istenir; arka plandaki kontroller seyrektir.'],
   ['Bildirimler nasıl geliyor?', 'Piazza ve Uzak\'a yeni içerik eklenince ve akademik takvimde önemli tarihler yaklaşınca bildirim gelir; istersen e-posta da. Hesap ve Ayarlar > Bildirimler\'den ayarlanır.'],
@@ -3936,16 +3936,9 @@ const SITE_LINKS = [
     ['Webmail', 'https://webmail.etu.edu.tr/roundcube/', 'Okul e-postası'],
     ['Piazza', 'https://piazza.com/class', 'Ders soru-cevap'],
   ]],
-  ['Ortam\'daki sayfalar', [
-    ['Ders programı (açılan dersler)', 'https://ortam.etu.edu.tr/Guz-Donemi-Ders-Programi', 'Şube, gün/saat ve derslik araması'],
-    ['Ara sınav takvimim', 'https://ortam.etu.edu.tr/ara-sinav-takvimim', ''],
-    ['Final takvimim', 'https://ortam.etu.edu.tr/final-takvimim', ''],
-    ['Bütünleme takvimim', 'https://ortam.etu.edu.tr/butunleme-takvimim', ''],
-    ['Not görüntüleme', 'https://ortam.etu.edu.tr/bilgilerim/not-goruntuleme', ''],
-    ['ÇAP / YAP başvurusu', 'https://ortam.etu.edu.tr/CAP-YAP-Basvurusu', ''],
-  ]],
   ['Okulun web sitesi', [
     ['TOBB ETÜ', 'https://www.etu.edu.tr/', ''],
+    ['Ders Programı', 'https://ortam.etu.edu.tr/Guz-Donemi-Ders-Programi', 'Okulun dönem ders programı araması'],
     ['Akademik Takvim', 'https://www.etu.edu.tr/tr/akademik-takvim', ''],
     ['Öğrenci İşleri', 'https://www.etu.edu.tr/tr/ogrenci-isleri', 'Duyurular ve sık sorulan sorular'],
     ['Mevzuat', 'https://www.etu.edu.tr/tr/sayfa/mevzuat', 'Yönetmelik ve yönergeler'],
@@ -4810,20 +4803,34 @@ function notesHtml(md) {
   close();
   return out.join('');
 }
+const updKey = u => `${u?.newer ? u.latest : ''}/${u?.veri?.acil ? u.veri.no : ''}`;
 function updateCard(u, { manual = false } = {}) {
   document.getElementById('upd')?.remove();
-  if (!u?.newer) { if (manual) toast(u?.error || `En güncel sürümü kullanıyorsun (${u?.current ?? ''}).`); return; }
-  try { if (!manual && sessionStorage.getItem('guncellemeSonra') === u.latest) return; } catch {}
+  const v = u?.veri?.yeni ? u.veri : null;                 // yalnızca ders verisi de yenilenebilir (uygulama aynı kalır)
+  if (!u?.newer && !(manual ? v : v?.acil)) { if (manual) toast(u?.error || `En güncel sürümü kullanıyorsun (${u?.current ?? ''}).`); return; }
+  try { if (!manual && sessionStorage.getItem('guncellemeSonra') === updKey(u)) return; } catch {}
+  const acil = v?.acil ? `<p class="upd-acil"><b>${esc(v.donem)} açılan dersleri yenilendi.</b> Ders planı yapacaksan hemen güncelle.</p>` : '';
   const size = u.size ? ` · ${(u.size / 1048576).toFixed(0)} MB` : '';
   const card = document.createElement('section');
   card.id = 'upd';
   card.className = 'card upd';
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-label', 'Yeni sürüm');
-  card.innerHTML = `<div class="upd-h">${icon('download')}<b>Yeni sürüm: ${esc(u.latest)}</b></div>
+  if (!u.newer) {
+    card.setAttribute('aria-label', 'Yeni ders verisi');
+    card.innerHTML = `<div class="upd-h">${icon('calendar')}<b>${v.acil ? 'Ders programı yenilendi' : 'Ders bilgileri yenilendi'}</b></div>
+      ${acil || '<p class="small">Ders Bilgisi\'ndeki dönem, hoca ve ortalama bilgileri yenilendi.</p>'}
+      <p class="muted small">Uygulama aynı kalır, yalnızca ders verisi iner. Birkaç saniye sürer.</p>
+      <div class="upd-act"><button type="button" class="btn ghost" data-upd-later>Sonra</button>
+        <button type="button" class="btn primary" data-upd-veri>Güncelle</button></div>
+      <p class="upd-msg small muted" aria-live="polite"></p>`;
+    return document.body.append(card);
+  }
+  card.innerHTML = `<div class="upd-h">${icon('download')}<b>Yeni sürüm: ${esc(u.latest)}</b></div>${acil}
     <p class="muted small">Şu an ${esc(u.current)} kullanıyorsun. Güncellemek ister misin?${size}</p>
     ${u.notes ? `<details><summary class="small">Neler yeni?</summary><div class="upd-notes small">${notesHtml(u.notes)}</div></details>` : ''}
     <div class="upd-act"><button type="button" class="btn ghost" data-upd-later>Sonra</button>
+      ${acil ? '<button type="button" class="btn" data-upd-veri>Yalnızca ders programı</button>' : ''}
       <button type="button" class="btn primary" data-upd-go>Güncelle</button></div>
     <p class="upd-msg small muted" aria-live="polite"></p>`;
   document.body.append(card);
@@ -4835,8 +4842,22 @@ async function checkUpdate(manual = false) {
 document.addEventListener('click', async e => {
   if (e.target.closest('[data-upd-check]')) return checkUpdate(true);
   if (e.target.closest('[data-upd-later]')) {
-    try { sessionStorage.setItem('guncellemeSonra', updateInfo?.latest || ''); } catch {}
+    try { sessionStorage.setItem('guncellemeSonra', updKey(updateInfo)); } catch {}
     return document.getElementById('upd')?.remove();
+  }
+  if (e.target.closest('[data-upd-veri]')) {
+    const card = document.getElementById('upd'), msg = card.querySelector('.upd-msg'), dugme = card.querySelectorAll('button');
+    dugme.forEach(b => { b.disabled = true; });
+    msg.textContent = 'Ders verisi indiriliyor…';
+    const r = await fetch('/api/update/veri', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => null);
+    if (!r?.ok) {
+      msg.textContent = (await r?.json().catch(() => null))?.error || 'Ders verisi indirilemedi.';
+      dugme.forEach(b => { b.disabled = false; });
+      return;
+    }
+    msg.textContent = 'Güncellendi, sayfa yenileniyor…';
+    setTimeout(() => location.reload(), 700);
+    return;
   }
   const go = e.target.closest('[data-upd-go]');
   if (!go) return;

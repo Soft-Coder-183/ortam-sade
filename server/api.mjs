@@ -21,6 +21,7 @@ import * as webmail from './webmail.mjs';
 import { repeat } from './aralik.mjs';
 import { hataMetni } from './istemci.mjs';
 import * as update from './update.mjs';
+import * as veri from './veri.mjs';
 import * as mevzuat from './mevzuat.mjs';
 import * as program from './program.mjs';
 import * as rez from './rezervasyon.mjs';
@@ -123,7 +124,8 @@ function status() {
     jobs.push({ id: 'ping-' + site, label: `${x.name} oturumunu açık tutma`, every, on, last: lastPing[site] ?? null, next: on ? (lastPing[site] ?? STARTED) + every * 60_000 : null });
   }
   for (const [k, v] of Object.entries(n)) jobs.push({ id: 'notify-' + k, label: v.label, every: v.every, on: v.on, last: v.last, next: v.on ? Math.max(now, (v.last ?? STARTED) + v.every * 60_000) : null });
-  if (!u.store) jobs.push({ id: 'update', label: 'Yeni sürüm denetimi (GitHub)', every: 120, on: true, last: u.checkedAt, next: (u.checkedAt ?? STARTED) + (u.checkedAt ? 120 : 1) * 60_000 });
+  const gb = u.checkedAt ?? veri.durum().bakildi;
+  jobs.push({ id: 'update', label: `${u.store ? '' : 'Yeni sürüm ve '}${u.store ? 'Ders' : 'ders'} programı denetimi (GitHub)`, every: 120, on: true, last: gb, next: (gb ?? STARTED) + (gb ? 120 : 1) * 60_000 });
   return { version: update.current, pid: process.pid, startedAt: STARTED, now, keepAlive: s.keepAlive, autoRelogin: s.autoRelogin,
     lock: !!s.lock, lockIdle: s.lockIdle, sessions: info, jobs, encrypted: true };
 }
@@ -276,6 +278,7 @@ const arsivHata = e => hataMetni(e).replace('Okulun sitesine ulaşılamadı (int
 const cihaz = () => `${notify.brand()} ${update.current} · ${globalThis.Native ? 'Android' : process.platform === 'win32' ? 'Windows' : process.platform}`;
 // Bu dönemin programındaki derslerin kodları, ders veri setindeki yazımlarıyla
 let acilanMemo = null;
+veri.degisince(() => { acilanMemo = null; onbellekSurum++; });
 const acilanKodlar = () => (acilanMemo ??= new Set(program.get().courses.map(c => dersler.kod(c.c) ?? c.c)));
 
 export const hooks = { shutdown: () => {} };
@@ -549,8 +552,13 @@ export async function handleApi(req) {
   // Bildirimler (Piazza/Uzak'taki yenilikler): liste, okundu işaretleme, ayarlar, deneme
   // Güncelleme: denetim (GET) ve yalnızca kullanıcının onayıyla kurulum (POST). Kurulumdan sonra başlatıcı yeni sürümü açar.
   if (name === 'update' && req.method === 'GET') {
-    try { return send(200, await update.check(url.searchParams.get('force') === '1')); }
-    catch (e) { return send(200, { ...update.status(), error: 'Güncelleme denetlenemedi: ' + hataMetni(e) }); }
+    const zorla = url.searchParams.get('force') === '1';
+    const [u, v] = await Promise.all([update.check(zorla).catch(e => ({ ...update.status(), error: 'Güncelleme denetlenemedi: ' + hataMetni(e) })), veri.denetle(zorla).catch(() => veri.durum())]);
+    return send(200, { ...u, veri: v });
+  }
+  // Yalnızca ders verisi (dönem programı ve ders bilgisi): uygulama yenilenmeden, kullanıcının onayıyla
+  if (name === 'update/veri' && req.method === 'POST') {
+    try { return send(200, await veri.uygula()); } catch (e) { return send(502, { error: hataMetni(e) }); }
   }
   if (name === 'update/apply' && req.method === 'POST') {
     try {
@@ -730,7 +738,10 @@ export async function startBackground() {
   notify.start();                  // Piazza/Uzak yenilik kontrolü (ilk turda yalnızca mevcut durum kaydedilir)
   webmail.startAuto();             // okunan e-postaları 12 saat sonra Çöp'e taşıma (ayar kapalıyken hiçbir şey yapmaz)
   // Yeni sürüm denetimi: açılıştan 1 dk sonra ve 2 saatte bir; yeni sürüm ilk görüldüğünde bir kez bildirim.
-  const checkUpdate = () => update.check().then(u => u.newer && notify.announceUpdate(u.latest)).catch(() => {});
+  const checkUpdate = async () => {
+    const [u, v] = await Promise.all([update.check().catch(() => null), veri.denetle().catch(() => null)]);
+    if (u?.newer || v?.acil) await notify.announceUpdate(u?.newer ? u.latest : null, v?.acil ? v : null).catch(() => {});
+  };
   setTimeout(checkUpdate, 60_000);
   repeat(checkUpdate, 2 * 3600_000);
   for (const [site, s] of Object.entries(SITES)) { repeat(() => ping(site), s.ping.every * 60_000); ping(site); }

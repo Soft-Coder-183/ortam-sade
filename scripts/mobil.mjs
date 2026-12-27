@@ -68,6 +68,6 @@ fs.writeFileSync(path.join(WWW, 'arka-plan.html'), '<!doctype html><meta charset
 const PDFJS = path.join(ROOT, 'node_modules/pdfjs-dist');
 for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) copy(path.join(PDFJS, 'legacy/build', f), path.join(WWW, 'vendor/pdfjs/legacy/build', f));
 for (const d of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) if (fs.existsSync(path.join(PDFJS, d))) copyDir(path.join(PDFJS, d), path.join(WWW, 'vendor/pdfjs', d));
-for (const f of ['ders-programi.json', 'arsiv.json', 'dersler.json']) copy(path.join(ROOT, 'data', f), path.join(ASSETS, 'app/data', f));
+for (const f of ['ders-programi.json', 'arsiv.json', 'dersler.json', 'veri-surum.json']) copy(path.join(ROOT, 'data', f), path.join(ASSETS, 'app/data', f));
 
 console.log('Android web içeriği hazır:', path.relative(ROOT, ASSETS), `(core.js ${(fs.statSync(path.join(WWW, 'core.js')).size / 1024).toFixed(0)} KB)`);

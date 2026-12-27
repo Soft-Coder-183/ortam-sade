@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { load } from 'cheerio';
 import { guardedFetch } from './istemci.mjs';
 import * as program from './program.mjs';
+import { degisince } from './veri.mjs';
 import * as toplu from './toplu.mjs';
 
 export const KOK = '15NME6J7DsDarn5DWpTA8OKhwMlUJPdYP';
@@ -68,6 +69,7 @@ export function yol(id) {
 export const kodlar = ad => { const m = ad.match(/^([A-ZÇĞİÖŞÜ]{3})\s?(\d{3})(?:-(\d{3}))?/); return m ? [m[2], m[3]].filter(Boolean).map(n => m[1] + n) : []; };
 const sade = s => s.replace(/\s/g, '').replace(/[ÇĞİÖŞÜ]/g, c => ({ Ç: 'C', Ğ: 'G', İ: 'I', Ö: 'O', Ş: 'S', Ü: 'U' }[c]));
 let adlar = null;
+degisince(() => { adlar = null; });
 export const dersAdi = ad => { const k = kodlar(ad); if (!k.length) return ''; adlar ??= new Map(program.get().courses.map(c => [sade(c.c), c.n])); return k.map(k => adlar.get(sade(k))).find(Boolean) ?? ''; };
 
 // Ders kodu -> arşiv klasörü (ders sayfasındaki "Ders arşivi" bağlantısı ve "Derslerin" listesi için)

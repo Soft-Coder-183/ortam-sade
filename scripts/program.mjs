@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { surumle } from './veri-surum.mjs';
 
 const KOK = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), DONEM = path.join(KOK, 'ders-verisi', 'donemler'), HEDEF = path.join(KOK, 'data', 'ders-programi.json');
 const SIRA = { guz: 0, bahar: 1, yaz: 2 }, sira = f => { const [y, , m] = f.replace('.json', '').split('-'); return +y * 3 + SIRA[m]; };
@@ -14,4 +15,5 @@ const courses = d.dersler.map(c => ({ c: c.kod, n: c.ad, s: c.subeler.map(s => (
 if (eski.term === d.donem) for (const c of eski.courses) if (!/\d/.test(c.c) && !courses.some(x => x.c === c.c)) courses.push({ ...c, s: c.s.map(s => ({ ...s, m: s.m.map(m => m.slice(0, 3)) })) });
 courses.sort((a, b) => a.c.localeCompare(b.c, 'tr'));
 fs.writeFileSync(HEDEF, JSON.stringify({ term: d.donem, updated: d.guncelleme, courses }));
+surumle();
 console.log(`${d.donem}: ${courses.length} ders, ${courses.reduce((a, c) => a + c.s.length, 0)} şube (önce ${eski.courses.length} ders)`);

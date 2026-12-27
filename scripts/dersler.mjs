@@ -13,6 +13,7 @@ import * as cheerio from 'cheerio';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { surumle } from './veri-surum.mjs';
 
 const KOK = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const oku = f => JSON.parse(fs.readFileSync(path.join(KOK, 'data', f), 'utf8'));
@@ -340,6 +341,7 @@ const out = { guncel: new Date().toISOString().slice(0, 10), kaynaklar: cizelgeV
 const satir = o => `{\n${Object.entries(o).map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v)}`).join(',\n')}\n}`;
 fs.writeFileSync(path.join(KOK, 'data', 'dersler.json'),
   `{"guncel":${JSON.stringify(out.guncel)},"kaynaklar":${JSON.stringify(out.kaynaklar)},\n"bolumler":[\n${out.bolumler.map(b => JSON.stringify(b)).join(',\n')}\n],\n"dersler":${satir(out.dersler)},\n"acildi":${satir(out.acildi)},\n"cizelge":${satir(out.cizelge)},\n"gecmis":${satir(out.gecmis)},\n"asil":${satir(out.asil)}}\n`);
+surumle();
 const D = Object.values(out.dersler);
 console.log(`${D.length} ders (kredisi bilinmeyen ${D.filter(d => !d.k).length}, içeriği olan ${D.filter(d => d.i).length}), ${Object.keys(acildi).length} dersin açıldığı dönemler, ${bolumler.length} bölüm`);
 for (const b of out.bolumler) console.log(`  ${b.ad}: ` + (b.surumler.map(s => `[${s.donemler.length} dönem, ${s.donemler.reduce((a, d) => a + d[2].reduce((x, c) => x + c[2], 0), 0)} kr; ${s.havuz.map(h => `${h.tip}${h.ad ? ' ' + h.ad : ''} ${h.dersler.length}`).join(', ')}]`).join(' ') || 'müfredat sayfası boş'));

@@ -18,7 +18,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - **Testler:** `npm test` (giriş, oturum, önbellek, hatırlatma; sahte okul siteleri, gerçek istek yok, birkaç saniye). `server/` değişince koş.
 - Sözdizimi: `node --check public/app.js` (ve değişen `.mjs`)
 - **Ders arşivi dizini:** `node scripts/arsiv.mjs` → `data/arsiv.json` (tobbetu.org/arsiv'in aranan listesi, ~1 dakika). Yayından önce yenile.
-- **Dönem programı (Açılan Dersler):** `node scripts/program.mjs` → `data/ders-programi.json` (`ders-verisi/donemler`'in en yeni dosyasından; derslik yok, istek yok). Dönem başında önce bu, sonra `dersler.mjs`.
+- **Dönem programı (Açılan Dersler):** `node scripts/program.mjs` → `data/ders-programi.json` (`ders-verisi/donemler`'in en yeni dosyasından; derslik yok, istek yok). Dönem başında önce bu, sonra `dersler.mjs`. İkisi `data/veri-surum.json`'u yazar: `main`'e gönderilen ders verisi sürüm çıkmadan kullanıcılara sorulur (`server/veri.mjs`), bu yüzden göndermeden önce `npm test`.
 - **Ders veri seti:** `node scripts/dersler.mjs` → `data/dersler.json` (bütün bölümlerin dersleri, müfredatları, açılma dönemleri; okulun açık sayfaları, ~1 dakika).
   Gelen kullanıcı e-postaları: kopyala, `node scripts/katki.mjs --pano` (denetler, `data/ders-katki.json`'a işler, veri setini yeniler) (HANDOVER > Ders planı, Ders Bilgisi ve veri seti)
 - **Tanıtım videosu:** `npm run tanitim` → `dist\tanitim\OrtamSade-tanitim.mp4` (sahte veri, 3100 portu; ffmpeg ve uv gerekir).

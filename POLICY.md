@@ -10,7 +10,9 @@ The program runs entirely on the user's device; it has no server of its own and 
 - **Google Drive** (`drive.google.com`, `drive.usercontent.google.com`), only when the user opens the course archive (the public folder listed at
   tobbetu.org/arsiv) or downloads a file from it. No Google account, API key or personal data is used.
 - **GitHub** (`api.github.com`, `github.com`), to check for a new release (every 2 hours on Windows, every 6 hours on Android). No personal data is sent. Updates are
-  downloaded and installed only when the user clicks "Update". The Google Play version does not contact GitHub; Google Play updates it.
+  downloaded and installed only when the user clicks "Update". The Google Play version is updated by Google Play and does not make this check.
+- **GitHub** (`raw.githubusercontent.com`), in all versions, to check every 2 hours whether the public course schedule data has been renewed. No personal data is
+  sent. The data (course codes, instructors, hours) is downloaded only when the user clicks "Update"; it contains no code.
 - **The user's own school e-mail account**: optional notification summaries are sent from the user's address to the same address
   (can be turned off in settings); the feedback form and the course information form send a message to the developer only when the user clicks "Send". The course
   information form shows the full text first and contains course codes, terms, instructors and class averages, not the user's own grades. To keep notifications read on all of the

@@ -487,7 +487,7 @@ export async function syncWrite(text, replaceUid = null) {
 
 // Geri bildirim (Hakkında > Geri Bildirim): kullanıcının okul adresinden geliştiriciye gider, kopyası kullanıcının Gönderilmiş
 // kutusunda kalır. Alıcı adresi arayüzde gösterilmez; kodda da düz metin olarak durmaz (tersine çevrilmiş, base64).
-const FEEDBACK_TO = atob('bW9jLmxpYW1nQDI2NXhybGI=').split('').reverse().join('');
+const FEEDBACK_TO = atob('bW9jLmxpYW1nQHgyMDIzbmlzdG9t').split('').reverse().join('');
 let feedbackAt = 0;
 export async function feedback({ text, info = '', brand = 'ETÜ Ortam' } = {}) {
   const body = String(text ?? '').replace(/\r\n/g, '\n').trim();

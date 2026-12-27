@@ -492,12 +492,15 @@ export async function reset() {
 }
 
 // Yeni sürüm: her sürüm için bir kez bildirim. Basınca #/guncelle açılır: "Sonra" denmiş olsa da güncelleme kartı yeniden çıkar.
-export async function announceUpdate(version) {
+// veri: dönemin açılan dersleri yenilendiyse { no, donem }; o zaman bildirim onu öne çıkarır.
+export async function announceUpdate(version, veri = null) {
   await load();
-  if (db.updateToasted === version) return;
-  db.updateToasted = version;
+  if ((!version || db.updateToasted === version) && (!veri || db.veriToasted === veri.no)) return;
+  if (version) db.updateToasted = version;
+  if (veri) db.veriToasted = veri.no;
   await save();
-  toast(`Yeni sürüm: ${version}`, 'Güncellemek için bas.', '#/guncelle');
+  if (veri) toast(`Ders programı yenilendi: ${veri.donem}`, 'Ders planı yapacaksan hemen güncelle. Bunun için bas.', '#/guncelle');
+  else toast(`Yeni sürüm: ${version}`, 'Güncellemek için bas.', '#/guncelle');
 }
 
 // Hesap ekranındaki "deneme bildirimi": yalnızca Windows bildirimi gösterir (e-posta göndermez).
