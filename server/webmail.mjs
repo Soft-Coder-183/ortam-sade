@@ -312,8 +312,15 @@ export async function send({ id, from, to, cc = '', bcc = '', subject = '', text
     _from: from || '', _to: to, _cc: cc, _bcc: bcc, _replyto: '', _followupto: '', _subject: subject,
     _draft_saveid: /^\d+$/.test(String(draftUid ?? '')) ? String(draftUid) : '', _draft: '', _is_html: c.isHtml ? '1' : '0', _framed: '1', _message: message,
     _priority: '0', _store_target: c.storeTarget }).toString();
-  const res = await getPage(SITE, `/roundcube/?_task=mail&_unlock=loading${Date.now()}&_framed=1`, { method: 'POST', headers: { 'Content-Type': FORM }, body });
-  if (!/sent_successfully/.test(res)) throw new Error(errorIn(res) || 'Posta gönderilemedi');
+  const r = await getFile(SITE, `/roundcube/?_task=mail&_unlock=loading${Date.now()}&_framed=1`, { method: 'POST', headers: { 'Content-Type': FORM }, body });
+  const res = r.body.toString('utf8');
+  if (!/sent_successfully/.test(res)) {
+    if (errorIn(res)) throw new Error(errorIn(res));
+    // Yanıt tanınmadı: neden anlaşılsın diye durum kodu ve sayfa başlığı yazılır (postanın içeriği yazılmaz)
+    const baslik = plain((/<title>([^<]*)/i.exec(res) ?? [])[1] ?? '').slice(0, 80);
+    console.error(`posta gönderimi: tanınmayan yanıt ${r.status}, ${res.length} karakter, "${baslik}"`);
+    throw Object.assign(new Error(r.status >= 400 ? `Webmail postayı kabul etmedi (${r.status}${baslik ? ', ' + baslik : ''})` : 'Webmail gönderimi onaylamadı'), { belirsiz: true });
+  }
   composes.delete(id);
   return { ok: true };
 }
@@ -493,10 +500,19 @@ export const dersBilgisi = ({ konu, metin, brand = 'ETÜ Ortam' }) => gelistiric
 async function gelistiriciye(konu, text) {
   if (Date.now() - feedbackAt < 30_000) throw new Error('Az önce gönderildi; yeniden göndermek için biraz bekle.');
   const c = await compose({ mode: 'new' });
-  const r = await send({ id: c.id, from: c.from.find(f => f.selected)?.id ?? c.from[0]?.id, to: FEEDBACK_TO,
-    subject: konu.replace(/\s+/g, ' ').slice(0, 100), text });
+  const subject = `${konu.replace(/\s+/g, ' ').slice(0, 92).trim()} #${Date.now().toString(36).slice(-5)}`;      // no: Gönderilmiş'te aynı postayı tanımak için
+  try {
+    await send({ id: c.id, from: c.from.find(f => f.selected)?.id ?? c.from[0]?.id, to: FEEDBACK_TO, subject, text });
+  } catch (e) {
+    // Webmail bazen gönderdiği hâlde onay yanıtı vermez: Gönderilmiş'te duruyorsa gitmiştir (yeniden gönderilmesin)
+    const gitti = e.belirsiz && await (async () => {
+      if (!folders.length) await freshToken();
+      return (await inbox(sentFolder() ?? 'Sent', 1)).messages.some(m => m.subject === subject);
+    })().catch(() => false);
+    if (!gitti) throw e;
+  }
   feedbackAt = Date.now();
-  return r;
+  return { ok: true };
 }
 
 // Ek yükleme: dosya yazma oturumuna eklenir. Dönen kimlikle kaldırılabilir.

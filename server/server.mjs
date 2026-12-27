@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { handleApi, hooks, startBackground } from './api.mjs';
+import * as update from './update.mjs';
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -90,9 +91,13 @@ async function openBrowser() {
 }
 srv.on('error', e => {
   if (e.code !== 'EADDRINUSE') { console.error(e); process.exit(1); }
-  console.log(`ETÜ Ortam zaten çalışıyor: ${APP_URL}`);
   if (process.env.ORTAM_AC) openBrowser();
-  setTimeout(() => process.exit(0), 500);
+  // Aynı kapıda başka bir kopya (kurulu uygulama ya da eski bir geliştirme sunucusu) var: hangi sürüm olduğu yazılır
+  fetch(APP_URL + 'api/status', { signal: AbortSignal.timeout(2000) }).then(r => r.json()).catch(() => null).then(s => {
+    console.log(`ETÜ Ortam ${s?.version ? s.version + ' ' : ''}zaten çalışıyor: ${APP_URL}`);
+    if (!process.env.ORTAM_AC && !process.env.ORTAM_MASAUSTU) console.log(`Bu klasördeki sürüm (${update.current}) AÇILMADI. Başka bir PORT ver${s?.pid ? ` ya da eskisini kapat: Stop-Process -Id ${s.pid}` : ''}`);
+    setTimeout(() => process.exit(0), 100);
+  });
 });
 srv.listen(PORT, '127.0.0.1', () => {
   console.log(`ETÜ Ortam çalışıyor: ${APP_URL}`);

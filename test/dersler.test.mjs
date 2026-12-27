@@ -6,7 +6,8 @@ import { okul, pencere, EMAIL, PASSWORD } from './sahte-okul.mjs';
 
 const { handleApi } = await import('../server/api.mjs');
 const gecmis = await import('../server/ders-gecmisi.mjs');
-const { hazirla } = await import('../server/ders-katki.mjs');
+const { hazirla, coz, satir } = await import('../server/ders-katki.mjs');
+const { birlestir } = await import('../scripts/katki.mjs');
 const dersler = await import('../server/dersler.mjs');
 const call = async (path, body) => {
   const r = await handleApi({ method: body ? 'POST' : 'GET', url: new URL('http://localhost/api/' + path), cookie: '', readBody: async () => Buffer.from(JSON.stringify(body ?? {})) });
@@ -76,14 +77,15 @@ test('Ortam\'daki geçmiş yalnızca istenince alınır, ders sayfasına işleni
   assert.equal((await call('ders?kod=BIL211')).body.donemler.some(x => x.donem === '2024G'), false);
 });
 
-test('ders verisi gönderme: denetim, önizleme ve giden metin aynı', async () => {
-  const s = { kod: 'bil211', donem: '2025B', h: 'Ayşe ÖRNEK, Ali Uzun', ort: '2,1', d: ['3', '', '1', '0', '0', '0', '0', '2'], not: '' };
-  const m = hazirla([s, { kod: 'yap 101', donem: '', not: 'Kredisi\n4 olmalı' }], 'ETÜ Ortam 9.9');
-  assert.deepEqual(m.json, { 'BİL 211': { '2025B': { h: ['Ayşe ÖRNEK', 'Ali Uzun'], ort: 2.1, d: [3, 0, 1, 0, 0, 0, 0, 2] } } });
-  assert.deepEqual(JSON.parse(m.metin.slice(m.metin.indexOf('{'), m.metin.lastIndexOf('}') + 1)), m.json);
-  assert.ok(m.metin.split('\n').every(x => x.length < 200) && m.metin.includes('Kredisi 4 olmalı'));
+test('ders verisi gönderme: denetim, önizleme ve giden metin aynı, metin geri okunur', async () => {
+  const s = { kod: 'bil211', donem: '2025B', h: 'Ayşe ÖRNEK, Ali Uzun', ort: '2,1', d: ['3', '', '1', '0', '0', '0', '0', '2'], n: '40 - 60', s: '2', A: 'B', T: 'Y', not: '' };
+  const m = hazirla([s, { kod: 'yap 101', donem: '', not: 'Kredisi\n4 | olmalı' }, { kod: 'MAT 101', donem: '2024G', o: true, n: '45' }], 'ETÜ Ortam 9.9');
+  assert.equal(m.metin.split('\n')[2], 'BİL 211 | 2025-2026 Bahar | hoca: Ayşe ÖRNEK, Ali Uzun | ortalama: 2,1 | notlar: AA 3, BA 0, BB 1, CB 0, CC 0, DC 0, DD 0, FF 2 | öğrenci: 40-60 | şube: 2 | asıl dönemi: Bahar | tekrar dönemi: Yaz');
+  assert.ok(!/[{}\[\]"]/.test(m.metin) && m.metin.includes('Kredisi 4 / olmalı'));
+  assert.deepEqual(coz(m.metin), { satirlar: m.satirlar, bozuk: [] });
+  assert.deepEqual(coz(`Merhaba\r\n${m.metin.replace(' | öğrenci', '\n| öğrenci')}\n\n${m.metin}`).satirlar, [...m.satirlar, ...m.satirlar]);      // bölünmüş satır, iki e-posta
   for (const [kotu, re] of [[{ kod: '' }, /1\. satır: ders kodunu/], [{ kod: 'BİL 211' }, /dönem seç/], [{ ...s, donem: '1990B' }, /dönem geçersiz/], [{ ...s, donem: '' }, /dönemi seç/],
-    [{ ...s, ort: '5' }, /0 ile 4/], [{ ...s, d: ['x', 1, 1, 1, 1, 1, 1, 1] }, /öğrenci sayıları/], [{ ...s, h: '<b>x</b>' }, /hoca adını/]]) assert.throws(() => hazirla([kotu]), re);
+    [{ ...s, ort: '5' }, /0 ile 4/], [{ ...s, d: ['x', 1, 1, 1, 1, 1, 1, 1] }, /öğrenci sayıları/], [{ ...s, h: '<b>x</b>' }, /hoca adını/], [{ ...s, n: '60-40' }, /öğrenci sayısı/], [{ ...s, s: '0' }, /şube/], [{ ...s, T: 'B' }, /aynı olamaz/]]) assert.throws(() => hazirla([kotu]), re);
   assert.throws(() => hazirla([]), /En az/);
   assert.throws(() => hazirla(Array(151).fill(s)), /en çok/);
 
@@ -92,10 +94,44 @@ test('ders verisi gönderme: denetim, önizleme ve giden metin aynı', async () 
   assert.equal(okul.giden.length, 0);
   assert.equal((await call('ders-katki', { satirlar: [{ kod: '?' }], onizle: false })).code, 400);
   await call('account/login', { email: EMAIL, password: PASSWORD, remember: false });
+  okul.gonder = () => new Response('<html><title>403 Forbidden</title></html>', { status: 403, headers: { 'Content-Type': 'text/html' } });
+  const ret = await call('ders-katki', { satirlar: [s], onizle: false });
+  assert.equal(ret.code, 502);
+  assert.match(ret.body.error, /kabul etmedi \(403, 403 Forbidden\)/);                                       // gerçek neden görünür
+  okul.gonder = () => new Response('<html>onaysız</html>', { headers: { 'Content-Type': 'text/html' } });
+  assert.match((await call('ders-katki', { satirlar: [s], onizle: false })).body.error, /onaylamadı/);
+  okul.gonderilmis = true;                                                                                     // onay gelmedi ama Gönderilmiş'te duruyor
   assert.equal((await call('ders-katki', { satirlar: [s], onizle: false })).code, 200);
-  assert.equal(okul.giden[0].metin, on.body.metin);
-  assert.match(okul.giden[0].konu, /· Ders bilgisi\] BİL 211$/);
+  assert.equal(okul.giden.at(-1).metin, on.body.metin);
+  assert.match(okul.giden.at(-1).konu, /· Ders bilgisi\] BİL 211 #\w{5}$/);
   assert.match((await call('feedback', { text: 'Merhaba dünya' })).body.error, /Az önce/);                    // aynı bekleme süresi
+  okul.gonder = null; okul.gonderilmis = false;
+});
+
+test('eski e-postalardaki JSON da okunur', () => {
+  const r = coz('Ders bilgisi\n\n- BİL 211, 2025-2026 Bahar: ortalama CC\n\nDüzeltmeler ve notlar:\n- YAP 101: Kredisi 4\n\ndata/ders-katki.json için:\n{\n"BİL 211": {\n "2025B": {\n  "ort": "CC",\n  "d": [14,4,7,8,12,6,18,30]\n }\n}\n}\n\n----\nETÜ Ortam 1.16');
+  assert.deepEqual(r.bozuk, []);
+  assert.deepEqual(r.satirlar.map(x => [x.kod, x.donem, x.ort, x.not]), [['YAP 101', '', null, 'Kredisi 4'], ['BİL 211', '2025B', 'CC', '']]);
+});
+
+test('gelen bilgi: yinelenen atılır, çelişen ve yanlış olan bekletilir', () => {
+  const k = {}, al = (...l) => birlestir(k, l.map(x => satir(x))), d = [14, 4, 7, 8, 12, 6, 18, 30], b = { kod: 'BİL 211', donem: '2023B' };
+  assert.equal(al({ ...b, ort: 'CC', d, o: true }).bekleyen.length, 0);
+  assert.deepEqual(k['BİL 211']['2023B'], { d, o: 1, ort: 'CC' });
+  assert.deepEqual([al({ ...b, ort: 'CC', d }).eklenen.length, al({ ...b, ort: 'CC', d }).ayni], [0, 2]);
+  const once = JSON.stringify(k), red = (x, re) => { const r = al(x); assert.match(r.bekleyen.join(), re); assert.equal(JSON.stringify(k), once); };
+  red({ ...b, d: [90, 1, 1, 1, 1, 1, 1, 1] }, /çelişiyor/);
+  red({ ...b, ort: 'AA' }, /uyuşmuyor/);
+  red({ ...b, n: '300-400' }, /99 kişi/);
+  red({ ...b, h: 'Uydurma Hoca' }, /tanınmıyor/);
+  red({ kod: 'ZZT 999', donem: '2023B' }, /bilinmiyor/);
+  red({ kod: 'BİL 211', A: 'Y' }, /bizde B/);                                                              // çizelge: asıl Bahar
+  red({ kod: 'BİL 211', not: 'x' }, /elle bakılır/);
+  const m = { kod: 'MAT 101', donem: '2022B' };
+  al({ ...m, n: '40-60' }); al({ ...m, n: '50-80', s: '3' });
+  assert.deepEqual(k['MAT 101']['2022B'], { n: [50, 60], s: 3 });
+  assert.match(al({ ...m, n: '200' }).bekleyen.join(), /çelişiyor/);
+  assert.equal(birlestir(k, [satir({ ...b, h: 'Yeni Hoca' })], { onayla: new Set(['BİL 211']) }).eklenen.length, 1);   // elle onay
 });
 
 test('dönem programı: eksik dersler var, derslik yok', async () => {

@@ -31,5 +31,8 @@ Claude_okumas*.txt
 # Yerel arşiv: önceki dönem verileri yalnızca bu bilgisayarda kalır (yayımlanmaz)
 arsiv/
 
+# Gelen ders bilgisi e-postaları (scripts/katki.mjs okur)
+katki/
+
 # Ders veri seti: okuldan inen ham sayfalar
 ders-verisi/ham/

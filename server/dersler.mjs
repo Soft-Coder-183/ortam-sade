@@ -43,6 +43,13 @@ function yerler() {
   return yer;
 }
 
+// Asıl ve tekrar dönemi: { A: ['B'], T: ['G'] }. Bölümün çizelgesi, yoksa müfredat, yoksa kullanıcıların bildirdiği (resmi: yalnızca ilk ikisi)
+export function asilTekrar(k, resmi = false) {
+  const d = veri(), c = d.cizelge[k], b = (!resmi && d.asil?.[k]) || {}, al = t => 'GBY'.split('').filter(m => c?.[m] === t);
+  const A = al('A'), T = al('T'), z = [...new Set((yerler().get(k)?.zorunlu ?? []).filter(y => !y.eski && MEVSIM[y.mevsim]).map(y => y.mevsim))];
+  return { A: A.length ? A : z.length ? z : b.A ? [b.A] : [], T: T.length ? T : b.T ? [b.T] : [] };
+}
+
 // Bir dersin verilen mevsimde açılma beklentisi. Kesinlik iddiası yoktur; nedeni her zaman yanında yazılır.
 //   b: açılması beklenir (müfredatta o dönemde, bölümün çizelgesinde her yıl ya da son yıllarda düzenli açılmış)
 //   o: açılabilir (tekrar olarak ya da daha önce açılmış) · x: beklenmez (bölümün çizelgesinde yok) · ?: bilgi yok
@@ -56,6 +63,9 @@ export function durum(k, mevsim) {
   if (c?.[mevsim] === 'A') return { s: 'b', neden: `Bölümün çizelgesinde her ${MEVSIM[mevsim]}` };
   if (acik.length >= 3 && +acik[0].slice(0, 4) >= simdi - 2) return { s: 'b', neden: `${MEVSIM[mevsim]} döneminde en az ${acik.length} kez açılmış, ${son}` };
   if (c?.[mevsim]) return { s: 'o', neden: c[mevsim] === 'T' ? `${MEVSIM[mevsim]} döneminde tekrar dersi olarak açılıyor` : `${MEVSIM[mevsim]} döneminde gerek görülürse açılıyor` };
+  const bildirilen = d.asil?.[k];
+  if (bildirilen?.A === mevsim) return { s: 'b', neden: 'Asıl dönemi olarak bildirildi' };
+  if (bildirilen?.T === mevsim) return { s: 'o', neden: 'Tekrar dönemi olarak bildirildi' };
   if (acik.length) return { s: 'o', neden: `Daha önce açılmış, ${son}` };
   if (c) return { s: 'x', neden: `Bölümün çizelgesinde ${MEVSIM[mevsim]} dönemi yok` };
   if (n && /^TIP /.test(k)) return { s: '?', neden: `${n.bolum} ${n.yil}. sınıf; dönemi okulun sayfasında yazmıyor` };
@@ -86,7 +96,7 @@ export function ders(s) {
   const k = kod(s);
   if (!k) return null;
   const d = veri(), y = yerler().get(k) ?? { zorunlu: [], secmeli: [] }, c = d.cizelge[k];
-  return { ...(ozet(k) ?? { kod: k, ad: '', kredi: null, akts: null, onkosul: '', durum: Object.fromEntries('GBY'.split('').map(m => [m, durum(k, m)])), hocalar: [] }), ...(d.dersler[k]?.l ? { lisansustu: true } : {}), ...(d.dersler[k]?.b ? { bolumler: d.dersler[k].b } : {}), icerik: d.dersler[k]?.i ?? '', ...y,
+  return { ...(ozet(k) ?? { kod: k, ad: '', kredi: null, akts: null, onkosul: '', durum: Object.fromEntries('GBY'.split('').map(m => [m, durum(k, m)])), hocalar: [] }), ...(d.dersler[k]?.l ? { lisansustu: true } : {}), ...(d.dersler[k]?.b ? { bolumler: d.dersler[k].b } : {}), icerik: d.dersler[k]?.i ?? '', asil: Object.fromEntries(Object.entries(asilTekrar(k)).map(([t, l]) => [t, l.map(m => MEVSIM[m])])), ...y,
     donemler: Object.entries(d.acildi[k] ?? {}).sort(([a], [b]) => donemSirasi(b) - donemSirasi(a))
       .map(([x, hocalar]) => ({ donem: x, ad: donemAdi(x), hocalar, ...(d.gecmis[k]?.[x] ?? {}) })),
     kaynak: c ? d.kaynaklar[c.kaynak] : null, guncel: d.guncel };

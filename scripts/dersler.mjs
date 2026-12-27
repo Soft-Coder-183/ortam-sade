@@ -6,7 +6,8 @@
 //   dersler:   { "BİL 331": { n: ad, k: kredi, a: AKTS, o: önkoşul, i: içerik, l: 1 (lisansüstü), b: [bölümler] (yalnızca ders-verisi'nden gelen derste) } }
 //   acildi:    { "BİL 331": { "2026G": [hocalar] } }          dönem anahtarı: öğretim yılının ilk yılı + G/B/Y (2025B = 2025-2026 Bahar)
 //   cizelge:   { "BİL 331": { G: 'T', B: 'A', kaynak: 0 } }   A: her yıl, T: tekrar olarak, O: gerek görülürse
-//   gecmis:    { "BİL 211": { "2025B": { ort, d: [AA…FF sayıları] } } }   data/ders-katki.json'dan
+//   gecmis:    { "BİL 211": { "2025B": { ort, d: [AA…FF sayıları], n: [öğrenci en az, en çok], s: şube } } }   data/ders-katki.json'dan (scripts/katki.mjs)
+//   asil:      { "BİL 211": { A: 'B', T: 'G' } }   kullanıcıların bildirdiği asıl ve tekrar dönemi
 //   bolumler:  [{ id, ad, on: ders kodu öneki, fakulte, surumler: [{ ad, donemler: [[yıl, G/B/Y, [[kod, ad, kredi, AKTS]]]], havuz: [{ tip, ad, dersler }] }], kurallar: [] }]
 import * as cheerio from 'cheerio';
 import fs from 'node:fs';
@@ -303,12 +304,13 @@ for (const [c, l] of Object.entries(cizelgeVeri.acildi)) for (const d of l) ac(c
 // İkinci yabancı dil dersleri bütün müfredatlarda 3 kredi, 5 AKTS (İYD 1–4)
 for (const [c, d] of Object.entries(dersler)) if (/^(ALM|ARP|CIN|FRA|İSP|ITA|JAP|RUS) 00[1-4]$/.test(c)) { d.k ??= 3; d.a ??= 5; }
 
-// Kullanıcıların gönderdiği bilgiler (uygulamadaki "Ders bilgisi gönder" e-postasındaki JSON, elle denetlenip eklenir):
+// Kullanıcıların gönderdiği bilgiler (scripts/katki.mjs denetleyip ekler):
 // { "BİL 211": { "2025B": { h: [hocalar], ort: geçme ortalaması, d: [AA, BA, BB, CB, CC, DC, DD, FF sayıları] } } }
-const gecmis = {};
+const gecmis = {}, asil = {};
 for (const [c, dl] of Object.entries(oku('ders-katki.json'))) if (kod(c)) for (const [don, b] of Object.entries(dl)) {
+  if (don === '_') { asil[kod(c)] = b; continue; }
   ac(kod(c), don, b.h ?? []);
-  if (b.ort || b.d) (gecmis[kod(c)] ??= {})[don] = { ...(b.ort ? { ort: b.ort } : {}), ...(b.d ? { d: b.d } : {}) };
+  if (b.ort || b.d || b.n || b.s) (gecmis[kod(c)] ??= {})[don] = Object.fromEntries(['ort', 'd', 'n', 's'].filter(k => b[k]).map(k => [k, b[k]]));
 }
 
 const cizelge = {};
@@ -333,11 +335,11 @@ for (const [k, d] of Object.entries(dersler)) if (/ [5-9]\d\d/.test(k) && !/^TIP
 for (const c of Object.keys(dersler)) { delete dersler[c].m; if (!dersler[c].n) delete dersler[c]; }
 const sirali = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b, 'tr')));
 const out = { guncel: new Date().toISOString().slice(0, 10), kaynaklar: cizelgeVeri.cizelgeler.map(({ ad, tarih, adres }) => ({ ad, tarih, adres })),
-  bolumler: bolumler.filter(b => b.surumler.length || b.on), dersler: sirali(dersler), acildi: sirali(acildi), cizelge: sirali(cizelge), gecmis: sirali(gecmis) };
+  bolumler: bolumler.filter(b => b.surumler.length || b.on), dersler: sirali(dersler), acildi: sirali(acildi), cizelge: sirali(cizelge), gecmis: sirali(gecmis), asil: sirali(asil) };
 // Satır satır: fark (diff) okunabilsin
 const satir = o => `{\n${Object.entries(o).map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v)}`).join(',\n')}\n}`;
 fs.writeFileSync(path.join(KOK, 'data', 'dersler.json'),
-  `{"guncel":${JSON.stringify(out.guncel)},"kaynaklar":${JSON.stringify(out.kaynaklar)},\n"bolumler":[\n${out.bolumler.map(b => JSON.stringify(b)).join(',\n')}\n],\n"dersler":${satir(out.dersler)},\n"acildi":${satir(out.acildi)},\n"cizelge":${satir(out.cizelge)},\n"gecmis":${satir(out.gecmis)}}\n`);
+  `{"guncel":${JSON.stringify(out.guncel)},"kaynaklar":${JSON.stringify(out.kaynaklar)},\n"bolumler":[\n${out.bolumler.map(b => JSON.stringify(b)).join(',\n')}\n],\n"dersler":${satir(out.dersler)},\n"acildi":${satir(out.acildi)},\n"cizelge":${satir(out.cizelge)},\n"gecmis":${satir(out.gecmis)},\n"asil":${satir(out.asil)}}\n`);
 const D = Object.values(out.dersler);
 console.log(`${D.length} ders (kredisi bilinmeyen ${D.filter(d => !d.k).length}, içeriği olan ${D.filter(d => d.i).length}), ${Object.keys(acildi).length} dersin açıldığı dönemler, ${bolumler.length} bölüm`);
 for (const b of out.bolumler) console.log(`  ${b.ad}: ` + (b.surumler.map(s => `[${s.donemler.length} dönem, ${s.donemler.reduce((a, d) => a + d[2].reduce((x, c) => x + c[2], 0), 0)} kr; ${s.havuz.map(h => `${h.tip}${h.ad ? ' ' + h.ad : ''} ${h.dersler.length}`).join(', ')}]`).join(' ') || 'müfredat sayfası boş'));

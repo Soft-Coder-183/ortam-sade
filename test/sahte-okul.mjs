@@ -75,8 +75,9 @@ globalThis.fetch = async (input, init = {}) => {
   if (site === 'webmail') {
     if (body.get('_action') === 'login' && right(body.get('_pass'))) return go('/roundcube/?_task=mail', open());
     if (on && u.searchParams.get('_action') === 'compose') return res(200, '<form name="form"><input name="_id" value="y1"><input name="_token" value="t"><input name="_is_html" value="0"></form><select name="_from"><option value="1" selected>Örnek</option></select><textarea name="_message"></textarea>');
-    if (on && body.get('_action') === 'send') { okul.giden.push({ konu: body.get('_subject'), metin: body.get('_message') }); return res(200, 'sent_successfully'); }
-    return on ? res(200, '<title>Webmail</title>') : res(body.get('_action') === 'login' ? 401 : 200, '<form><input name="_token" value="t"><input name="_user"><input name="_pass"></form>');
+    if (on && body.get('_action') === 'send') { okul.giden.push({ konu: body.get('_subject'), metin: body.get('_message') }); return okul.gonder ? okul.gonder() : res(200, 'sent_successfully'); }
+    if (on && okul.gonderilmis && u.searchParams.get('_action') === 'list') return res(200, JSON.stringify({ exec: `this.add_message_row(9,${JSON.stringify({ subject: okul.giden.at(-1).konu })},{"seen":1},false);` }), { 'Content-Type': 'application/json' });
+    return on ? res(200, '<title>Webmail</title><script>rcmail.set_env({"request_token":"t","mailboxes_list":["INBOX","Sent"]});</script>') : res(body.get('_action') === 'login' ? 401 : 200, '<form><input name="_token" value="t"><input name="_user"><input name="_pass"></form>');
   }
   if (u.pathname === '/main/csrf_token') return res(200, 'CSRF_TOKEN="c";');
   if (u.pathname === '/logic/api') return res(200, JSON.stringify(on ? { result: { id: 'u' }, error: null } : { result: null, error: 'Please authenticate.' }));
