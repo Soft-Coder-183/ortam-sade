@@ -724,7 +724,33 @@ tr.ac-picked td { background: var(--accent-soft); }
   border-radius: 99px; background: var(--red, var(--bad)); color: #fff; font-size: .72rem; font-weight: 700; line-height: 1; }
 .subs .nbadge, .badges .nbadge { margin-left: 8px; }
 /* Derslerim: bildirim rozeti Uzak ve Piazza etiketleriyle aynı boyda */
-.badges .nbadge { height: auto; min-width: 27px; padding: 2px 9px; border: 1.5px solid transparent; font-size: .78rem; font-weight: 700; line-height: 1.5; }
+.badges .nbadge, .bd-ayar .nbadge { height: auto; min-width: 27px; padding: 2px 9px; border: 1.5px solid transparent; font-size: .78rem; font-weight: 700; line-height: 1.5; }
+/* Rozetin dört biçimi (Hesap > Bildirimler); renkler app.js bdUygula'dan gelir */
+.nbadge.src-uzak { --bd: var(--bd-uzak-renk); --bd-ustu: var(--bd-uzak-ustu); --bd-yazi: var(--bd-uzak-yazi); }
+.nbadge.src-piazza { --bd: var(--bd-piazza-renk); --bd-ustu: var(--bd-piazza-ustu); --bd-yazi: var(--bd-piazza-yazi); }
+.nbadge .ic { width: 13px; height: 13px; flex: none; transform-origin: top center; }
+.nbadge.b1, .nbadge.b3 { gap: 5px; white-space: nowrap; background: color-mix(in srgb, var(--bd) 11%, var(--card)); color: var(--bd-yazi); border-color: color-mix(in srgb, var(--bd) 32%, var(--card)); }
+.nbadge.b2 { width: 24px; min-width: 24px; height: 24px; margin: 3px 4px; padding: 0; border: 0; background: var(--bd); color: var(--bd-ustu); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bd) 24%, transparent); }
+.nbadge.b4 { position: relative; width: 30px; min-width: 30px; height: 30px; margin: 3px 5px 0 0; padding: 0; border: 1px solid var(--line-2); border-radius: 9px; background: var(--card-2); color: var(--gray-ink); }
+.nbadge.b4 .ic { width: 16px; height: 16px; }
+.nbadge.b4 b { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; border: 2px solid var(--card); border-radius: 99px; background: var(--bd); color: var(--bd-ustu); font-size: .66rem; line-height: 14px; text-align: center; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .nbadge[data-ngo] { transition: transform .18s; } .nbadge[data-ngo]:hover { transform: scale(1.06); } .nbadge[data-ngo]:hover .ic { animation: zil .6s ease-in-out; }
+}
+@keyframes zil { 20% { transform: rotate(16deg); } 40% { transform: rotate(-14deg); } 60% { transform: rotate(10deg); } 80% { transform: rotate(-6deg); } }
+.bd-ayar { margin: 12px 0; }
+.bd-ayar > summary { cursor: pointer; font-weight: 600; } .bd-ayar > summary .ndots { margin-left: 8px; vertical-align: middle; align-items: center; }
+.bd-ornek.card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 12px 0; pointer-events: none; }
+.bd-bicim { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.bd-bicim button { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-size: .88rem; font-weight: 600; text-align: left; cursor: pointer; }
+.bd-bicim button[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--accent); }
+.bd-bicim .ndots { align-items: center; }
+.bd-renk { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0; } .bd-renk b { flex: 0 0 7em; font-size: .88rem; font-weight: 600; }
+.bd-renk button, .bd-renk input { width: 26px; height: 26px; padding: 0; border: 1px solid var(--line-2); border-radius: 50%; cursor: pointer; }
+.bd-renk button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+.bd-renk input { appearance: none; -webkit-appearance: none; overflow: hidden; border-radius: 8px; background: none; } .bd-renk input::-webkit-color-swatch-wrapper { padding: 0; } .bd-renk input::-webkit-color-swatch { border: 0; }
+@media (max-width: 560px) { .bd-bicim { grid-template-columns: minmax(0, 1fr); } .bd-renk b { flex-basis: 100%; }
+  .badges:has(.b3) .go { display: none; } .badges .ndots { margin-left: 0 !important; } .badges .nbadge.b3 { gap: 3px; padding: 2px 6px; } .badges .nbadge.b3 .ic { width: 11px; } }
 .card.news { border-left: 4px solid var(--red, var(--bad)); margin-bottom: 14px; }
 .card.news ul, .notif-list { margin: 6px 0 0; padding-left: 18px; }
 .card.news li, .notif-list li { margin: 4px 0; }
@@ -978,18 +1004,16 @@ a.seb { display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1p
 .mi .mv-banner { margin: 8px 0 0 27px; }
 .mv-banner { font-weight: 400; }
 
-/* ---------- Kaynak renkleri: Uzak (kırmızımsı turuncu), Piazza (mavi) ---------- */
-:root { --uzak: #e2583a; --pz: #255dbd; --on-src: #ffffff; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --uzak: #ff8a66; --pz: #7aa7f7; --on-src: #10141a; } }
-:root[data-theme="dark"] { --uzak: #ff8a66; --pz: #7aa7f7; --on-src: #10141a; }
+/* ---------- Kaynak renkleri: bildirim işaretleri kullanıcının seçtiği renkte (--bd-*, app.js), Piazza etiketi hep mavi ---------- */
+:root { --pz: #255dbd; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pz: #7aa7f7; } }
+:root[data-theme="dark"] { --pz: #7aa7f7; }
 .ndots { display: inline-flex; gap: 4px; margin-left: auto; }
 .subs .ndots, .badges .ndots { margin-left: 8px; }
 .ndots .nbadge { margin-left: 0; }
-.nbadge.src-uzak { background: var(--uzak); color: var(--on-src); }
-.nbadge.src-piazza { background: var(--pz); color: var(--on-src); }
 .sdot { display: inline-block; flex: none; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; vertical-align: middle; background: var(--line-2); }
-.sdot.src-uzak { background: var(--uzak); }
-.sdot.src-piazza { background: var(--pz); }
+.sdot.src-uzak { background: var(--bd-uzak-renk); }
+.sdot.src-piazza { background: var(--bd-piazza-renk); }
 .sdot.src-takvim { background: var(--accent); }
 /* Derslerim: Uzak etiketi, menüdeki Ortam işaretinin üç rengiyle (mavi, kırmızı, turuncu) sert geçişli, yavaşça dönen çerçeve. Piazza mavi. */
 .pill.src-uzak { border: 1.5px solid transparent; color: var(--ink);
@@ -1054,8 +1078,8 @@ a.seb { display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1p
 .notif-list li, .news li { display: flex; align-items: baseline; gap: 2px 6px; flex-wrap: wrap; } .news li { flex-wrap: nowrap; } .news li .sdot { flex: none; }
 /* Menüde bildirim: kaynak renginde sade noktalar (ikisi de varsa iki nokta) */
 .ndot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px var(--card); }
-.ndot.src-uzak { background: var(--uzak); }
-.ndot.src-piazza { background: var(--pz); }
+.ndot.src-uzak { background: var(--bd-uzak-renk); }
+.ndot.src-piazza { background: var(--bd-piazza-renk); }
 .ndots.plain { gap: 5px; align-items: center; }
 @media (max-width: 800px) { #nav .ndots.plain { position: absolute; top: 5px; right: calc(50% - 20px); gap: 3px; } #nav .ndot { width: 9px; height: 9px; } }
 /* Sınav tarihi: masaüstünde "KAS · PZT", telefonda ay ve gün alt alta */

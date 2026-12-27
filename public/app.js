@@ -2756,6 +2756,7 @@ const AYARLAR = [
   ['Bildirim e-postası', 'Yenilikler okul adresine de gelsin', 'mail özet', 'bildirim-posta', '[data-notif=mail]'],
   ['Sınav hatırlatmaları', 'Sınavından bir gün önce', 'final ara sınav bütünleme uyarı bildirim', 'sinav-hatirlat', '[data-notif=sinav]'],
   ['Akademik takvim hatırlatmaları', 'Kayıt, ekle-sil ve başvuru tarihleri', 'son gün uyarı bildirim', 'takvim-hatirlat', '[data-notif=takvim]'],
+  ['Bildirim rozetleri', 'Uzak ve Piazza işaretlerinin biçimi ve rengi', 'zil sayı simge renk tasarım turuncu mavi', 'rozet', '.bd-ayar'],
   ['Deneme bildirimi', 'Bildirimler çalışıyor mu?', 'test', 'bildirim-dene', '[data-notif-test]'],
   ['Pil kısıtlaması', 'Bildirimler gecikmesin', 'batarya optimizasyon izin', 'pil', '.phone-set', () => TEL],
   ['Gönderimi geciktir', 'Gönderilen postayı geri alabilme süresi', 'geri al webmail e-posta', 'wm-gecikme', '[data-wm-delay]'],
@@ -3589,13 +3590,70 @@ let lastLogin = null;            // son giriş denemesinin site sonuçları (ekr
 // Sunucu Piazza'yı 30, Uzak'ı 60 dakikada bir kontrol eder; yeni içerik Windows bildirimi ve (açıksa) e-postayla gelir.
 // Burada: menüdeki ve derslerin üzerindeki işaretler için okunmamış sayıları, Hesap'taki ayarlar.
 let notif = { items: [], unread: 0, byCourse: {}, bySource: {}, byCourseSrc: {}, settings: { toast: true, mail: true, takvim: false, sinav: true }, last: {} };
-// Kaynağa göre renkli bildirim noktaları (Uzak: kırmızımsı turuncu, Piazza: mavi); ikisi de varsa iki nokta
+// Kaynağa göre renkli bildirim noktaları (başlangıçta Uzak turuncu, Piazza mavi); ikisi de varsa iki nokta
 const SRC_LABEL = { uzak: 'Uzak', piazza: 'Piazza' };
+
+// Rozetin görünümü (Hesap > Bildirimler > "Bildirim rozetleri"): dört biçim, Uzak ve Piazza için ayrı renk. Tema gibi bu cihazda saklanır.
+const BD_BICIM = [['Zil ve sayı', 1], ['Halkalı sayı', 2], ['Zil, sayı ve site adı', 3], ['Zil düğmesi', 4]];
+const BD_RENK = {
+  uzak: [['Turuncu', '#ea580c'], ['Kırmızı', '#dc2626'], ['Amber', '#d97706'], ['Mor', '#7c3aed'], ['Zümrüt', '#059669']],
+  piazza: [['Mavi', '#2563eb'], ['İndigo', '#4f46e5'], ['Turkuaz', '#0891b2'], ['Yeşil', '#16a34a'], ['Gül', '#e11d48']],
+};
+const bdOku = () => {
+  const x = stored('bildirim-rozet', null) ?? {}, renk = s => (/^#[0-9a-f]{6}$/i.test(x[s]) ? x[s].toLowerCase() : BD_RENK[s][0][1]);
+  return { bicim: BD_BICIM.some(b => b[1] === x.bicim) ? x.bicim : 1, uzak: renk('uzak'), piazza: renk('piazza') };
+};
+const bdRozet = (s, n, bicim = bdOku().bicim, ek = '') => `<span class="nbadge b${bicim} src-${s}"${ek}>${bicim === 2 ? n
+  : bicim === 4 ? `${icon('bell')}<b>${n}</b>` : `${icon('bell')}${n}${bicim === 3 ? ` ${SRC_LABEL[s]}` : ''}`}</span>`;
+// Dolu alanlar (halka, köşe balonu, menü noktası) seçilen rengin tam kendisidir; yalnızca yazının tonu temaya göre ayarlanır (karşıtlık en az 4,5)
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const karisim = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const parlaklik = c => { const [r, g, b] = c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+const karsitlik = (a, b) => { const [x, y] = [parlaklik(a), parlaklik(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+function bdUygula() {
+  const kok = document.documentElement, kart = getComputedStyle(kok).getPropertyValue('--card').trim(), k = /^#[0-9a-f]{6}$/i.test(kart) ? rgb(kart) : [255, 255, 255];
+  const koyu = parlaklik(k) < .2, uc = koyu ? [255, 255, 255] : [0, 0, 0], a = bdOku(), css = c => `rgb(${c.map(Math.round).join(' ')})`;
+  const kay = (c, zemin) => { let t = 0; while (t < 1 && karsitlik(karisim(c, uc, t), zemin) < 4.6) t += .04; return karisim(c, uc, Math.min(t, 1)); };
+  for (const s of ['uzak', 'piazza']) {
+    const c = rgb(a[s]), zemin = karisim(k, c, .18);
+    for (const [ad, v] of [['renk', c], ['ustu', karsitlik(c, [255, 255, 255]) >= 4.5 ? [255, 255, 255] : [0, 0, 0]], ['yazi', kay(c, zemin)]]) kok.style.setProperty(`--bd-${s}-${ad}`, css(v));
+  }
+}
+const bdDers = () => `<span class="cr-name"><span class="code">BİL 214.1</span><span>Sistem Programlama</span></span>
+  <span class="badges"><span class="ndots">${bdRozet('uzak', 1)}${bdRozet('piazza', 2)}</span><span class="pill src-uzak">Uzak</span><span class="pill src-piazza">Piazza</span></span>`;
+const bdAyar = () => { const a = bdOku(); return `<details class="bd-ayar" data-keep="bd-ayar"><summary>Bildirim rozetleri <span class="ndots" data-bd-ozet>${bdRozet('uzak', 1)}${bdRozet('piazza', 2)}</span></summary>
+  <div class="card course-row bd-ornek" data-bd-ornek aria-hidden="true">${bdDers()}</div>
+  <div class="bd-bicim" role="radiogroup" aria-label="Rozet biçimi">${BD_BICIM.map(([ad, id]) =>
+    `<button type="button" role="radio" aria-checked="${id === a.bicim}" data-bd-bicim="${id}"><span>${ad}</span><span class="ndots" aria-hidden="true">${bdRozet('uzak', 2, id)}${bdRozet('piazza', 1, id)}</span></button>`).join('')}</div>
+  ${['uzak', 'piazza'].map(s => `<div class="bd-renk" role="group" aria-label="${SRC_LABEL[s]} rengi"><b>${SRC_LABEL[s]} rengi</b>${BD_RENK[s].map(([ad, h]) =>
+    `<button type="button" data-bd-renk="${s}" data-hex="${h}" aria-pressed="${h === a[s]}" aria-label="${ad}" title="${ad}" style="background:${h}"></button>`).join('')}
+    <input type="color" data-bd-ozel="${s}" value="${a[s]}" aria-label="${SRC_LABEL[s]} için başka renk" title="Başka renk"></div>`).join('')}
+  <button type="button" class="btn ghost" data-bd-sifirla>Varsayılana dön</button></details>`; };
+function bdSec(yeni) {
+  store('bildirim-rozet', yeni);
+  bdUygula();
+  const a = bdOku(), kutu = $view.querySelector('.bd-ayar');
+  if (!kutu) return;
+  kutu.querySelector('[data-bd-ozet]').innerHTML = bdRozet('uzak', 1) + bdRozet('piazza', 2);
+  kutu.querySelector('[data-bd-ornek]').innerHTML = bdDers();
+  kutu.querySelectorAll('[data-bd-bicim]').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.bdBicim === a.bicim)));
+  kutu.querySelectorAll('[data-bd-renk]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.hex === a[b.dataset.bdRenk])));
+  kutu.querySelectorAll('[data-bd-ozel]').forEach(i => { if (i.value !== a[i.dataset.bdOzel]) i.value = a[i.dataset.bdOzel]; });
+}
+$view.addEventListener('click', e => {
+  const b = e.target.closest('[data-bd-bicim], [data-bd-renk], [data-bd-sifirla]');
+  if (!b) return;
+  if (b.dataset.bdBicim) bdSec({ ...bdOku(), bicim: +b.dataset.bdBicim });
+  else if (b.dataset.bdRenk) bdSec({ ...bdOku(), [b.dataset.bdRenk]: b.dataset.hex });
+  else bdSec(null);
+});
+$view.addEventListener('input', e => { const s = e.target.dataset?.bdOzel; if (s) bdSec({ ...bdOku(), [s]: e.target.value }); });
+
 // plain: menüde sayısız renkli nokta; derslerin üzerinde sayılı rozet (course verilirse tıklanınca o dersin en yeni bildirimine gider)
 const srcDots = (counts, plain = false, course = null) => {
   const html = ['uzak', 'piazza'].filter(s => counts?.[s]).map(s => plain
     ? `<span class="ndot src-${s}" title="${counts[s]} yeni ${SRC_LABEL[s]} bildirimi"></span>`
-    : `<span class="nbadge src-${s}"${course ? ` data-ngo="${esc(course)}" data-src="${s}" role="link"` : ''} title="${counts[s]} yeni ${SRC_LABEL[s]} bildirimi${course ? ': açmak için dokun' : ''}">${counts[s]}</span>`).join('');
+    : bdRozet(s, counts[s], undefined, `${course ? ` data-ngo="${esc(course)}" data-src="${s}" role="link"` : ''} title="${counts[s]} yeni ${SRC_LABEL[s]} bildirimi${course ? ': açmak için dokun' : ''}"`)).join('');
   return html ? `<span class="ndots${plain ? ' plain' : ''}">${html}</span>` : '';
 };
 // Derslerim'deki rozet: satırın kendisi dersi açar, rozet ise doğrudan en yeni bildirimin gönderisine/etkinliğine gider
@@ -3629,6 +3687,7 @@ function notifSection() {
     <label class="check"><input type="checkbox" data-notif="sinav"${notif.settings.sinav ? ' checked' : ''}><span>Sınav hatırlatmaları <span class="muted small set-d">Sınavından bir gün önce.</span></span></label>
     <label class="check"><input type="checkbox" data-notif="takvim"${notif.settings.takvim ? ' checked' : ''}><span>Akademik takvim hatırlatmaları
       <span class="muted small set-d">Kayıt, ekle-sil ve başvuru tarihleri yaklaşınca.</span></span></label>
+    ${bdAyar()}
     ${phoneNotif()}
     <div class="set-act"><button type="button" class="btn" data-notif-check>Şimdi kontrol et</button>
       <button type="button" class="btn ghost" data-notif-test>Deneme bildirimi</button></div></div>`;
@@ -4579,6 +4638,7 @@ function applyTheme(t = getTheme()) {
   if (t === 'auto') delete root.dataset.theme; else root.dataset.theme = t;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = getComputedStyle(root).getPropertyValue('--card').trim() || '#ffffff';
+  bdUygula();
   document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.themeSet === t)));
   window.Native?.setBars(t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches));
 }
