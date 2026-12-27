@@ -34,9 +34,10 @@ import * as sinavArsivi from './sinav-arsivi.mjs';
 import * as katki from './ders-katki.mjs';
 
 const CACHE_DIR = '.cache/api';
-const CACHE_VER = 24;            // ayrıştırıcıların çıktısı değişince artır: eski kayıtlar açılışta silinir
+const CACHE_VER = 25;            // ayrıştırıcıların çıktısı değişince artır: eski kayıtlar açılışta silinir
 const STALE_AFTER = 20_000;      // varsayılan: kayıtlı veri hemen gösterilir, bu süreden eskiyse arka planda yenilenir
 // Seyrek değişen bilgiler okulun sunucusuna her açılışta sorulmaz (dakika cinsinden).
+const notlar = async () => planner.notDurumu(await ortam.notlar());        // + bu dönemin kesinleşen notları
 const STALE_MIN = { exams: 10, schedule: 30, courses: 30, course: 360, derslerim: 10, mufredat: 60, bilgilerim: 60, notlar: 10,
   ortak: 60, 'yabanci-dil': 60, odeme: 60, adres: 60, cap: 60, 'ortam-acilan': 360, 'ortam-basvuru': 10, 'etu-takvim': 1440, 'etu-fakulteler': 1440, 'etu-kadro': 1440, 'etu-kadro-bolum': 1440, 'uzak-course': 10, 'piazza-resources': 30, 'uzakydb-course': 10, ubs: 5, plan: 10,
   'ortam-duyuru': 30, 'uzakydb-ek': 360, hatirlatmalar: 360 };
@@ -69,7 +70,7 @@ const files = {
 
 // uç adı -> [site, fonksiyon]
 const routes = {
-  bilgilerim: ['ortam', ortam.bilgilerim], notlar: ['ortam', ortam.notlar], mufredat: ['ortam', ortam.mufredat],
+  bilgilerim: ['ortam', ortam.bilgilerim], notlar: ['ortam', notlar], mufredat: ['ortam', ortam.mufredat],
   ortak: ['ortam', ortam.ortak], 'yabanci-dil': ['ortam', ortam.yabanciDil], odeme: ['ortam', ortam.odeme], adres: ['ortam', ortam.adresIletisim],
   courses: ['ortam', ortam.courses], course: ['ortam', q => ortam.course(q.get('id'))], schedule: ['ortam', ortam.schedule],
   exams: ['ortam', sinavlar], cap: ['ortam', ortam.cap],
@@ -82,7 +83,7 @@ const routes = {
   'ortam-duyuru': ['ortam', ortam.notices],               // Ortam ana sayfasındaki anket ve duyuru kartları
   'uzakydb-ek': ['uzakydb', () => moodle('uzakydb').extras()],   // UZAKYDB panosu ve ön sayfasındaki ek bloklar/duyurular
   hatirlatmalar: ['etu', () => notify.deadlines()],        // Akademik takvimde yaklaşan son tarihler
-  plan: ['ubs', () => planner.plan(planMufredat, () => planOrtam('notlar', ortam.notlar), () => planOrtam('yabanci-dil', ortam.yabanciDil))],         // ortalama ve ders planı verisi (transkript + müfredat)
+  plan: ['ubs', () => planner.plan(planMufredat, () => planOrtam('notlar', notlar), () => planOrtam('yabanci-dil', ortam.yabanciDil))],         // ortalama ve ders planı verisi (transkript + müfredat)
   ubs: ['ubs', ubs.home], 'ubs-page': ['ubs', q => ubs.page(q.get('path'))],
   uzakydb: ['uzakydb', () => moodle('uzakydb').home()], uzak: ['uzak', () => moodle('uzak').home()],
   'uzak-course': ['uzak', q => moodle('uzak').course(q.get('id'))],

@@ -17,7 +17,7 @@ const NAV = [
   // Ekstralar: telefonda alt çubukta yok (Menü'de); göze çarpsın diye renkli, dönen çerçeveyle (glow)
   { id: 'ekstra', label: 'Ekstralar', short: 'Ekstralar', icon: 'star', rare: true, side: true, glow: true, items: [
     ['acilan', 'Açılan Dersler', 'book'], ['ders', 'Ders Bilgisi', 'info'], ['rezervasyon', 'Rezervasyon', 'door'], ['takvim', 'Akademik Takvim', 'calendar'], ['kadro', 'Akademik Kadro', 'users'],
-    ['yabanci-diller', 'Yabancı Diller', 'languages'], ['mevzuat', 'Mevzuat', 'scale'], ['duyurular', 'Öğrenci İşleri Duyuruları', 'megaphone'], ['cap', 'ÇAP/YAP - Başvurular', 'clipboard']] },
+    ['yabanci-diller', 'Yabancı Diller', 'languages'], ['mevzuat', 'Mevzuat', 'scale'], ['duyurular', 'Öğrenci İşleri Duyuruları', 'megaphone', 'Duyurular'], ['cap', 'ÇAP/YAP - Başvurular', 'clipboard', 'ÇAP/YAP']] },
   { id: 'ubs', label: 'UBS', short: 'UBS', icon: 'landmark', side: true },
   { id: 'uzakydb', label: 'UZAKYDB', short: 'YDB', icon: 'globe', side: true },
   { id: 'arsiv', label: 'Ders Arşivi', short: 'Arşiv', icon: 'archive', side: true },
@@ -247,36 +247,55 @@ function examRows(ranges, x) {
   return [a, Math.max(a, b)];
 }
 
-function weekGrid(schedule, perDay, exams = [], offset = 0) {
+// Akademik takvimin programda gösterilen günleri: [düzen, kısa ad, tür]. Hazırlık, yatay geçiş ve ödeme satırları gösterilmez.
+const AK_GUN = [[/derslerin.*başla/i, 'Derslerin ilk günü', 'ilk'], [/dönemi ders kayıtları/i, 'Ders kayıtları', 'kayit'], [/ekleme\s*\/\s*silme|ekle-sil/i, 'Ders ekle-sil', 'kayit'],
+  [/dersten vazgeçme/i, 'Dersten vazgeçme', 'kayit'], [/derslerin son günü/i, 'Derslerin son günü', 'ilk'], [/^dönem sonu sınavları$/i, 'Final sınavları', 'sinav'], [/^bütünleme sınavları$/i, 'Bütünleme', 'sinav']];
+function akademikGunler(cal, offset) {
+  const bas = weekStart(offset).getTime(), out = [];
+  for (const i of (cal?.tabs?.[levelTabIdx(cal)]?.terms ?? []).flatMap(t => t.items)) {
+    const g = i.start && i.end && !/hazırlık/i.test(i.what) && AK_GUN.find(x => x[0].test(i.what.trim()));
+    if (!g) continue;
+    const gun = [0, 1, 2, 3, 4, 5, 6].filter(d => { const t = new Date(bas); t.setDate(t.getDate() + d); return t.getTime() >= new Date(i.start).setHours(0, 0, 0, 0) && t.getTime() <= i.end; });
+    if (gun.length && !out.some(x => x.ad === g[1] && x.when === i.when)) out.push({ ad: g[1], tur: g[2], when: i.when, gun });
+  }
+  return out;
+}
+const akYazi = x => `<a class="ak ${x.tur}" href="#/ekstra/takvim" title="${esc(x.ad)}: ${esc(x.when)}">${esc(x.ad)}</a>`;
+
+function weekGrid(schedule, perDay, exams = [], offset = 0, ozel = []) {
   const ranges = slotRanges(schedule, exams);
-  const cols = schedule.days.map((_, d) => d).filter(d => perDay[d].length || d < 5 || exams.some(x => x.day === d));
+  const cols = schedule.days.map((_, d) => d).filter(d => perDay[d].length || d < 5 || exams.some(x => x.day === d) || (offset === 0 && d === todayIdx()));
   const isToday = d => offset === 0 && d === todayIdx();
+  const bant = ozel.map(x => ({ ...x, s: cols.filter(d => x.gun.includes(d)).map(d => cols.indexOf(d)) })).filter(x => x.s.length);
+  const R = bant.length ? 3 : 2;                         // ders saatlerinin ilk satırı: akademik günler varsa araya bir satır girer
   const head = cols.map((d, i) => { const dt = dayDate(offset, d);
     return `<div class="h ${isToday(d) ? 'today' : ''}" style="grid-column:${i + 2};grid-row:1"><span class="dn-l">${esc(schedule.days[d] ?? DAY_LONG[d])}</span><span class="dn-s">${DAY_SHORT[d]}</span><small>${dt.getDate()} ${MONTHS[dt.getMonth()]}</small>${holidayOf(dt.getTime()) ? `<small class="hol-t">${holidayOf(dt.getTime()).half ? 'Yarım gün' : 'Tatil'}</small>` : ''}</div>`; }).join('');
-  const times = ranges.map(([s], i) => `<div class="tm" style="grid-column:1;grid-row:${i + 2}">${hm(s)}</div>`).join('');
-  const lines = ranges.map((_, i) => `<div class="gl-r" style="grid-column:2/-1;grid-row:${i + 2}"></div>`).join('') +
-    cols.map((_, i) => `<div class="gl-c" style="grid-column:${i + 2};grid-row:2/span ${ranges.length}"></div>`).join('');
+  const times = ranges.map(([s], i) => `<div class="tm" style="grid-column:1;grid-row:${i + R}">${hm(s)}</div>`).join('');
+  const lines = ranges.map((_, i) => `<div class="gl-r" style="grid-column:2/-1;grid-row:${i + R}"></div>`).join('') +
+    cols.map((_, i) => `<div class="gl-c" style="grid-column:${i + 2};grid-row:${R}/span ${ranges.length}"></div>`).join('');
   const hol = cols.map((d, i) => { const h = holidayOf(dayDate(offset, d).getTime());
-    return h ? `<div class="hol-bg ${h.half ? 'half' : ''}" title="${esc(h.name)}" style="grid-column:${i + 2};grid-row:2/span ${ranges.length}"></div>` : ''; }).join('');
-  const bl = cols.map((d, i) => perDay[d].map(b => `<div class="bl ${mode(b)}" title="${esc(b.name)} · ${esc(b.instructor)}${b.inPerson ? '' : ' · çevrimiçi'}" style="grid-column:${i + 2};grid-row:${b.first + 2}/span ${b.last - b.first + 1}">
+    return h ? `<div class="hol-bg ${h.half ? 'half' : ''}" title="${esc(h.name)}" style="grid-column:${i + 2};grid-row:${R}/span ${ranges.length}"></div>` : ''; }).join('');
+  const bl = cols.map((d, i) => perDay[d].map(b => `<div class="bl ${mode(b)}" title="${esc(b.name)} · ${esc(b.instructor)}${b.inPerson ? '' : ' · çevrimiçi'}" style="grid-column:${i + 2};grid-row:${b.first + R}/span ${b.last - b.first + 1}">
       <b>${esc(b.code)}</b>${esc(b.room)}<br><small>${esc(b.name)}</small></div>`).join('')).join('');
   const ex = exams.map((x, k) => {
     if (!cols.includes(x.day)) return '';
     const [a, b] = examRows(ranges, x);
     return `<button type="button" class="bl exam" data-exam="${k}" title="Sınav: ${esc(x.code)} · ${esc(x.room || 'derslik belli değil')} — ayrıntı için tıklayın"
-      style="grid-column:${cols.indexOf(x.day) + 2};grid-row:${a + 2}/span ${b - a + 1}"><span class="exam-tag">Sınav</span><b>${esc(x.code)}</b>
+      style="grid-column:${cols.indexOf(x.day) + 2};grid-row:${a + R}/span ${b - a + 1}"><span class="exam-tag">Sınav</span><b>${esc(x.code)}</b>
       <span class="exam-room">${icon('pin')}${esc(x.room || 'Derslik ?')}</span><small>${esc(x.start)}–${esc(x.end)}</small></button>`;
   }).join('');
   // Şu anki saat çizgisi: yerini updateNow() dakikada bir ayarlar (yalnızca bu hafta ve bugün tabloda varsa).
   const tcol = offset === 0 ? cols.indexOf(todayIdx()) : -1;
   const now = `<div class="nowline" hidden></div><div class="nowline today" hidden></div><div class="nowlabel" hidden></div>`;
-  return `<div class="week card" data-slots="${ranges.map(([s, e]) => `${hm(s)}-${hm(e)}`).join(',')}" data-tcol="${tcol >= 0 ? tcol + 2 : ''}"
-    style="--cols:${cols.length};grid-template-columns:44px repeat(${cols.length},minmax(0,1fr));grid-template-rows:auto repeat(${ranges.length},30px)">${head}${times}${lines}${hol}${bl}${ex}${now}</div>`;
+  const akSatir = bant.length ? `<div class="ak-row" style="grid-column:2/-1;grid-row:2;grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${bant.map(x =>
+    `<span style="grid-column:${x.s[0] + 1}/span ${x.s.at(-1) - x.s[0] + 1}">${akYazi(x)}</span>`).join('')}</div>` : '';
+  return `<div class="week card" data-satir="${R}" data-slots="${ranges.map(([s, e]) => `${hm(s)}-${hm(e)}`).join(',')}" data-tcol="${tcol >= 0 ? tcol + 2 : ''}"
+    style="--cols:${cols.length};grid-template-columns:44px repeat(${cols.length},minmax(0,1fr));grid-template-rows:auto ${bant.length ? 'auto ' : ''}repeat(${ranges.length},30px)">${head}${akSatir}${times}${lines}${hol}${bl}${ex}${now}</div>`;
 }
 
-function agenda(schedule, perDay, exams = [], offset = 0) {
+function agenda(schedule, perDay, exams = [], offset = 0, ozel = []) {
   const t = offset === 0 ? todayIdx() : -1;
-  const has = d => perDay[d]?.length || exams.some(x => x.day === d) || holidayOf(dayDate(offset, d).getTime());
+  const has = d => perDay[d]?.length || exams.some(x => x.day === d) || ozel.some(x => x.gun.includes(d)) || holidayOf(dayDate(offset, d).getTime());
   if (state.day === null || !has(state.day) && state.day !== t) state.day = t >= 0 && has(t) ? t : [0, 1, 2, 3, 4, 5, 6].find(has) ?? Math.max(t, 0);
   const chips = DAY_SHORT.map((n, d) => has(d) || d === t
     ? `<button class="chip ${d === state.day ? 'on' : ''} ${d === t ? 'today' : ''} ${exams.some(x => x.day === d) ? 'has-exam' : ''}" data-day="${d}">${n} <small>${dayDate(offset, d).getDate()}</small></button>` : '').join('');
@@ -289,6 +308,7 @@ function agenda(schedule, perDay, exams = [], offset = 0) {
   ].sort((a, b) => a.m - b.m);
   const hd = holidayOf(dayDate(offset, state.day).getTime());
   return `<div class="agenda" data-today="${state.day === t ? 1 : ''}"><div class="day-chips">${chips}</div>${
+    ozel.some(x => x.gun.includes(state.day)) ? `<div class="ak-gun">${ozel.filter(x => x.gun.includes(state.day)).map(akYazi).join('')}</div>` : ''}${
     hd ? `<div class="msg hol-msg">${esc(holidayNote(hd))}</div>` : ''}${
     items.length ? items.map(i => i.html).join('') : hd ? '' : '<div class="msg">Bu gün ders yok.</div>'}</div>`;
 }
@@ -312,14 +332,19 @@ function weekNav(offset, exams, e) {
       <button data-week="${offset - 1}" aria-label="Önceki hafta">‹</button>
       <button data-week="0" class="${offset === 0 ? 'on' : ''}">Bu hafta</button>
       <button data-week="${offset + 1}" aria-label="Sonraki hafta">›</button></div>
-    <span class="wk-range"><b>${range}</b>${exams.length ? ` · <span class="wk-exams">${exams.length} sınav</span>` : ''}</span>${hint}</div>`;
+    <span class="wk-range"><b>${range}</b>${offset === 1 && todayIdx() === 6 ? ' · Yarın başlıyor' : ''}${exams.length ? ` · <span class="wk-exams">${exams.length} sınav</span>` : ''}</span>${hint}</div>`;
 }
 
 // Telefonda görünüm: günlük liste (varsayılan) ya da haftalık tablo; seçim bu cihazda saklanır. Masaüstünde hep tablo.
 let progView = (() => { try { return localStorage.getItem('program-gorunum') || 'gun'; } catch { return 'gun'; } })();
+let ilkHafta = 0;
 async function viewProgram(r, ctx) {
   const [s, e, cal] = await Promise.all([api('schedule'), api('exams').catch(() => null), api('etu-takvim').catch(() => null)]);
-  const offset = state.week ?? 0;
+  // Pazar günü o hafta bitmiştir (o gün sınav kalmadıysa): program sonraki haftayla açılır
+  const simdi = new Date(), dk = simdi.getHours() * 60 + simdi.getMinutes();
+  ilkHafta = todayIdx() === 6 && !weekExams(e, 0).some(x => x.day === 6 && minOf(x.end || x.start) > dk) ? 1 : 0;
+  const offset = state.week ?? ilkHafta;
+  const ozel = akademikGunler(cal, offset), sinavHaftasi = ozel.find(x => x.tur === 'sinav');
   const exams = progExams = weekExams(e, offset);
   const all = blocks(s);
   const per = classWeek(all, classPeriods(cal), offset);
@@ -336,8 +361,8 @@ async function viewProgram(r, ctx) {
   return header('Ders Programım', 'Kırmızı kenar yüz yüze, kesikli kenar çevrimiçi') +
     weekNav(offset, exams, e) + toggle +
     (newTerm ? `<div class="card msg prog-off">Bu hafta yeni dönemde. Program, yeni dönemin dersleri belli olunca onlarla oluşturulacak; şimdiki dönemin dersleri burada gösterilmez.${exams.length ? ' Sınavların aşağıda.' : ''}</div>`
-      : off ? `<div class="card msg prog-off">Bu hafta ders yok: akademik takvime göre ders dönemi dışında (sınav dönemi ya da tatil).${exams.length ? ' Sınavların aşağıda.' : ''}</div>` : '') +
-    `<div class="prog prog-${progView}${slide ? ' slide-' + slide : ''}"><div class="week-wrap">${weekGrid(s, per, exams, offset)}</div>${agenda(s, per, exams, offset)}</div>` +
+      : off ? `<div class="card msg prog-off">${sinavHaftasi ? `Bu hafta ders yok: ${sinavHaftasi.ad.toLocaleLowerCase('tr')} (${esc(sinavHaftasi.when)}).` : 'Bu hafta ders yok: akademik takvime göre ders dönemi dışında.'}${exams.length ? ' Sınavların aşağıda.' : ''}</div>` : '') +
+    `<div class="prog prog-${progView}${slide ? ' slide-' + slide : ''}"><div class="week-wrap">${weekGrid(s, per, exams, offset, ozel)}</div>${agenda(s, per, exams, offset, ozel)}</div>` +
     (wkHols.length ? `<p class="muted small">${wkHols.map(([t, h]) => `${new Date(t).getDate()} ${MONTHS[new Date(t).getMonth()]}: ${esc(holidayNote(h))}`).join(' · ')}</p>` : '') +
     `<p class="muted small">Program değişmiş olabilir; şu anki dersin yeri ya da saati farklı olabilir. Emin olmak için okulun programına bak.</p>`;
 }
@@ -391,7 +416,7 @@ document.addEventListener('touchend', e => {
   if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - s0.t > 800) return;
   const w = s0.wrap;
   if (w && w.scrollWidth > w.clientWidth + 2 && (dx < 0 ? w.scrollLeft + w.clientWidth < w.scrollWidth - 2 : w.scrollLeft > 2)) return;   // tablo daha kayabilir
-  state.week = (state.week ?? 0) + (dx < 0 ? 1 : -1);
+  state.week = (state.week ?? ilkHafta) + (dx < 0 ? 1 : -1);
   state.slide = dx < 0 ? 'l' : 'r';
   closeExamPop();
   render();
@@ -432,7 +457,7 @@ function updateNow() {
     wk.querySelectorAll('.nowline, .nowlabel').forEach(el => {
       el.hidden = !show;
       if (!show) return;
-      el.style.gridRow = String(pos.row + 2);
+      el.style.gridRow = String(pos.row + Number(wk.dataset.satir));
       el.style.marginTop = `${pos.offset}px`;
       if (el.classList.contains('today')) el.style.gridColumn = wk.dataset.tcol;
       if (el.classList.contains('nowlabel')) el.textContent = label;
@@ -861,16 +886,19 @@ async function viewNotlar() {
 
 let mufProgram = 0;
 async function viewMufredat() {
-  const m0 = await api('mufredat');
+  const [m0, nt] = await Promise.all([api('mufredat'), api('notlar').catch(() => null)]);
   const progs = m0.programs?.length ? m0.programs : [{ name: 'Ana Dal', terms: m0.terms }];
   mufProgram = Math.min(mufProgram, progs.length - 1);
   const m = { ...m0, terms: progs[mufProgram].terms };
   const progTabs = progs.length > 1 ? `<div class="tabs">${progs.map((p, i) => `<button type="button" data-muf-prog="${i}" class="${i === mufProgram ? 'on' : ''}">${esc(p.name)}</button>`).join('')}</div>` : '';
   const status = s => /alıyor/i.test(s) ? '<span class="pill warn">Bu dönem alıyor</span>' : /^Başarılı/.test(s) ? '<span class="pill ok">Başarılı</span>'
     : /Alınmadı/.test(s) ? '<span class="muted">Alınmadı</span>' : esc(s);
+  // Ortam'ın müfredatı notu geç işler: bu dönem kesinleşen not Not Görüntüleme'den yazılır (bütünlemeye kalan FF hariç; server/plan.mjs notDurumu)
+  const yeni = r => { const x = /alıyor/i.test(r.status) && nt?.buDonem?.[String(r.code).replace(/\s/g, '').toLocaleUpperCase('tr')]; return x?.kesin ? x.not : ''; };
+  const durum = g => (g === 'FF' ? '<span class="pill bad">Başarısız</span>' : /^D/.test(g) ? '<span class="pill gray">Notu girildi</span>' : '<span class="pill ok">Başarılı</span>');
   return header('Müfredat Görüntüleme', progs.length > 1 ? `${progs.length} program` : '') + identityCard(m.identity) + progTabs + m.terms.map(t => `<h2>${esc(t.term)}</h2><div class="card">${table([
     ['Kod', r => dersKod(r.code)], ['Ders', r => esc(r.name)], ['Kredi / AKTS', r => `${esc(r.credit)} / ${esc(r.ects)}`],
-    ['Not', r => gradeChip(r.grade)], ['Durum', r => status(r.status)], ['Seçmeli', r => esc(r.elective)]], t.courses)}</div>`).join('');
+    ['Not', r => gradeChip(yeni(r) || r.grade)], ['Durum', r => (yeni(r) ? durum(yeni(r)) : status(r.status))], ['Seçmeli', r => esc(r.elective)]], t.courses)}</div>`).join('');
 }
 
 // Adres ve iletişim bilgileri (Ortam): iki tablo olduğu gibi
@@ -2304,7 +2332,7 @@ async function viewUzak(r, ctx) {
   }
   const now = Date.now(), old = u.courses.filter(c => uzakBitti(c, now)), act = u.courses.filter(c => !old.includes(c));
   const row = c => `<a class="card course-row" href="#/uzak/${esc(c.id)}"><span><b>${esc(c.name)}</b> <span class="muted small">${esc(c.category)}</span></span>
-    <span class="badges">${uzakIlerleme(c)}${icon('chevron-right', 'go')}</span></a>`;
+    <span class="badges">${icon('chevron-right', 'go')}</span></a>`;
   const ev = (u.events ?? []).slice(0, 8).map(x => {
     const cm = /\/mod\//.test(x.url || '') && x.url.match(/[?&]id=(\d+)/)?.[1];
     return `<div class="mi"><a class="mi-main uz-ev" href="#/uzak/${esc(x.courseId)}${cm ? '/' + cm : ''}">${icon(MOD_ICON[x.module] || 'clock')}<span><b>${esc(x.name)}</b> <span class="muted small">${esc(x.course)}</span></span>
@@ -4591,10 +4619,10 @@ function renderNav({ group, sub }) {
   // Marka: TOBB ETÜ logosundaki üç renk (mavi, kırmızı, turuncu) küçük bir işaret olarak
   $nav.innerHTML = `<a class="brand" href="#/anasayfa"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>ETÜ Ortam<small class="beta-tag" title="Beta sürüm: hata olabilir">Beta</small></a>` + NV.map(n => {
     const href = '#/' + n.id + (n.items && !n.list ? '/' + n.items[0][0] : '');
-    const subs = n.id === group.id && n.items ? `<div class="subs">${n.items.map(([id, label, ic]) =>
-      `<a href="#/${n.id}/${id}" class="${[id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}${n.id === 'donem' && id === 'derslerim' ? srcDots(notif.bySource, true) : ''}</a>`).join('')}</div>` : '';
-    const cls = ['grp', n.id === firstBottom.id && 'push', n.side && 'side', n.id === secili && 'on', n.glow && 'glow'].filter(Boolean).join(' ');
-    return `<a href="${href}" class="${cls}"${n.id === secili ? ' aria-current="page"' : ''}>${icon(n.icon)}<span class="full">${esc(n.label)}</span><span class="short">${esc(n.short)}</span>${n.id === 'donem' ? srcDots(notif.bySource, true) : ''}</a>${subs}`;
+    const subs = n.id === group.id && n.items ? `<div class="subs">${n.items.map(([id, label, ic, kisa]) =>
+      `<a href="#/${n.id}/${id}" class="${[id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}"${kisa ? ` title="${esc(label)}"` : ''}>${ic ? icon(ic, 'sm') : ''}${esc(kisa ?? label)}${n.id === 'donem' && id === 'derslerim' ? srcDots(notif.bySource, true) : ''}</a>`).join('')}</div>` : '';
+    const cls = ['grp', n.side && 'side', n.id === secili && 'on', n.glow && 'glow'].filter(Boolean).join(' ');
+    return `${n.id === firstBottom.id ? '<span class="nav-bos"></span>' : ''}<a href="${href}" class="${cls}"${n.id === secili ? ' aria-current="page"' : ''}>${icon(n.icon)}<span class="full">${esc(n.label)}</span><span class="short">${esc(n.short)}</span>${n.id === 'donem' ? srcDots(notif.bySource, true) : ''}</a>${subs}`;
   }).join('') + srvStateHtml() + GLOW_DEFS +
     // Telefon: alt çubuğa sığmayan bölümler yan çekmecede
     `<button type="button" class="grp menu-btn${group.side ? ' on' : ''}" data-drawer aria-expanded="false" aria-controls="drawer">${icon('menu')}<span class="short">Menü</span></button>

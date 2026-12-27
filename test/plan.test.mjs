@@ -69,3 +69,13 @@ test('ders veri seti: kod yazımları, laboratuvar, açılma beklentisi, seçmel
   for (const b of dersler.veri().bolumler) for (const s of b.surumler) for (const d of s.donemler) for (const [k] of d[2]) assert.ok(dersler.secmeliYeri(k) || dersler.veri().dersler[k], `${b.ad}: ${k}`);
   assert.ok(dersler.adaylar(dersler.bolum('Makine Mühendisliği', '2026-2027 Güz'), 'ÜSD')[0].tahmini);
 });
+
+test('müfredat için bu dönemin notları: kesinleşen ayrılır, FF bütünleme bitene kadar ve E kesin değildir', async () => {
+  const { notDurumu } = await import('../server/plan.mjs');
+  const n = { liste: [{ term: '2025-2026 Bahar', courses: [{ code: 'BİL 211', grade: 'AA' }] },
+    { term: '2026-2027 Güz', courses: [{ code: 'MAT 202', grade: 'dc' }, { code: 'MAT 102', grade: 'FF' }, { code: 'BİL 214', grade: 'E' }, { code: 'PSİ 103', grade: '' }] }] };
+  assert.deepEqual(notDurumu(n, Date.parse('2026-12-27')).buDonem, { MAT202: { not: 'DC', kesin: true }, MAT102: { not: 'FF', kesin: false }, 'BİL214': { not: 'E', kesin: false } });
+  assert.equal(notDurumu(n, Date.parse('2027-01-07')).buDonem.MAT102.kesin, true);
+  assert.deepEqual(notDurumu({ liste: [] }).buDonem, {});
+  assert.deepEqual(notDurumu(null).buDonem, {});
+});

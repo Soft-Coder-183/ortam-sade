@@ -64,7 +64,7 @@ b, strong { font-weight: 650; }
 
 /* gezinme: sakin, beyaz kenar çubuğu; seçili öğe mavi zemin + solda mavi çizgi */
 #nav { position: fixed; inset: 0 auto 0 0; width: var(--nav-w); background: var(--card); border-right: 1px solid var(--line); padding: 18px 12px 14px;
-  display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+  display: flex; flex-direction: column; gap: 2px; overflow-y: auto; scrollbar-width: thin; }
 #nav a.brand { display: flex; align-items: center; gap: 10px; padding: 2px 12px 18px; font-size: 1.15rem; font-weight: 750; letter-spacing: -.01em; color: var(--ink); text-decoration: none; }
 .brand .mark { display: inline-flex; gap: 2px; height: 18px; align-items: stretch; }
 .brand .mark i { width: 5px; border-radius: 2px; background: #1b449c; }
@@ -73,7 +73,7 @@ b, strong { font-weight: 650; }
 #nav a.grp:hover { background: var(--card-2); color: var(--ink); }
 #nav a.grp .ic { width: 19px; height: 19px; }
 #nav a.grp.on { background: var(--accent-soft); color: var(--accent); font-weight: 650; box-shadow: inset 3px 0 0 var(--accent); }
-#nav .subs { display: flex; flex-direction: column; margin: 2px 0 8px 21px; padding-left: 10px; border-left: 1px solid var(--line-2); }
+#nav .subs { display: flex; flex-direction: column; margin: 2px 0 16px 21px; padding-left: 10px; border-left: 1px solid var(--line-2); }
 #nav .subs a { padding: 6px 10px; border-radius: 7px; font-size: .88rem; font-weight: 500; color: var(--muted); text-decoration: none; }
 #nav .subs a:hover { color: var(--ink); background: var(--card-2); }
 #nav .subs a.on { color: var(--accent); font-weight: 650; background: none; }
@@ -409,7 +409,8 @@ a.mlink { color: var(--accent); }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
 
 /* Hesap */
-#nav a.push { margin-top: auto; }
+/* Alt grup dibe yaslanır; menü taşınca da üstünde boşluk kalır */
+#nav .nav-bos { flex: 1 0 22px; } @media (max-width: 800px) { #nav .nav-bos { display: none; } }
 .acct { display: grid; gap: 14px; max-width: 440px; }
 .acct label { display: grid; gap: 5px; font-weight: 600; font-size: .9rem; }
 .acct label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
@@ -465,6 +466,13 @@ a.mlink { color: var(--accent); }
   position: relative; z-index: 0; pointer-events: none; }
 .week .bl { position: relative; z-index: 1; }
 /* Tablo çizgileri: satır başında yatay, gün sütunlarının solunda dikey */
+/* Akademik günler (ilk ders günü, kayıt, ekle-sil, vazgeçme, final, bütünleme): gün başlığının altında şerit, telefonda günün üstünde */
+.ak-row { display: grid; gap: 3px 4px; grid-auto-flow: row dense; padding-bottom: 5px; } .ak-row > span { min-width: 0; }
+.ak { display: block; padding: 3px 8px; border-radius: 6px; font-size: .74rem; font-weight: 650; line-height: 1.35; text-align: center; text-decoration: none; background: var(--accent-soft); color: var(--accent); }
+.ak:hover { filter: brightness(.97); text-decoration: underline; }
+.ak.sinav { background: var(--red-soft); color: var(--red); } .ak.kayit { background: var(--orange-soft); color: var(--orange-ink); }
+.ak-gun { display: grid; gap: 6px; margin: 0 0 10px; } .ak-gun .ak { padding: 9px 12px; font-size: .86rem; text-align: left; }
+@media (max-width: 800px) { .ak-row .ak { padding: 2px 0; font-size: .58rem; letter-spacing: -.01em; } }
 .week .gl-r { border-top: 1px solid var(--line-2); margin: 0 0 0 -2px; pointer-events: none; }
 .week .gl-c { border-left: 1px solid var(--line-2); margin: -2px 0 -2px -2px; pointer-events: none; }
 .week .nowline.today { opacity: 1; border-top-width: 2px; z-index: 2; }

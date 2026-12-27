@@ -39,6 +39,17 @@ export function ortamNotlari(notlar, donem, kodlar) {
   return Object.fromEntries((t?.courses ?? []).filter(c => norm(c.grade)).map(c => [duz(c.code), norm(c.grade).toLocaleUpperCase('tr')]));
 }
 
+// Not Görüntüleme'nin en yeni dönemindeki notlar, Müfredat ekranı için: { "BİL214": { not, kesin } }. Bütünleme bitene kadar FF, bir de E kesin değildir.
+export function notDurumu(notlar, now = Date.now()) {
+  const sira = t => { const k = dersler.donemAnahtari(t.term ?? ''); return k ? dersler.donemSirasi(k) : -1; };
+  const t = (notlar?.liste ?? []).reduce((a, b) => (!a || sira(b) > sira(a) ? b : a), null), son = donemSonu(t?.term);
+  const buDonem = Object.fromEntries((t?.courses ?? []).filter(c => norm(c.grade)).map(c => {
+    const g = norm(c.grade).toLocaleUpperCase('tr');
+    return [duz(c.code), { not: g, kesin: GRADES.has(g) && (g !== 'FF' || !son || now >= son.but) }];
+  }));
+  return { ...notlar, buDonem };
+}
+
 const TRANSCRIPT = '/Ogrenci/Ogr0204/Default.aspx?lang=tr-TR';
 // mufredat: api.mjs kayıtlı müfredatı da verebilen kendi işlevini geçirir (Ortam oturumu telefonda çoğu zaman kapalıdır)
 // notlar, dil: Ortam'dan kayıtlı ya da taze veri; alınamazsa plan yine gelir.
