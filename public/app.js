@@ -2381,7 +2381,10 @@ function dbDagilim(d) {
   return `<div class="db-h" role="img" aria-label="Not dağılımı: ${d.map((n, i) => `${DB_HARF[i]} ${n}`).join(', ')}">${d.map((n, i) =>
     `<span title="${DB_HARF[i]}: ${n} öğrenci"><small>${n}</small><i style="height:${n ? Math.max(3, Math.round(n / en * 34)) : 1}px"></i><small class="muted">${DB_HARF[i]}</small></span>`).join('')}</div>`;
 }
-const dbDonem = t => `<li><div class="db-d"><b>${esc(t.ad)}</b>${t.hocalar.length ? `<span class="db-hoca">${esc(t.hocalar.join(', '))}</span>` : ''}${t.ort ? `<span class="pill gray" title="Geçme ortalaması">Ort. ${esc(dbOrt(t.ort))}</span>` : ''}${t.n ? `<span class="muted small">${t.n[0] === t.n[1] ? t.n[0] : t.n.join('–')} öğrenci</span>` : ''}${t.s ? `<span class="muted small">${t.s} şube</span>` : ''}</div>${t.d ? dbDagilim(t.d) : ''}</li>`;
+const DB_SISTEM = { K: 'Katalog', D: 'Düzenlenmiş katalog', C: 'Çan' }, dbSayi = n => String(n).replace('.', ','), dbAralik = l => [...new Set(l)].map(dbSayi).join('–');
+// Harf sınırları: öğrencilerin bildirdiği, kesin değildir
+const dbHarf = t => (!t.K && !t.a && !t.p ? '' : `<p class="db-s small">${[t.K && `<b>${DB_SISTEM[t.K]}</b>`, t.a && `AA sınırı yaklaşık ${dbAralik(t.a)}`, ...Object.entries(t.p ?? {}).map(([h, l]) => `${esc(h)}: ${dbAralik(l)}`)].filter(Boolean).map(x => `<span>${x}</span>`).join('')}</p>`);
+const dbDonem = t => `<li><div class="db-d"><b>${esc(t.ad)}</b>${t.hocalar.length ? `<span class="db-hoca">${esc(t.hocalar.join(', '))}</span>` : ''}${t.ort ? `<span class="pill gray" title="Geçme ortalaması">Ort. ${esc(dbOrt(t.ort))}</span>` : ''}${t.n ? `<span class="muted small">${t.n[0] === t.n[1] ? t.n[0] : t.n.join('–')} öğrenci</span>` : ''}${t.s ? `<span class="muted small">${t.s} şube</span>` : ''}</div>${dbHarf(t)}${t.d ? dbDagilim(t.d) : ''}</li>`;
 function dbMufredat(d) {
   const z = new Map(), s = new Map(), ekle = (m, k, v) => m.set(k, [...new Set([...(m.get(k) ?? []), v])]);
   for (const x of d.zorunlu) ekle(z, `${x.yil}. ${x.mevsim === 'N' ? 'sınıf' : `yıl ${DB_MEVSIM[x.mevsim]}`}${x.eski ? ' (eski müfredat)' : ''}`, x.bolum);
@@ -2411,18 +2414,18 @@ async function viewDersSayfa(kod) {
     (satir.length || d.icerik ? `<div class="card">${satir.length ? `<dl class="db-kv">${satir.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}${d.icerik ? `<p class="db-i">${esc(d.icerik)}</p>` : ''}</div>` : '') +
     `<h2>Ne zaman açılır?</h2><div class="card"><dl class="db-kv">${Object.entries(DB_MEVSIM).map(([m, ad]) => { const x = d.durum[m], [l, c] = DB_DURUM[x.s]; return `<div><dt>${ad}</dt><dd><span class="pill ${c}">${l}</span>${x.s === '?' ? '' : ` <span class="muted small">${esc(x.neden)}</span>`}</dd></div>`; }).join('')}</dl></div>
     <h2>Açıldığı dönemler</h2>${donemler.length ? `<div class="card"><ul class="db-t">${ilk.map(dbDonem).join('')}</ul>${kalan.length ? `<details data-keep="db-eski"><summary>Daha eski ${kalan.length} dönem</summary><ul class="db-t">${kalan.map(dbDonem).join('')}</ul></details>` : ''}</div>
-      <p class="muted small">Listede olmayan dönem, ders o dönem açılmadı demek değildir. Hocası yazmıyorsa bilinmiyordur.</p>` : `<div class="card msg">Bu dersin açıldığı dönemler henüz bilinmiyor.</div>`}` +
+      <p class="muted small">Listede olmayan dönem, ders o dönem açılmadı demek değildir. Hocası yazmıyorsa bilinmiyordur.${donemler.some(t => t.K || t.a || t.p) ? ' Harf sınırları öğrencilerin bildirdiği puanlardır, kesin değildir.' : ''}</p>` : `<div class="card msg">Bu dersin açıldığı dönemler henüz bilinmiyor.</div>`}` +
     dbMufredat(d) +
     `<p class="muted small db-not">Bilgiler okulun sitesindeki müfredat ve bölüm çizelgelerinden, dönem ders programından, Ders Arşivi'nden${hasAccount ? ' ve Ortam\'da açtığın ders sayfalarından' : ''} derlendi; kesin değildir, bölüm değiştirebilir. Veri tarihi: ${fmtDay(d.guncel)}.${d.kaynak ? ` Çizelge: ${/^https:/.test(d.kaynak.adres) ? `<a href="${esc(d.kaynak.adres)}" target="_blank" rel="noopener">${esc(d.kaynak.ad)}</a>` : esc(d.kaynak.ad)} (${esc(d.kaynak.tarih)}).` : ''}</p>`;
 }
 
 // ---------- Ders Bilgisi > Bilgi gönder ----------
-// Satırlar: { kod, yil, m: G/B/Y, h: hocalar (virgüllü), ort, d: [8 sayı], n: öğrenci ("40-60"), s: şube, A/T: asıl/tekrar dönemi, not, o: Ortam'dan }. Gidecek metni sunucu hazırlar ve önce burada gösterilir;
+// Satırlar: { kod, yil, m: G/B/Y, h: hocalar (virgüllü), ort, d: [8 sayı], n: öğrenci ("40-60"), s: şube, A/T: asıl/tekrar dönemi, K: harf sistemi, a: AA sınırı, p/hf: puanı ve harfi, not, o: Ortam'dan }. Gidecek metni sunucu hazırlar ve önce burada gösterilir;
 // "Gönder"e basınca okul postasından geliştiriciye gider (POST /api/ders-katki). Yazılanlar uygulama kapanana kadar kalır.
-const dgBos = (kod = '') => ({ kod, yil: '', m: '', h: '', ort: '', d: Array(8).fill(''), n: '', s: '', A: '', T: '', not: '' });
+const dgBos = (kod = '') => ({ kod, yil: '', m: '', h: '', ort: '', d: Array(8).fill(''), n: '', s: '', A: '', T: '', K: '', a: '', p: '', hf: '', not: '' });
 let dg = { satirlar: [], acik: 0, metin: null };
-const dgDolu = s => s.yil || s.m || s.h || s.ort || s.not || s.n || s.s || s.A || s.T || s.d.some(Boolean);
-const dgGovde = onizle => ({ onizle, satirlar: dg.satirlar.map(s => ({ kod: s.kod, donem: s.yil && s.m ? s.yil + s.m : '', h: s.h, ort: s.ort, d: s.d, n: s.n, s: s.s, A: s.A, T: s.T, not: s.not, o: !!s.o })) });
+const dgDolu = s => s.yil || s.m || s.h || s.ort || s.not || s.n || s.s || s.A || s.T || s.K || s.a || s.p || s.hf || s.d.some(Boolean);
+const dgGovde = onizle => ({ onizle, satirlar: dg.satirlar.map(s => ({ kod: s.kod, donem: s.yil && s.m ? s.yil + s.m : '', h: s.h, ort: s.ort, d: s.d, n: s.n, s: s.s, A: s.A, T: s.T, K: s.K, a: s.a, p: s.p, hf: s.hf, not: s.not, o: !!s.o })) });
 function viewDersGonder(kod) {
   if (kod) {
     const i = dg.satirlar.findIndex(s => !dgDolu(s));                    // ders sayfasından gelindi: boş satır o dersle açılır
@@ -2438,7 +2441,7 @@ function viewDersGonder(kod) {
       <div class="row dg-alt"><button type="button" class="btn" data-dg-ekle>+ Satır ekle</button><button type="submit" class="btn primary">${icon('eye')}Önizle</button></div></form>
     <div id="dg-out" aria-live="polite">${dgOnizleme()}</div>`;
 }
-const dgOzet = s => [s.yil && s.m ? `${s.yil}-${+s.yil + 1} ${DB_MEVSIM[s.m]}` : !s.A && !s.T && 'dönem seçilmedi', s.h, s.ort && `ort. ${String(s.ort).replace('.', ',')}`, s.d.some(Boolean) && 'not dağılımı', s.n && `${s.n} öğrenci`, s.s && `${s.s} şube`, s.A && `asıl ${DB_MEVSIM[s.A]}`, s.T && `tekrar ${DB_MEVSIM[s.T]}`, s.not && 'not'].filter(Boolean).join(' · ');
+const dgOzet = s => [s.yil && s.m ? `${s.yil}-${+s.yil + 1} ${DB_MEVSIM[s.m]}` : !s.A && !s.T && 'dönem seçilmedi', s.h, s.ort && `ort. ${String(s.ort).replace('.', ',')}`, s.d.some(Boolean) && 'not dağılımı', s.n && `${s.n} öğrenci`, s.s && `${s.s} şube`, s.A && `asıl ${DB_MEVSIM[s.A]}`, s.T && `tekrar ${DB_MEVSIM[s.T]}`, s.K && DB_SISTEM[s.K].toLocaleLowerCase('tr'), s.a && `AA sınırı ${s.a}`, s.p && s.hf && `${s.p} ile ${s.hf}`, s.not && 'not'].filter(Boolean).join(' · ');
 function dgListe() {
   const yil = new Date().getFullYear(), sec = (v, l) => l.map(([k, t]) => `<option value="${k}"${String(v) === String(k) ? ' selected' : ''}>${t}</option>`).join('');
   return dg.satirlar.map((s, i) => `<div class="card dg-row" data-dg="${i}"><details${i === dg.acik ? ' open' : ''}><summary><b>${esc(s.kod || 'Yeni ders')}</b> <span class="muted small">${esc(dgOzet(s))}</span></summary>
@@ -2453,6 +2456,10 @@ function dgListe() {
       <div class="dg-f"><label for="dg-a${i}">Asıl dönemi</label><select id="dg-a${i}" data-dg-a="A">${sec(s.A, [['', 'Bilmiyorum'], ...Object.entries(DB_MEVSIM)])}</select></div>
       <div class="dg-f"><label for="dg-t${i}">Tekrar dönemi</label><select id="dg-t${i}" data-dg-a="T">${sec(s.T, [['', 'Bilmiyorum'], ...Object.entries(DB_MEVSIM)])}</select></div>
       <fieldset class="dg-f dg-tam"><legend>Not dağılımı <span class="muted">(öğrenci sayısı)</span></legend><div class="dg-n">${DB_HARF.map((h, k) => `<label>${h}<input data-dg-d="${k}" value="${esc(s.d[k])}" inputmode="numeric" maxlength="4" autocomplete="off"></label>`).join('')}</div></fieldset>
+      <div class="dg-f"><label for="dg-c${i}">Harf sistemi</label><select id="dg-c${i}" data-dg-a="K">${sec(s.K, [['', 'Bilmiyorum'], ...Object.entries(DB_SISTEM)])}</select></div>
+      <div class="dg-f"><label for="dg-b${i}">AA sınırı <span class="muted">(tahmini, 100 üzerinden)</span></label><input id="dg-b${i}" data-dg-a="a" value="${esc(s.a)}" inputmode="decimal" placeholder="85" autocomplete="off" maxlength="6"></div>
+      <div class="dg-f dg-tam"><label for="dg-p${i}">Senin puanın ve harfin <span class="muted">(100 üzerinden)</span></label><div class="dg-2"><input id="dg-p${i}" data-dg-a="p" value="${esc(s.p)}" inputmode="decimal" placeholder="72,5" autocomplete="off" maxlength="6">
+        <select data-dg-a="hf" aria-label="Aldığın harf">${sec(s.hf, [['', 'Harf'], ...DB_HARF.map(h => [h, h])])}</select></div><p class="muted small">Herkese açık veride adın olmaz, yalnızca harflerin puan aralığı görünür. Geliştirici gönderdiğin postada görür.</p></div>
       <div class="dg-f dg-tam"><label for="dg-n${i}">Kredi, önkoşul düzeltmesi ya da not</label><textarea id="dg-n${i}" data-dg-a="not" rows="2" maxlength="500">${esc(s.not)}</textarea></div>
     </div></details><button type="button" class="dg-x" data-dg-sil aria-label="${esc(s.kod || 'Bu')} satırını sil" title="Satırı sil">×</button></div>`).join('');
 }
@@ -2528,7 +2535,7 @@ $view.addEventListener('click', async e => {
     ortamdan.disabled = false;
     if (!r?.ok) { out.innerHTML = r?.status === 401 ? loginGate(j.site, j.siteName, true) : `<p class="fb-err">${esc(j.error || 'Alınamadı')}</p>`; return; }
     const mevcut = new Set(dg.satirlar.map(s => courseKey(s.kod) + s.yil + s.m));
-    const yeni = j.satirlar.map(x => ({ kod: x.kod, yil: x.donem.slice(0, 4), m: x.donem[4], h: x.h.join(', '), ort: x.ort == null ? '' : String(x.ort).replace('.', ','), d: x.d ? x.d.map(String) : Array(8).fill(''), n: '', s: '', A: '', T: '', not: '', o: true }))
+    const yeni = j.satirlar.map(x => ({ kod: x.kod, yil: x.donem.slice(0, 4), m: x.donem[4], h: x.h.join(', '), ort: x.ort == null ? '' : String(x.ort).replace('.', ','), d: x.d ? x.d.map(String) : Array(8).fill(''), n: '', s: '', A: '', T: '', K: '', a: '', p: '', hf: '', not: '', o: true }))
       .filter(s => !mevcut.has(courseKey(s.kod) + s.yil + s.m));
     dg.satirlar = [...dg.satirlar.filter(dgDolu), ...yeni];
     if (!dg.satirlar.length) dg.satirlar.push(dgBos());

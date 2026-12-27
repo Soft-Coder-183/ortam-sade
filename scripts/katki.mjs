@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as dersler from '../server/dersler.mjs';
 import * as program from '../server/program.mjs';
-import { coz } from '../server/ders-katki.mjs';
+import { coz, SISTEM } from '../server/ders-katki.mjs';
 import { HARFLER, hocaEkle } from '../server/ders-gecmisi.mjs';
 
 const KATSAYI = [4, 3.5, 3, 2.5, 2, 1.5, 1], topla = l => l.reduce((a, b) => a + b, 0), ayni = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -21,6 +21,15 @@ function ortTutar(ort, d) {
   if (!gecen) return true;
   const g = topla(d.slice(0, 7).map((n, i) => n * KATSAYI[i])) / gecen, o = typeof ort === 'number' ? ort : KATSAYI[HARFLER.indexOf(ort)] ?? 0;
   return Math.abs(g - o) <= 0.75;
+}
+
+// Harf başına en düşük ve en yüksek puan ({ BB: [72, 78] }) birbiriyle ve AA sınırıyla tutarlı mı? Dönen: neden ya da null
+function harfCelisir(p, a) {
+  const l = HARFLER.filter(h => p?.[h]);
+  for (let i = 1; i < l.length; i++) if (p[l[i]][1] >= p[l[i - 1]][0]) return `${p[l[i]][1]} ile ${l[i]}, ${p[l[i - 1]][0]} ile ${l[i - 1]} alınmış`;
+  if (a && p?.AA && p.AA[0] < a[0]) return `AA sınırı ${a.join('-')} denmiş, ${p.AA[0]} ile AA alınmış`;
+  const alt = l.find(h => h !== 'AA');
+  return a && alt && p[alt][1] >= a[1] ? `AA sınırı ${a.join('-')} denmiş, ${p[alt][1]} ile ${alt} alınmış` : null;
 }
 
 // katki yerinde değişir. Dönen: { eklenen: [], ayni: sayı, bekleyen: [] }
@@ -81,7 +90,26 @@ export function birlestir(katki, satirlar, { onayla = new Set() } = {}) {
       else if (!zorla && (e.s || sube)) tut(`şube sayısı ${x.s} denmiş, bizde ${e.s ?? sube}`);
       else { e.s = x.s; ekle(`${x.s} şube`); }
     }
-    const veriVar = x.h.length || x.d || x.ort !== null || x.n || x.s;
+    if (x.K) {
+      if (e.K === x.K) r.ayni++;
+      else if (!zorla && e.K) tut(`harf sistemi ${SISTEM[x.K]} denmiş, bizde ${SISTEM[e.K]}`);
+      else { e.K = x.K; ekle(`harf sistemi ${SISTEM[x.K]}`); }
+    }
+    if (x.a !== null) {                                       // tahmin: yakın olanlar aralık olur
+      const y = e.a && !zorla ? [Math.min(e.a[0], x.a), Math.max(e.a[1], x.a)] : [x.a, x.a], c = !zorla && harfCelisir(e.p, y);
+      if (ayni(y, e.a)) r.ayni++;
+      else if (!zorla && x.a < 40) tut(`AA sınırı ${x.a}`);
+      else if (!zorla && y[1] - y[0] > 6) tut(`AA sınırı çelişiyor: gelen ${x.a}, bizde ${e.a.join('-')}`);
+      else if (c) tut(c);
+      else { e.a = y; ekle(`AA sınırı ${x.a}`); }
+    }
+    if (x.hf) {                                               // tek tek puan saklanmaz, harfin aralığı genişler
+      const b = e.p?.[x.hf], y = { ...e.p, [x.hf]: b ? [Math.min(b[0], x.p), Math.max(b[1], x.p)] : [x.p, x.p] }, c = !zorla && harfCelisir(y, e.a);
+      if (ayni(y, e.p)) r.ayni++;
+      else if (c) tut(c);
+      else { e.p = Object.fromEntries(HARFLER.filter(h => y[h]).map(h => [h, y[h]])); ekle(`${x.hf} aralığı ${[...new Set(y[x.hf])].join('-')}`); }
+    }
+    const veriVar = x.h.length || x.d || x.ort !== null || x.n || x.s || x.K || x.a !== null || x.hf;
     if (JSON.stringify(e) !== once) (katki[k] ??= {})[don] = e;
     else if (yeniDonem && !veriVar) { (katki[k] ??= {})[don] = {}; ekle('bu dönem açılmış'); }
     else if (!veriVar) r.ayni++;

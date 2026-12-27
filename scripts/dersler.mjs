@@ -6,7 +6,8 @@
 //   dersler:   { "BİL 331": { n: ad, k: kredi, a: AKTS, o: önkoşul, i: içerik, l: 1 (lisansüstü), b: [bölümler] (yalnızca ders-verisi'nden gelen derste) } }
 //   acildi:    { "BİL 331": { "2026G": [hocalar] } }          dönem anahtarı: öğretim yılının ilk yılı + G/B/Y (2025B = 2025-2026 Bahar)
 //   cizelge:   { "BİL 331": { G: 'T', B: 'A', kaynak: 0 } }   A: her yıl, T: tekrar olarak, O: gerek görülürse
-//   gecmis:    { "BİL 211": { "2025B": { ort, d: [AA…FF sayıları], n: [öğrenci en az, en çok], s: şube } } }   data/ders-katki.json'dan (scripts/katki.mjs)
+//   gecmis:    { "BİL 211": { "2025B": { ort, d: [AA…FF sayıları], n: [öğrenci en az, en çok], s: şube,
+//               K: harf sistemi (K katalog, D düzenlenmiş katalog, C çan), a: [AA'nın tahmini alt sınırı en az, en çok], p: { BB: [en düşük, en yüksek puan] } } } }   data/ders-katki.json'dan (scripts/katki.mjs)
 //   asil:      { "BİL 211": { A: 'B', T: 'G' } }   kullanıcıların bildirdiği asıl ve tekrar dönemi
 //   bolumler:  [{ id, ad, on: ders kodu öneki, fakulte, surumler: [{ ad, donemler: [[yıl, G/B/Y, [[kod, ad, kredi, AKTS]]]], havuz: [{ tip, ad, dersler }] }], kurallar: [] }]
 import * as cheerio from 'cheerio';
@@ -307,11 +308,11 @@ for (const [c, d] of Object.entries(dersler)) if (/^(ALM|ARP|CIN|FRA|İSP|ITA|JA
 
 // Kullanıcıların gönderdiği bilgiler (scripts/katki.mjs denetleyip ekler):
 // { "BİL 211": { "2025B": { h: [hocalar], ort: geçme ortalaması, d: [AA, BA, BB, CB, CC, DC, DD, FF sayıları] } } }
-const gecmis = {}, asil = {};
+const gecmis = {}, asil = {}, GECMIS = ['ort', 'd', 'n', 's', 'K', 'a', 'p'];
 for (const [c, dl] of Object.entries(oku('ders-katki.json'))) if (kod(c)) for (const [don, b] of Object.entries(dl)) {
   if (don === '_') { asil[kod(c)] = b; continue; }
   ac(kod(c), don, b.h ?? []);
-  if (b.ort || b.d || b.n || b.s) (gecmis[kod(c)] ??= {})[don] = Object.fromEntries(['ort', 'd', 'n', 's'].filter(k => b[k]).map(k => [k, b[k]]));
+  if (GECMIS.some(k => b[k])) (gecmis[kod(c)] ??= {})[don] = Object.fromEntries(GECMIS.filter(k => b[k]).map(k => [k, b[k]]));
 }
 
 const cizelge = {};

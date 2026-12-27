@@ -134,6 +134,19 @@ test('gelen bilgi: yinelenen atılır, çelişen ve yanlış olan bekletilir', (
   assert.equal(birlestir(k, [satir({ ...b, h: 'Yeni Hoca' })], { onayla: new Set(['BİL 211']) }).eklenen.length, 1);   // elle onay
 });
 
+test('harf sınırları: gidiş dönüş, aralık, çelişki', () => {
+  const m = hazirla([{ kod: 'BİL 211', donem: '2023B', K: 'D', a: '84,5', p: '72,5', hf: 'BB' }]);
+  assert.match(m.metin, /harf sistemi: düzenlenmiş katalog \| AA sınırı: 84,5 \| puan ve harf: 72,5 BB/);
+  assert.deepEqual(coz(m.metin), { satirlar: m.satirlar, bozuk: [] });
+  for (const [x, re] of [[{ a: '101' }, /AA sınırı 0 ile 100/], [{ p: '70' }, /birlikte/], [{ hf: 'BB' }, /birlikte/], [{ p: '70', hf: 'ZZ' }, /harf geçersiz/], [{ K: 'X' }, /harf sistemi/]]) assert.throws(() => hazirla([{ kod: 'BİL 211', donem: '2023B', ...x }]), re);
+  const k = {}, al = x => birlestir(k, [satir({ kod: 'BİL 211', donem: '2023B', ...x })]), e = () => k['BİL 211']['2023B'];
+  al({ K: 'C', a: '85', p: '72', hf: 'BB' }); al({ a: '88', p: '78', hf: 'BB' }); al({ p: '90', hf: 'AA' }); al({ p: '0', hf: 'FF' });
+  assert.deepEqual(e(), { K: 'C', a: [85, 88], p: { AA: [90, 90], BB: [72, 78], FF: [0, 0] } });
+  const once = JSON.stringify(k);
+  for (const [x, re] of [[{ K: 'K' }, /çan/], [{ a: '70' }, /çelişiyor/], [{ p: '75', hf: 'CB' }, /alınmış/], [{ p: '80', hf: 'AA' }, /AA sınırı/], [{ p: '89', hf: 'BA' }, /AA sınırı/]]) { assert.match(al(x).bekleyen.join(), re); assert.equal(JSON.stringify(k), once); }
+  assert.equal(al({ p: '75', hf: 'BB' }).ayni, 1);
+});
+
 test('dönem programı: eksik dersler var, derslik yok', async () => {
   const p = (await import('../server/program.mjs')).get(), k = new Set(p.courses.map(c => c.c));
   for (const c of ['YAP 495', 'GİT 221', 'BİL 264']) assert.ok(k.has(c), c);
