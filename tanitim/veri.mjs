@@ -202,22 +202,48 @@ const GONDERILER = {
     ['p214f', 47, 'question', 'valgrind çıktısında "still reachable" uyarısı', 'Program bitince still reachable: 72 bytes uyarısı alıyorum, puan kırılır mı?', 60 * 120, false, false, 'Öğrenci'],
   ],
 };
-const gonderiler = nid => (GONDERILER[nid] ?? [
+// Yazanlar (uydurma): dersin hocası, bir asistan, öğrenciler. Demoda yazılanlar yalnızca bellekte (d.pz) durur, hiçbir yere gitmez.
+const PZ_HOCA = { pz214: 'Zeynep Aras', pz212: 'Emre Tuna', pz265: 'Burak Şen' };
+const yazar = (nid, role, who) => ({ role, who: who ?? (role === 'Ders hocası' ? PZ_HOCA[nid] ?? 'Selin Karaca' : role === 'Ders asistanı' ? 'Onur Tekin' : 'Deniz Yalçın') });
+const pzYazma = nid => ({ kod: PIAZZA.find(p => p.id === nid)?.code ?? '', klasorler: ['genel', 'ödev', 'laboratuvar', 'sınav'], anonim: true,
+  ...Object.fromEntries(['gonderi', 'tartisma', 'cevap', 'begeni'].map(k => [k, PIAZZA.find(p => p.id === nid)?.active !== false])) });
+const gonderiler = (nid, d) => (GONDERILER[nid] ?? [
   ['g1', 34, 'note', 'Ara sınav yerleri', 'Sınav derslikleri Ortam\'da duyurulacak.', 60 * 20, false, true, 'Ders hocası'],
   ['g2', 33, 'question', 'Proje grupları kaç kişi olabilir?', 'Gruplar en fazla üç kişi olabilir mi?', 60 * 46, false, false, 'Öğrenci'],
   ['g3', 30, 'note', 'Hafta 7 ders notları yüklendi', 'Notlar kaynaklar bölümünde.', 60 * 96, false, false, 'Ders asistanı'],
-]).map(([id, nr, type, subject, snippet, once, isNew, pinned, role]) => ({ id, nr, type, subject, snippet, updated: dk(once), isNew, pinned, instructor: role !== 'Öğrenci', unanswered: false, folders: ['genel'], role }));
-const gonderi = (nid, cid) => {
-  const g = gonderiler(nid).find(p => p.id === cid || String(p.nr) === cid) ?? gonderiler(nid)[0];
+]).map(([id, nr, type, subject, snippet, once, isNew, pinned, role], i) => ({ id, nr, type, subject, snippet, updated: dk(once), isNew, pinned, instructor: role !== 'Öğrenci', unanswered: false, folders: ['genel'], ...yazar(nid, role, i === 3 ? 'Anonim' : undefined) }))
+  .concat(d?.pz?.gonderi.filter(g => g.nid === nid) ?? []).sort((a, b) => b.pinned - a.pinned || b.updated - a.updated);
+const gonderi = (nid, cid, d) => {
+  const g = gonderiler(nid, d).find(p => p.id === cid || String(p.nr) === cid) ?? gonderiler(nid, d)[0];
+  let n = 0;
+  const x = (type, role, once, html, likes = 0, replies = [], who = undefined) => ({ id: `${g.id}x${n++}`, type, kind: { i_answer: 'Hoca yanıtı', s_answer: 'Öğrenci yanıtı' }[type] ?? '', yazar: [yazar(nid, role, who)], created: dk(once), html: `<p>${html}</p>`, likes, liked: false, replies });
   const ozel = {
-    p214a: { html: '<p>Merhaba arkadaşlar,</p><p>Ödev 3 için teslim tarihi <b>23 Kasım Pazartesi 23:59</b>\'a uzatıldı. Başlangıç dosyaları ve test betiği kaynaklar bölümünde.</p><p>Teslimde <code>make test</code> çıktısını da eklemeyi unutmayın.</p>',
-      answers: [{ kind: 'Takip tartışması', role: 'Öğrenci', created: dk(31), html: '<p>Geç teslim hakkımız bu ödevde de geçerli mi?</p>',
-        replies: [{ html: '<p>Evet, toplam üç günlük geç teslim hakkınız bu ödev için de kullanılabilir.</p>', role: 'Ders asistanı', created: dk(18) }] }] },
-    p214b: { html: '<p>Ödevde ebeveyn süreç dosyayı açtıktan sonra <code>fork()</code> çağırıyoruz. Çocuk süreçte aynı tanımlayıcıyı kapatınca ebeveyndeki de kapanıyor mu?</p>',
-      answers: [{ kind: 'Hocanın yanıtı', role: 'Ders hocası', created: dk(70), html: '<p>Hayır. <code>fork()</code> tanımlayıcı tablosunu kopyalar; ikisi aynı açık dosya kaydını gösterir ama her süreç kendi tanımlayıcısını ayrı kapatır. Dosya konumu ise ortaktır.</p>', replies: [] },
-        { kind: 'Öğrencilerin yanıtı', role: 'Öğrenci', created: dk(82), html: '<p>Ders notlarında 3. haftadaki şekle bakabilirsin, tam bu durumu anlatıyor.</p>', replies: [] }] },
-  }[g.id] ?? { html: `<p>${g.snippet}</p>`, answers: g.type === 'question' ? [{ kind: 'Hocanın yanıtı', role: 'Ders hocası', created: g.updated, html: '<p>Ödev metnindeki kurallar geçerli; ayrıntı için ders notlarına bakabilirsiniz.</p>', replies: [] }] : [] };
-  return { id: g.id, nr: g.nr, subject: g.subject, created: g.updated, role: g.role, ...ozel };
+    p214a: () => ({ html: '<p>Merhaba arkadaşlar,</p><p>Ödev 3 için teslim tarihi <b>23 Kasım Pazartesi 23:59</b>\'a uzatıldı. Başlangıç dosyaları ve test betiği kaynaklar bölümünde.</p><p>Teslimde <code>make test</code> çıktısını da eklemeyi unutmayın.</p>', likes: 12,
+      answers: [x('followup', 'Öğrenci', 31, 'Geç teslim hakkımız bu ödevde de geçerli mi?', 3, [
+        x('feedback', 'Ders asistanı', 18, 'Evet, toplam üç günlük geç teslim hakkınız bu ödev için de kullanılabilir.', 5), x('feedback', 'Öğrenci', 15, 'Teşekkürler hocam.', 0)]),
+      x('followup', 'Öğrenci', 27, 'Test betiği macOS\'ta da çalışıyor mu?', 0, [x('feedback', 'Ders hocası', 12, 'Değerlendirme laboratuvardaki Linux makinelerinde yapılacak, orada denemenizi öneririm.', 2)], 'Anonim')] }),
+    p214b: () => ({ html: '<p>Ödevde ebeveyn süreç dosyayı açtıktan sonra <code>fork()</code> çağırıyoruz. Çocuk süreçte aynı tanımlayıcıyı kapatınca ebeveyndeki de kapanıyor mu?</p>', likes: 4,
+      answers: [x('i_answer', 'Ders hocası', 70, 'Hayır. <code>fork()</code> tanımlayıcı tablosunu kopyalar; ikisi aynı açık dosya kaydını gösterir ama her süreç kendi tanımlayıcısını ayrı kapatır. Dosya konumu ise ortaktır.', 6),
+        x('s_answer', 'Öğrenci', 82, 'Ders notlarında 3. haftadaki şekle bakabilirsin, tam bu durumu anlatıyor.', 1, [], 'Mert Aydın')] }),
+  }[g.id]?.() ?? { html: g.html ?? `<p>${g.snippet}</p>`, likes: 0, answers: g.type === 'question' && !g.html ? [x('i_answer', 'Ders hocası', 60, 'Ödev metnindeki kurallar geçerli; ayrıntı için ders notlarına bakabilirsiniz.', 1)] : [] };
+  const p = { id: g.id, nid, nr: g.nr, type: g.type, subject: g.subject, created: g.updated, role: g.role, yazar: [{ who: g.who, role: g.role }], liked: false, yazma: pzYazma(nid), ...ozel };
+  for (const y of d?.pz?.yorum ?? []) (y.cid === g.id ? p.answers : p.answers.find(a => a.id === y.cid)?.replies)?.push(structuredClone(y.x));
+  const hepsi = a => [a, ...(a.answers ?? a.replies ?? []).flatMap(hepsi)];
+  for (const a of hepsi(p)) if (d?.pz?.begeni.has(a.id)) { a.liked = true; a.likes++; }
+  return p;
+};
+const pzYaz = (d, is, b) => {
+  d.pz ??= { gonderi: [], yorum: [], begeni: new Set() };
+  if (is === 'begeni') { d.pz.begeni[b.acik ? 'add' : 'delete'](b.cid); return { ok: true }; }
+  const html = `<p>${String(b.metin).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')}</p>`, id = 'yeni' + (d.pz.gonderi.length + d.pz.yorum.length + 1), ben = { who: b.anonim ? 'Anonim' : OGRENCI.ad, role: 'Öğrenci' };
+  if (is === 'gonderi') {
+    const nr = Math.max(...gonderiler(b.nid, d).map(g => g.nr)) + 1;
+    d.pz.gonderi.push({ nid: b.nid, id, nr, type: b.tur, subject: b.konu, snippet: b.metin.slice(0, 200), html, updated: SIMDI, isNew: false, pinned: false, instructor: false, unanswered: false, folders: [b.klasor], ...ben });
+    return { ok: true, id, nr };
+  }
+  const type = { tartisma: 'followup', yanit: 'feedback', cevap: 's_answer' }[is];
+  d.pz.yorum.push({ cid: b.cid, x: { id, type, kind: type === 's_answer' ? 'Öğrenci yanıtı' : '', yazar: [ben], created: SIMDI, html, likes: 0, liked: false, replies: [] } });
+  return { ok: true, id, nr: null };
 };
 const kaynaklar = nid => ({ nid, sections: [
   { title: 'Ders Notları', items: [['01_Giris_ve_C_Tekrari.pdf', 'Sep 22, 2026'], ['02_Surecler_ve_fork.pdf', 'Sep 29, 2026'], ['03_Dosya_Tanimlayicilari.pdf', 'Oct 6, 2026'], ['04_Bellek_Yonetimi.pdf', 'Oct 13, 2026'],
@@ -359,6 +385,7 @@ export async function yanitla(route, d) {
     }
     return json(200, { ok: true });
   }
+  if (ad.startsWith('piazza-yaz/')) return json(200, pzYaz(d, ad.slice(11), govde()));
   if (POST) return json(400, { error: 'Tanıtım kaydında bu işlem kapalı' });
 
   const T = {
@@ -372,8 +399,8 @@ export async function yanitla(route, d) {
     'webmail-starred': () => ({ ...webmail(d, 'INBOX'), mbox: '__starred', messages: d.posta.filter(m => m.flagged).map(postaSatiri) }),
     'webmail-message': () => { const m = d.posta.find(x => x.uid === q.get('uid')) ?? d.posta[0]; m.seen = true;
       return { uid: m.uid, subject: m.subject, from: `${m.from} <${m.from === 'Selin Karaca' ? 'ornek.danisman' : 'duyuru'}@etu.edu.tr>`, to: OGRENCI.eposta, cc: '', date: m.date, attachments: m.ekler ?? [], html: m.html }; },
-    'piazza-feed': () => ({ nid: q.get('nid'), posts: gonderiler(q.get('nid')) }),
-    'piazza-post': () => gonderi(q.get('nid'), q.get('cid')),
+    'piazza-feed': () => ({ nid: q.get('nid'), yazma: pzYazma(q.get('nid')), posts: gonderiler(q.get('nid'), d) }),
+    'piazza-post': () => gonderi(q.get('nid'), q.get('cid'), d),
     'piazza-resources': () => kaynaklar(q.get('nid')),
     'uzak-course': () => uzakDers(Number(q.get('id')), 'uzak'), 'uzakydb-course': () => uzakDers(Number(q.get('id')), 'uzakydb'),
     uzak: () => ({ courses: [...derslerim().courses.filter(c => c.uzak).map((c, i) => ({ id: c.uzak.id, name: c.uzak.name, short: c.code, category: '2026-2027 Güz', url: '', progress: [38, 55, 47, 61][i % 4], end: 0 })),

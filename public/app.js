@@ -83,6 +83,7 @@ const ICONS = {
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   loader: '<path d="M12 3a9 9 0 1 0 9 9"/>',
   dot: '<circle cx="12" cy="12" r="2.5" fill="currentColor"/>',
+  begen: '<path d="M7 10.5V20H4.5a1 1 0 0 1-1-1v-7.5a1 1 0 0 1 1-1z"/><path d="M7 10.5 11 3a2.4 2.4 0 0 1 2.4 2.9L12.8 9h5.6a2 2 0 0 1 2 2.4l-1.4 7a2 2 0 0 1-2 1.6H7"/>',
   send: '<path d="M21 3 10 14"/><path d="m21 3-6.5 18-4-7.5L3 9.5z"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
   cap: '<path d="M2 9.5 12 5l10 4.5L12 14z"/><path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5M22 9.5V15"/>',
@@ -466,20 +467,49 @@ async function coursePiazza(c, { recent = 0, resources = 'lazy' } = {}) {
   const nid = c.piazza.id;
   const [f, res] = await Promise.all([api('piazza-feed?nid=' + nid), resources === 'inline' ? api('piazza-resources?nid=' + nid).catch(() => null) : null]);
   const list = recent ? [...f.posts].sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0)).slice(0, recent) : f.posts;
-  const posts = list.map(p => lazy(`ppost:${nid}:${p.id}`, `<span class="ps"><b>${p.pinned ? icon('pin', 'pinned') : ''}${esc(p.subject)}</b>
-      <span class="muted small">@${p.nr} · ${p.updated ? whenTR(p.updated) : ''}${p.role ? ` · ${rolePill(p.role)}` : ''}${p.isNew ? ' · <span class="pill info">yeni</span>' : ''}</span></span>`,
-    'card post' + (p.isNew ? ' unread' : ''), p.snippet ? `<p class="muted snip">${esc(p.snippet)}</p>` : '')).join('');
+  const posts = list.map(p => pzSatir(nid, p)).join('');
   const h = recent ? 'h3' : 'h2';
-  const postsHtml = `<${h}>${recent ? 'Son gönderiler' : 'Gönderiler'}</${h}><div class="list">${posts || '<div class="card msg">Gönderi yok.</div>'}</div>`;
+  const yeni = f.yazma?.gonderi ? `<button type="button" class="btn" data-pz-yaz="gonderi" data-nid="${esc(nid)}">${icon('pencil')}Yeni gönderi</button>` : '';
+  pzModul();
+  const postsHtml = `<div class="pz-ust"><${h}>${recent ? 'Son gönderiler' : 'Gönderiler'}</${h}>${yeni}</div><div class="pz-yuva" data-pz-yuva="${esc(nid)}:gonderi"></div>
+    <div class="list" data-pz-liste="${esc(nid)}" data-adet="${recent}">${posts || '<div class="card msg">Gönderi yok.</div>'}</div>`;
   if (resources === 'inline') return postsHtml + `<h3>Kaynaklar</h3><div class="card res rich">${res ? resView(res) : '<p class="muted">Kaynaklar alınamadı.</p>'}</div>`;
   return lazy(`pres:${nid}`, `${icon('book')}<b>Kaynaklar</b> <span class="muted small">ders notları, dosyalar</span>`, 'card res') + postsHtml;
 }
+const pzSatir = (nid, p) => lazy(`ppost:${nid}:${p.id}`, `<span class="pz-bas"><b>${p.pinned ? icon('pin', 'pinned') : ''}${esc(p.subject)}</b>
+      <span class="muted small">@${p.nr}${p.updated ? ' · ' + whenTR(p.updated) : ''}${p.role ? ` · ${pzAd(p)}` : ''}${p.isNew ? ' · <b class="pz-yeni">yeni</b>' : ''}</span></span>`,
+'card post' + (p.isNew ? ' unread' : ''), p.snippet ? `<p class="muted snip">${esc(p.snippet)}</p>` : '');
 
-// Piazza yazar rolü: "Ders hocası" / "Ders asistanı" / "Öğrenci"; belirlenemezse (anonim) hiç gösterilmez.
-const rolePill = role => (role ? `<span class="pill ${role === 'Öğrenci' ? 'gray' : role === 'Ders asistanı' ? 'info' : ''} role">${esc(role)}</span>` : '');
-const postView = p => `${p.role ? `<div class="muted small">Yazan: ${rolePill(p.role)}</div>` : ''}<div class="rich">${p.html || ''}</div>${p.answers.map(a => `<div class="pans"><div class="muted small">${esc(a.kind)}${
-  a.role ? ' · ' + rolePill(a.role) : ''}${a.created ? ' · ' + whenTR(a.created) : ''}</div><div class="rich">${a.html}</div>${a.replies.map(x => `<div class="prep"><div class="rich">${x.html}</div>${
-  x.role || x.created ? `<div class="muted small">${x.role ? rolePill(x.role) + ' · ' : ''}${x.created ? whenTR(x.created) : ''}</div>` : ''}</div>`).join('')}</div>`).join('')}`;
+// Yazan: "Ad Soyad - Ders hocası", "Ad Soyad - Asistan", öğrencide yalnızca adı, anonimde "Anonim"; adı bilinmiyorsa rolü.
+const pzAdDuz = y => { const rol = y.role === 'Ders asistanı' ? 'Asistan' : y.role; return y.role === 'Öğrenci' ? y.who || rol : y.who ? `${y.who} - ${rol}` : rol; };
+const pzAd = y => (y.role && y.role !== 'Öğrenci' ? `<span class="pz-hoca">${esc(pzAdDuz(y))}</span>` : esc(pzAdDuz(y)));
+// Gönderinin içi. Her yanıt ve tartışma ayrı blok: üstte yazan ve tarih, altında metin; tartışmanın yanıtları tek çizgiyle bağlı.
+// Yazma düğmeleri, beğeni ve kendiliğinden tazeleme piazza-yaz.js'tedir; formlar .pz-yuva içine açılır.
+const pzHam = {};                             // "sınıf:gönderi" -> son çizilen içerik (değişti mi diye)
+function postView(p) {
+  const y = p.yazma ?? {}, yuva = id => `<div class="pz-yuva" data-pz-yuva="${esc(`${p.nid}:${id}`)}"></div>`;
+  const begen = x => (y.begeni ? `<button type="button" class="pz-is${x.liked ? ' on' : ''}" data-pz-begen="${esc(x.id)}" data-tur="${esc(x.type)}" aria-pressed="${!!x.liked}" aria-label="Beğen">${icon('begen')}<span data-sayi>${x.likes || ''}</span></button>`
+    : x.likes ? `<span class="pz-is">${icon('begen')}${x.likes}</span>` : '');
+  const is = (tur, x, ad) => `<button type="button" class="pz-is" data-pz-yaz="${tur}" data-cid="${esc(x.id)}">${ad}</button>`;
+  const ust = x => `<div class="pz-kim"><b>${(x.yazar ?? []).map(pzAd).join(', ') || 'Yazan bilinmiyor'}</b> <span class="muted small">${[x.kind, x.created ? whenTR(x.created) : ''].filter(Boolean).join(' · ')}</span></div>`;
+  const yanit = x => `<div class="prep">${ust(x)}<div class="rich">${x.html}</div><div class="pz-isler">${begen(x)}</div>${x.replies?.length ? x.replies.map(yanit).join('') : ''}</div>`;
+  const blok = a => `<div class="pans">${ust(a)}<div class="rich">${a.html}</div><div class="pz-isler">${begen(a)}${a.type === 'followup' && y.tartisma ? is('yanit', a, 'Yanıtla') : ''}</div>${
+    a.replies?.length ? `<div class="pz-yanitlar">${a.replies.map(yanit).join('')}</div>` : ''}${a.type === 'followup' ? yuva(`yanit:${a.id}`) : ''}</div>`;
+  const isler = begen(p) + (p.type === 'question' && y.cevap && !p.answers.some(a => a.type === 's_answer') ? is('cevap', p, 'Soruyu yanıtla') : '') + (y.tartisma ? is('tartisma', p, 'Yorum yaz') : '');
+  return pzHam[`${p.nid}:${p.id}`] = `<div class="pz-govde" data-pz-g="${esc(`${p.nid}:${p.id}`)}" data-kod="${esc(y.kod || '')}"${y.anonim ? ' data-anonim' : ''}><div class="rich">${p.html || ''}</div>
+    <div class="pz-isler">${isler}</div>${yuva(`cevap:${p.id}`)}${yuva(`tartisma:${p.id}`)}${p.answers.map(blok).join('')}</div>`;
+}
+let pzM = null;
+const pzModul = () => (pzM ??= import('./piazza-yaz.js').then(m => { m.kur({ $view, post, store, stored, toast, esc, icon, loginButton, pzSatir, postView, pzHam, panels, linkResources }); return m; })
+  .catch(e => { pzM = null; console.error('piazza-yaz', e.message); return null; }));
+$view.addEventListener('click', async e => {
+  const b = e.target.closest('[data-pz-yaz], [data-pz-begen]');
+  if (!b) return;
+  e.preventDefault();
+  const m = await pzModul();
+  if (!m) return toast('Açılamadı, yeniden dene');
+  if (b.dataset.pzBegen) m.begen(b); else m.ac(b);
+});
 
 // Piazza kaynakları: her bölüm bir başlık ve dosya blokları. Ad okunur hale getirilir (alt çizgi boşluk olur, uzantı ayrı etiket),
 // uzun adlar satıra sığar; ad seçilip kopyalanabilir (seçim yapılırken dosya açılmaz). Asıl ad bloğun ipucunda durur.
@@ -590,7 +620,7 @@ const mpageView = p => (p.actions?.length && p.source ? `<div class="banner mp-a
 
 async function openLazy(el) {
   const key = el.dataset.lazy;
-  if (panels[key]) return;
+  if (panels[key]) { if (key.startsWith('ppost:')) pzModul().then(m => m?.gonderiTazele(el.querySelector('.pz-govde'))); return; }
   const i = key.indexOf(':');
   const box = el.querySelector('.lz');
   try {
@@ -782,9 +812,10 @@ async function viewPiazza(r) {
     const [nid, postId] = r.param.split('/');
     const n = list.find(x => x.id === nid);
     if (postId) {
+      pzModul();
       const p = await api(`piazza-post?nid=${encodeURIComponent(nid)}&cid=${encodeURIComponent(postId)}`);
       return `<p><a href="#/piazza/${encodeURIComponent(nid)}">← ${n ? esc(n.code) : 'Piazza'}</a></p>` +
-        header(p.subject || 'Gönderi', `${n ? `${n.code} · ` : ''}@${p.nr}${p.created ? ' · ' + whenTR(p.created) : ''}`) +
+        header(p.subject || 'Gönderi', `${n ? `${n.code} · ` : ''}@${p.nr}${p.created ? ' · ' + whenTR(p.created) : ''}${p.yazar?.length ? ' · ' + p.yazar.map(pzAdDuz).join(', ') : ''}`) +
         `<div class="card post-single">${postView(p)}</div>`;
     }
     if (n) store('piazza-son', nid);

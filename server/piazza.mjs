@@ -1,7 +1,8 @@
 // Piazza (piazza.com) maskesi. Piazza'nın kendi JSON servisini (logic/api) kullanır: sınıflar, gönderi akışı ve
-// tek gönderi; ders kaynakları (Resources) sınıf profil sayfasındaki RESOURCES listesinden gelir.
+// tek gönderi; ders kaynakları (Resources) sınıf profil sayfasındaki RESOURCES listesinden gelir. Yazma (gönderi, tartışma, yanıt, beğeni)
+// yalnızca kullanıcının tıklamasıyla çağrılır (api.mjs piazza-yaz/…).
 import * as cheerio from 'cheerio';
-import { getPage, getFile, fileName, cookie, ExternalRedirect } from './session.mjs';
+import { getPage, getFile, fileName, cookie, ExternalRedirect, LoginRequired } from './session.mjs';
 
 const SITE = 'piazza';
 const BASE = 'https://piazza.com';
@@ -10,21 +11,24 @@ const plain = html => txt(cheerio.load(`<div>${html ?? ''}</div>`)('div').text()
 const NID = /^[a-z0-9]{8,20}$/;
 const FILE_PATH = /^\/(redirect\/s3\?bucket=uploads&prefix=[\w%/.\-~]+|class_profile\/get_resource\/[a-z0-9]+\/[a-z0-9]+)$/;
 
+// CSRF başlığı istek giderken okunur: oturum bu arada yenilendiyse yeni çerezin değeri gider
+const cagir = (method, params) => getPage(SITE, `/logic/api?method=${method}`, { method: 'POST',
+  headers: { 'Content-Type': 'application/json', get 'CSRF-Token'() { return cookie(SITE, 'session_id') || ''; } }, body: JSON.stringify({ method, params }) });
 async function api(method, params = {}) {
-  const text = await getPage(SITE, `/logic/api?method=${method}`, { method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'CSRF-Token': cookie(SITE, 'session_id') || '' },
-    body: JSON.stringify({ method, params }) });
+  const text = await cagir(method, params);
   const j = JSON.parse(text);
   if (j.error) throw new Error('Piazza: ' + j.error);
   return j.result;
 }
 
-let networks = [];                        // son user.status'taki sınıflar (kaynak sayfası adresi için)
+let networks = [];                        // son user.status'taki sınıflar (kaynak sayfası adresi, klasörler, izinler için)
+let benim = null, benimOturum = null;     // kullanıcının Piazza kimliği (beğenisi var mı?) ve bilginin alındığı oturum
 
 // Kullanıcının sınıfları ve her sınıftaki yeni gönderi sayısı (tek istek).
 export async function classes() {
   const s = await api('user.status');
   networks = s.networks ?? [];
+  benim = s.id ?? null; benimOturum = cookie(SITE, 'session_id') || null;
   return networks.map(n => ({
     id: n.id, name: n.name, code: n.course_number, term: n.term, active: n.status === 'active',
     fresh: s.new_questions?.[n.id] ?? 0,
@@ -32,50 +36,67 @@ export async function classes() {
   }));
 }
 
+// Sınıfın kaydı; oturum değiştiyse (başka hesap olabilir) yeniden sorulur
+async function sinif(nid) {
+  if (!networks.some(n => n.id === nid) || benimOturum !== (cookie(SITE, 'session_id') || null)) await classes();
+  return networks.find(n => n.id === nid);
+}
+
 // Sınıfın ders kodu (ör. "BİL 214"): toplu indirmede klasör/zip adı için
-export async function codeOf(nid) {
-  if (!networks.some(n => n.id === nid)) await classes();
-  return networks.find(n => n.id === nid)?.course_number || 'Piazza';
-}
+export async function codeOf(nid) { return (await sinif(nid))?.course_number || 'Piazza'; }
 
-// Yazarın sınıftaki rolü: sınıfın hoca/asistan listesinde ise "Ders hocası" / "Ders asistanı", değilse "Öğrenci".
-// Kimliği görünmeyen (anonim) yazarlarda boş: belirleyemediğimiz rolü yazmıyoruz.
+// Yazma formunun bildikleri: klasörler ve sınıfın öğrenciye izin verdikleri (Piazza'nın kendi ayarları). Bitmiş sınıfa yazılmaz.
+const yazma = n => {
+  const r = n?.config?.roles?.student ?? {}, acik = n?.status === 'active';
+  return { kod: n?.course_number || '', klasorler: n?.config?.disable_folders ? [] : (n?.folders ?? []).filter(x => typeof x === 'string' && x).map(plain),
+    gonderi: acik && r.new_post !== false, tartisma: acik && r.new_followup !== false, cevap: acik && r.member_answer_create !== false,
+    begeni: acik, anonim: r.can_post_anonymous_members !== false };
+};
+
+// ---------- yazarlar ----------
+// Hoca ve asistanlar sınıf kaydında adlarıyla gelir; öğrencilerin adı Piazza'nın kullanıcı kaydından toplu istenir ve saklanır.
+// Anonim yazılanda kimlik hiç kullanılmaz: ad sorulmaz, "Anonim" yazar. Adı alınamayanda ad boş kalır, ekranda rolü görünür.
 const ROLE = { professor: 'Ders hocası', instructor: 'Ders hocası', ta: 'Ders asistanı' };
-async function staffOf(nid) {
-  if (!networks.some(n => n.id === nid)) await classes();
-  return new Map((networks.find(n => n.id === nid)?.profs ?? []).map(p => [p.id, { role: ROLE[p.role] || 'Ders hocası', name: plain(p.name) }]));
+const people = new Map();                                  // kullanıcı kimliği -> { name, role } (uygulama açık kaldıkça)
+let adHata = 0;                                            // son başarısız ad isteği: beş dakika yeniden sorulmaz
+const anonimMi = a => a === 'stud' || a === 'full' || a === 'yes';
+async function kisiler(nid, ids) {
+  const staff = new Map(((await sinif(nid))?.profs ?? []).map(p => [p.id, { role: ROLE[p.role] || 'Ders hocası', name: plain(p.name) }]));
+  const eksik = [...new Set(ids)].filter(x => x && !staff.has(x) && !people.has(x));
+  if (Date.now() - adHata > 300_000) try {
+    for (let i = 0; i < eksik.length; i += 50) {
+      const grup = eksik.slice(i, i + 50), r = await api('network.get_users', { ids: grup, nid });
+      for (const u of Array.isArray(r) ? r : []) if (u?.id) people.set(u.id, { name: plain(u.name), role: ROLE[u.role] || 'Öğrenci' });
+      for (const x of grup) if (!people.has(x)) people.set(x, { name: '', role: 'Öğrenci' });
+    }
+  } catch (e) { if (e instanceof LoginRequired) throw e; adHata = Date.now(); }
+  // Ne kimlik ne anonimlik bilgisi varsa ikisi de boş: bilmediğimizi yazmıyoruz
+  return (uid, anon) => {
+    if (anon) return { who: 'Anonim', role: 'Öğrenci' };
+    const k = uid && (staff.get(uid) ?? people.get(uid));
+    return uid ? { who: k?.name || '', role: k?.role || 'Öğrenci' } : { who: '', role: '' };
+  };
 }
-// Anonim yazılmışsa öğrencidir (ders hocaları ve asistanlar anonim yazmaz). Ne kimlik ne anonimlik bilgisi varsa boş.
-// Yazarın görünen adı: hoca/asistan listede adıyla; öğrenci kimliği açıksa Piazza'nın kullanıcı kaydından; anonimse "Anonim".
-// Adı bulunamazsa boş (bildirim rol etiketine döner).
-const names = new Map();                                   // kullanıcı kimliği -> ad (öğrenciler; oturum boyunca)
-async function nameOf(nid, staff, uid, anon) {
-  if (!uid) return anon ? 'Anonim' : '';
-  const s = staff.get(uid);
-  if (s) return s.name || '';
-  if (!names.has(uid)) {
-    try { const r = await api('network.get_users', { ids: [uid], nid }); names.set(uid, plain((Array.isArray(r) ? r[0] : r)?.name)); }
-    catch { names.set(uid, ''); }
-  }
-  return names.get(uid);
-}
-const roleOf = (staff, uid, anon) => (uid ? staff.get(uid)?.role || 'Öğrenci' : anon ? 'Öğrenci' : '');
 
-// Bildirim için gönderen adı (hoca/asistan adıyla, anonimse "Anonim"); bulunamazsa boş.
-export async function authorName(nid, uid, anon) { return nameOf(nid, await staffOf(nid), uid, anon); }
+// Bildirim için gönderen adı (anonimse "Anonim"); bulunamazsa boş.
+export async function authorName(nid, uid, anon) { return (await kisiler(nid, anon ? [] : [uid]))(uid, anon).who; }
 
 // Sınıfın gönderi akışı (son güncellenenler; sabitlenmişler işaretli).
 export async function feed(nid) {
   if (!NID.test(nid || '')) throw new Error('Geçersiz sınıf');
-  const [r, staff] = await Promise.all([api('network.get_my_feed', { nid, offset: 0, limit: 30, sort: 'updated' }), staffOf(nid)]);
+  const r = await api('network.get_my_feed', { nid, offset: 0, limit: 30, sort: 'updated' });
+  // Oluşturma kaydında kimlik yoksa anonimdir
+  const acan = p => { const l = (p.log ?? []).find(x => x.n === 'create'); return l && { at: Date.parse(l.t || l.when || '') || null, uid: anonimMi(l.anon) ? null : l.u || null }; };
+  const kim = await kisiler(nid, (r.feed ?? []).map(p => acan(p)?.uid));
   return {
-    nid, posts: (r.feed ?? []).map(p => ({ id: p.id, nr: p.nr, type: p.type, subject: plain(p.subject), snippet: plain(p.content_snipet).slice(0, 200),
-      updated: Date.parse(p.updated) || null, isNew: !!p.is_new, pinned: (p.tags ?? []).includes('pin') || !!p.pin,
-      instructor: (p.tags ?? []).includes('instructor-note') || (p.tags ?? []).includes('instructor-question'),
-      unanswered: !!p.no_answer, folders: p.folders ?? [],
-      created: (c => Date.parse(c?.t || c?.when || '') || null)((p.log ?? []).find(l => l.n === 'create')),   // gönderinin açıldığı an
-      uid: (p.log ?? []).find(l => l.n === 'create')?.u || null,
-      role: (c => (c ? roleOf(staff, c.u, !c.u) : ''))((p.log ?? []).find(l => l.n === 'create')) })),   // oluşturma kaydında kimlik yoksa anonim
+    nid, yazma: yazma(await sinif(nid)), posts: (r.feed ?? []).map(p => {
+      const a = acan(p);
+      return { id: p.id, nr: p.nr, type: p.type, subject: plain(p.subject), snippet: plain(p.content_snipet).slice(0, 200),
+        updated: Date.parse(p.updated) || null, isNew: !!p.is_new, pinned: (p.tags ?? []).includes('pin') || !!p.pin,
+        instructor: (p.tags ?? []).includes('instructor-note') || (p.tags ?? []).includes('instructor-question'),
+        unanswered: !!p.no_answer, folders: p.folders ?? [], created: a?.at ?? null, uid: a?.uid ?? null,
+        ...(a ? kim(a.uid, !a.uid) : { who: '', role: '' }) };
+    }),
   };
 }
 
@@ -150,28 +171,128 @@ function linkifyText($, root) {
 export async function post(nid, cid) {
   // cid: gönderinin kimliği ya da numarası (@nr; e-postadaki bağlantılar ikisini de kullanabilir)
   if (!NID.test(nid || '') || !(NID.test(cid || '') || /^\d{1,6}$/.test(cid || ''))) throw new Error('Geçersiz gönderi');
-  const [p, staff] = await Promise.all([api('content.get', { nid, cid }), staffOf(nid)]);
-  const last = h => (h ?? [])[0] ?? {};
-  // Yazar: gönderide ilk sürüm (history'nin sonu); yanıt ve tartışmalarda kendi kimliği. Anonimse kimlik gelmez.
-  const author = x => {
-    const first = (x.history ?? []).at(-1);
-    const anon = x.anon ?? first?.anon;
-    return roleOf(staff, x.uid ?? first?.uid, anon === 'stud' || anon === 'full');
+  const p = await api('content.get', { nid, cid });
+  const last = h => (h ?? [])[0] ?? {}, cevap = x => /^[is]_answer$/.test(x.type);
+  // Yazanlar: gönderide ilk sürüm (history'nin sonu), ortak yazılan yanıtta bütün sürümler, tartışmada kendi kaydı
+  const kayit = x => {
+    const h = x.history ?? [], l = cevap(x) && h.length ? [...h].reverse() : [{ uid: x.uid ?? h.at(-1)?.uid, anon: x.anon ?? h.at(-1)?.anon }];
+    const gorulen = new Set();
+    return l.map(k => ({ uid: anonimMi(k.anon) ? null : k.uid || null, anon: anonimMi(k.anon) }))
+      .filter(k => { const a = k.anon ? '?' : k.uid; return a && !gorulen.has(a) && gorulen.add(a); });
   };
-  const answers = (p.children ?? []).map(c => {
-    const kind = c.type === 'i_answer' ? 'Ders hocası / asistanı yanıtı' : c.type === 's_answer' ? 'Öğrencilerin yanıtı' : 'Tartışma';
-    return { kind, role: c.type === 'followup' ? author(c) : '', html: clean(last(c.history).content ?? c.subject), created: Date.parse(c.created) || null,
-      replies: (c.children ?? []).map(x => ({ role: author(x), html: clean(x.subject ?? last(x.history).content), created: Date.parse(x.created) || null })) };
-  });
-  return { id: p.id, nr: p.nr, subject: plain(last(p.history).subject), html: clean(last(p.history).content), created: Date.parse(p.created) || null,
-    role: author(p), answers };
+  const hepsi = x => [x, ...(x.children ?? []).flatMap(hepsi)];
+  const kim = await kisiler(nid, hepsi(p).flatMap(x => kayit(x).map(k => k.uid)));
+  const KIND = { i_answer: 'Hoca yanıtı', s_answer: 'Öğrenci yanıtı' };
+  // Beğeni: yanıtlarda tag_endorse, öbür her şeyde tag_good
+  const dugum = x => {
+    const e = cevap(x) ? 'tag_endorse' : 'tag_good', kisi = x[e + '_arr'] ?? (x[e] ?? []).map(u => u.id);
+    return { id: x.id, type: x.type, yazar: kayit(x).map(k => kim(k.uid, k.anon)), created: Date.parse(x.created) || null,
+      likes: kisi.length, liked: x['is_' + e] ?? (!!benim && kisi.includes(benim)) };
+  };
+  const cocuk = x => ({ ...dugum(x), kind: KIND[x.type] ?? '', html: clean(cevap(x) ? last(x.history).content ?? x.subject : x.subject ?? last(x.history).content),
+    replies: (x.children ?? []).map(cocuk) });
+  // Yanıtlar önce, tartışmalar sonra (Piazza'daki sıra)
+  const sira = x => (x.type === 'i_answer' ? 0 : x.type === 's_answer' ? 1 : 2);
+  const g = dugum(p);
+  return { ...g, nid, nr: p.nr, subject: plain(last(p.history).subject), html: clean(last(p.history).content), role: g.yazar[0]?.role ?? '',
+    yazma: yazma(await sinif(nid)), answers: [...(p.children ?? [])].sort((a, b) => sira(a) - sira(b)).map(cocuk) };
 }
+
+// ---------- yazma ----------
+// Yöntem ve parametreler Piazza'nın iç API'sinden (belgesizdir; hfaran/piazza-api, dyhwong/piazza-api ve ayushmorbar/piazza-sdk ile karşılaştırıldı).
+// belirsiz: istek gitti ama sonucu bilinmiyor (yanıt gelmedi ya da okunamadı). Hiçbir yazma kendiliğinden yinelenmez.
+export class YazmaHatasi extends Error {
+  constructor(m, belirsiz = false) { super(m); this.belirsiz = belirsiz; }
+}
+const BELIRSIZ = 'Piazza yanıt vermedi, gönderilip gönderilmediği bilinmiyor. Yeniden göndermeden önce sınıfa bak.';
+async function yaz(method, params) {
+  let text;
+  try {
+    text = await cagir(method, params);
+  } catch (e) {
+    if (e instanceof LoginRequired) throw e;
+    if (e.braked) throw new YazmaHatasi('Piazza şu an yanıt vermiyor, gönderilmedi. Biraz sonra tekrar dene.');
+    throw new YazmaHatasi(BELIRSIZ, true);
+  }
+  let j;
+  try { j = JSON.parse(text); } catch { throw new YazmaHatasi(BELIRSIZ, true); }
+  if (j?.error) throw new YazmaHatasi('Piazza kabul etmedi: ' + plain(String(j.error)).slice(0, 200));
+  return j?.result ?? null;
+}
+
+// Aynı anahtarla gelen ikinci istek (çift tıklama, sayfa yenilenince yeniden basma) yeni gönderi üretmez, ilkinin sonucunu alır.
+// Kesin ret unutulur (düzeltilip gönderilebilir); belirsiz sonuç anahtarda kalır, yeniden göndermek için arayüz yeni anahtar üretir.
+const islemler = new Map();
+function tekKez(anahtar, fn) {
+  if (!/^[\w-]{8,64}$/.test(anahtar || '')) throw new YazmaHatasi('Geçersiz istek');
+  if (!islemler.has(anahtar)) {
+    const is = fn();
+    islemler.set(anahtar, is);
+    is.then(() => {}, e => { if (!e.belirsiz) islemler.delete(anahtar); });
+    setTimeout(() => islemler.delete(anahtar), 60 * 60_000).unref?.();
+  }
+  return islemler.get(anahtar);
+}
+
+const kacis = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// Düz metin -> Piazza'nın istediği HTML: boş satır yeni paragraf, tek satır sonu <br>
+export const duzHtml = t => String(t).replace(/\r\n?/g, '\n').trim().split(/\n{2,}/).map(p => `<p>${kacis(p).replace(/\n/g, '<br />')}</p>`).join('');
+const metin = (t, ne, en) => {
+  const s = typeof t === 'string' ? t.trim() : '';
+  if (!s) throw new YazmaHatasi(`${ne} boş olamaz`);
+  if (s.length > en) throw new YazmaHatasi(`${ne} çok uzun (en çok ${en} karakter)`);
+  return s;
+};
+async function hazirla(b, is) {
+  if (!NID.test(b.nid || '') || (is !== 'gonderi' && !NID.test(b.cid || ''))) throw new YazmaHatasi('Geçersiz istek');
+  const n = await sinif(b.nid), y = yazma(n);
+  if (!n) throw new YazmaHatasi('Sınıf bulunamadı');
+  if (!y[is]) throw new YazmaHatasi('Bu sınıfta öğrenciler buraya yazamıyor');
+  if (b.anonim && !y.anonim) throw new YazmaHatasi('Bu sınıfta anonim yazılamıyor');
+  return { y, anonymous: b.anonim ? 'stud' : 'no' };
+}
+const sonuc = r => ({ ok: true, id: r?.id ?? null, nr: r?.nr ?? null });
+
+export const YAZ = {
+  gonderi: b => tekKez(b.anahtar, async () => {
+    if (!['question', 'note'].includes(b.tur)) throw new YazmaHatasi('Geçersiz tür');
+    const subject = kacis(metin(b.konu, 'Konu', 300).replace(/\s+/g, ' ')), content = duzHtml(metin(b.metin, 'Metin', 20_000));
+    const { y, anonymous } = await hazirla(b, 'gonderi');
+    if (y.klasorler.length && !y.klasorler.includes(b.klasor)) throw new YazmaHatasi('Bir klasör seç');
+    return sonuc(await yaz('content.create', { nid: b.nid, type: b.tur, subject, content, folders: y.klasorler.length ? [b.klasor] : [], anonymous }));
+  }),
+  // Tartışma ve yanıtta Piazza metni subject alanında ister, content boş gider
+  tartisma: b => tekKez(b.anahtar, async () => {
+    const subject = duzHtml(metin(b.metin, 'Metin', 20_000)), { anonymous } = await hazirla(b, 'tartisma');
+    return sonuc(await yaz('content.create', { nid: b.nid, cid: b.cid, type: 'followup', subject, content: '', anonymous }));
+  }),
+  yanit: b => tekKez(b.anahtar, async () => {
+    const subject = duzHtml(metin(b.metin, 'Metin', 20_000)), { anonymous } = await hazirla(b, 'tartisma');
+    return sonuc(await yaz('content.create', { nid: b.nid, cid: b.cid, type: 'feedback', subject, content: '', anonymous }));
+  }),
+  // Öğrenci yanıtı ortaktır: yalnızca hiç yoksa yazılır. Var olanı düzenlemek başkasının yazdığını bozabileceği için yok.
+  cevap: b => tekKez(b.anahtar, async () => {
+    const content = duzHtml(metin(b.metin, 'Metin', 20_000)), { anonymous } = await hazirla(b, 'cevap');
+    const p = await api('content.get', { nid: b.nid, cid: b.cid });
+    if (p.type !== 'question') throw new YazmaHatasi('Yalnızca sorulara yanıt yazılır');
+    if ((p.children ?? []).some(c => c.type === 's_answer')) throw new YazmaHatasi('Bu soruya az önce bir öğrenci yanıtı yazılmış. Yorum olarak ekleyebilirsin.');
+    return sonuc(await yaz('content.answer', { nid: b.nid, cid: b.cid, type: 's_answer', content, revision: 1, anonymous }));
+  }),
+  begeni: async b => {
+    await hazirla(b, 'begeni');
+    const anahtar = `begeni-${b.cid}`;
+    if (islemler.has(anahtar)) throw new YazmaHatasi('Önceki beğeni sürüyor');
+    const is = yaz(b.acik ? 'content.add_feedback' : 'content.remove_feedback', { nid: b.nid, cid: b.cid, type: /^[is]_answer$/.test(b.tur) ? 'tag_endorse' : 'tag_good' });
+    islemler.set(anahtar, is);
+    try { await is; } finally { islemler.delete(anahtar); }
+    return { ok: true };
+  },
+};
 
 // Sınıfın kaynakları (Resources sayfası): bölümler ve dosyalar/bağlantılar.
 export async function resources(nid) {
   if (!NID.test(nid || '')) throw new Error('Geçersiz sınıf');
-  if (!networks.some(n => n.id === nid)) await classes();
-  const n = networks.find(x => x.id === nid);
+  const n = await sinif(nid);
   if (!n) throw new Error('Sınıf bulunamadı');
   const html = await getPage(SITE, `/${n.school_ext}/${n.term_key}/${n.short_number}/resources`);
   const i = html.indexOf('var RESOURCES = ');

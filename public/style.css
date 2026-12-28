@@ -393,16 +393,39 @@ details.lazy.card > summary .ic { color: var(--muted); }
 details.mi .lz { margin-top: 10px; }
 details.post.unread { box-shadow: inset 3px 0 0 var(--accent), var(--shadow); }
 details.post > summary { list-style: none; }
-.ps .pinned { margin-right: 6px; vertical-align: -3px; }
+.pz-bas .pinned { margin-right: 6px; vertical-align: -3px; }
 details[open] > .snip { display: none; }
-.ps { display: inline-flex; flex-direction: column; gap: 2px; }
+.pz-bas { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .lz { overflow-x: auto; }
 .rich img { max-width: 100%; height: auto; }
 .rich table { border-collapse: collapse; margin: 6px 0; }
 .rich td, .rich th { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .rich h2, .rich h3 { font-size: 1rem; }
-.pans { margin: 14px 0 0; padding-left: 12px; border-left: 2px solid var(--line-2); }
-.prep { margin: 8px 0 0 12px; padding-left: 10px; border-left: 2px solid var(--line); }
+/* Piazza gönderisi: yanıtlar ve tartışmalar. Tartışmalar arası geniş boşluk ve ince ayraç; yanıtlar içeride tek çizgiyle bağlı. */
+.pans { margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--line); }
+.pz-yanitlar { margin: 10px 0 0 6px; padding-left: 18px; border-left: 2px solid var(--line-2); }
+.prep + .prep { margin-top: 12px; }
+.prep > .prep { margin: 10px 0 0; padding-left: 14px; border-left: 2px solid var(--line); }
+.pz-kim { margin-bottom: 2px; line-height: 1.4; } .pz-kim b { font-weight: 650; }
+.pz-hoca, .pz-yeni { color: var(--accent); font-weight: 650; }
+.pz-govde { overflow-wrap: anywhere; } .pz-govde .rich > :first-child { margin-top: 0; } .pz-govde .rich > :last-child { margin-bottom: 0; }
+.pz-govde .rich p { margin: 0 0 8px; }
+.pz-isler { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; } .pz-isler:empty { display: none; }
+.pz-is { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; min-width: 28px; margin: 0; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: .88rem; font-weight: 600; }
+button.pz-is { cursor: pointer; } button.pz-is:hover, .pz-is.on { color: var(--accent); } .pz-is .ic { width: 17px; height: 17px; }
+.pz-is.on .ic path:last-child { fill: color-mix(in srgb, currentColor 25%, transparent); }
+.pz-is:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.pz-ust { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 22px; } .pz-ust > h2, .pz-ust > h3 { margin: 0; } .pz-ust > .btn { margin: 0; }
+.pz-ust + .pz-yuva + .list { margin-top: 10px; }
+.pz-form { display: grid; gap: 10px; margin: 10px 0 4px; } .pz-form.card { padding: 16px 18px; margin: 12px 0; }
+.pz-form h3 { margin: 0; font-size: 1rem; }
+.pz-form label { display: grid; gap: 4px; font-size: .88rem; font-weight: 600; min-width: 0; }
+.pz-form input, .pz-form select, .pz-form textarea { width: 100%; min-width: 0; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-weight: 400; }
+.pz-form textarea { min-height: 88px; max-height: 60vh; resize: vertical; field-sizing: content; } .pz-form.card textarea { min-height: 140px; }
+.pz-sira { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; } .pz-form:not(.card) .pz-sira { max-width: 320px; }
+details.post > .lz { margin-top: 10px; }
+.pz-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .pz-alt .btn { margin: 0; }
+.pz-form p { margin: 0; } .pz-form .hata { color: var(--red); }
 a.mlink { color: var(--accent); }
 .toast { width: max-content; position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 60; max-width: min(90vw, 480px); padding: 11px 18px;
   border-radius: 10px; background: var(--ink); color: var(--bg); font-weight: 550; box-shadow: var(--shadow-2); animation: toast-in .18s ease-out; }
@@ -658,8 +681,8 @@ main > h1 + .sub, main > .row .sub { position: relative; padding-bottom: 12px; }
 main > h1 + .sub::after, main > .row .sub::after { content: ""; position: absolute; left: 0; bottom: 0; width: 42px; height: 3px; border-radius: 2px;
   background: linear-gradient(90deg, #1b449c 0 33.3%, #b21f28 33.3% 66.6%, #f08921 66.6%); }
 /* Bölüm başlıklarında küçük mavi işaret */
-main > h2, main > section > h2, .course-part-h h2, details.ubs-group > summary h2 { display: flex; align-items: center; gap: 8px; }
-main > h2::before, main > section > h2::before, .course-part-h h2::before, details.ubs-group > summary h2::before {
+main > h2, main > section > h2, .pz-ust > h2, .course-part-h h2, details.ubs-group > summary h2 { display: flex; align-items: center; gap: 8px; }
+main > h2::before, main > section > h2::before, .pz-ust > h2::before, .course-part-h h2::before, details.ubs-group > summary h2::before {
   content: ""; width: 4px; height: 1em; border-radius: 2px; background: var(--accent); flex: none; }
 details.ubs-group > summary h2::before { background: var(--line-2); }
 /* Seçili menü öğesi: marka kırmızısı çizgi + mavi zemin */
