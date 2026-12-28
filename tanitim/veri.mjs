@@ -29,10 +29,10 @@ const DERSLER = [
 ];
 const ders = key => DERSLER.find(d => d.key === key);
 const PIAZZA = [
-  { id: 'pz214', name: 'Sistem Programlama', code: 'BİL 214', term: 'Güz 2026', active: true, fresh: 2 },
-  { id: 'pz212', name: 'Veri Yapıları', code: 'BİL 212', term: 'Güz 2026', active: true, fresh: 0 },
-  { id: 'pz265', name: 'Mantık Devresi Tasarımı ve Uygulamaları', code: 'BİL 265', term: 'Güz 2026', active: true, fresh: 0 },
-  { id: 'pz142', name: 'Bilgisayar Programlama II', code: 'BİL 142', term: 'Bahar 2026', active: false, fresh: 0 },
+  { id: 'pz214', name: 'Sistem Programlama', code: 'BİL 214', term: '2026-2027 Güz', active: true, fresh: 2 },
+  { id: 'pz212', name: 'Veri Yapıları', code: 'BİL 212', term: '2026-2027 Güz', active: true, fresh: 0 },
+  { id: 'pz265', name: 'Mantık Devresi Tasarımı ve Uygulamaları', code: 'BİL 265', term: '2026-2027 Güz', active: true, fresh: 0 },
+  { id: 'pz142', name: 'Bilgisayar Programlama II', code: 'BİL 142', term: '2025-2026 Bahar', active: false, fresh: 0 },
   { id: 'pz113', name: 'Bilgisayar Programlama I', code: 'BİL 113', term: 'Güz 2025', active: false, fresh: 0 },
 ].map(p => ({ ...p, sections: [{ name: 'lecture_notes', title: 'Ders Notları' }, { name: 'homework', title: 'Ödevler' }] }));
 

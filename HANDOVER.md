@@ -292,7 +292,9 @@ Uygulama açıkken (penceresi kapalı olsa da tepside) çalışır; tepsideki "K
 
 - **UBS oturumu:** açık tutulmaz (`noKeep`), ~20 dakikada düşer. Düşünce `login.aspx`'e değil `/timeout.aspx`'e (200, "Session expired") yönlendirir; `SITES.ubs.loginRedirect` ve `loginPage` ikisini de tanır. Tanınmazsa bütün UBS ekranları sessizce boş kalır (Ortalama ve Ders Planı'nın boş açılmasının nedeni buydu). Yeni bir site eklerken oturumsuz isteğin gerçekte nereye düştüğünü mutlaka dene.
 - **Çerez kaydı:** yeni çerezler önce denenir (`aliveState(site, jar, { verify })`), gerçekten açıksa `commitJar` ile yazılır; `st.gen` artar. İstek sürerken kutu değiştiyse `authed` yeni kutuyla bir kez daha dener.
-- **Giriş:** `loginAll` site başına en çok `LOGIN_WAIT` (30 sn) bekler; bilgiler en az bir site kabul ettiyse kaydedilir. Yanıt `{ saved, results }`; arayüz `rejected` (şifre) ile ulaşılamayanı ayrı yazar (`loginError`).
+- **Giriş (1.26.0):** `loginAll(creds, remember, ilk, yazilan)` site başına en çok `LOGIN_WAIT` (30 sn) bekler. Ortam şifresi yalnızca özel şifresi olmayan sitelerde denenir. Kayıtlı hesapta yalnızca şifresi değişen (yoksa yazılan) sitelere girilir; hiçbir şey yazılmadıysa hepsi denenir, reddedilmişler atlanır. Yanıt `{ saved, results, ana, ortam }`: `ana` = Ortam şifresini hiçbir site kabul etmedi, `ortam` = Ortam penceresi de açılmalı. Reddedilen şifre kaydedilmez, eskisi kalır; Ortam şifresi reddedilip yalnızca bir özel şifre kabul edildiyse `password` boş saklanır (`account` yanıtında `anaVar: false`). UZAKYDB'ye yazılan şifre denenmeden kaydedilir.
+- **Reddedilen şifre:** `settings.sifreRed` (kalıcı, yalnızca site adları). Bu siteye arka planda da `/api/login` ile de girilmez (403 `rejected`), kullanıcı yeni şifre yazınca kalkar (`engeliKaldir`).
+- **Giriş formları:** `#acct` ve `#ilk-giris` ortak işlevleri kullanır: `girisOku` (yalnızca değişenleri gönderir), `girisIsle` (hataları alanın altına yazar, ekranda kalınacaksa true), `kayitliHatalar`. `data-hata` varken form sessiz yenilemede silinmez. Test: `test/sifre.test.mjs`.
 - **Hesap değişimi:** `.cache/owner.enc` (şifreli e-posta) kimin verisi olduğunu tutar; başka e-postayla girilince `claimOwner` diğer sitelerin oturumunu (`dropSession`), önbelleği ve bildirim geçmişini (`notify.reset`) siler.
 - **Eksik veri:** `partial()` boş dönen planı 2 dakikadan fazla taze saymaz; `signedIn(site)` girişten sonra bu kayıtları eskitir. Ortam kapalıyken plan UBS verisiyle açılır, `curriculumLogin` ile giriş düğmesi gösterilir.
 - **Açılış:** `server.mjs` `/api/*`'yi kayıtlı bilgiler çözülene kadar bekletir (`ready`). Arayüz ilk açılışta `account?fast=1` sorar, sitelere istek gitmez.
@@ -303,6 +305,7 @@ Uygulama açıkken (penceresi kapalı olsa da tepside) çalışır; tepsideki "K
 
 - Sunucu yalnızca `127.0.0.1` dinler. `Host` başlığı denetlenir. POST isteklerinde `Origin` ve içerik türü doğrulanır.
 - Şifre yalnızca "Beni hatırla" seçiliyse `.cache/credentials.dpapi` içinde DPAPI ile saklanır. Seçili değilse bellekte kalır ve yeniden başlatınca kaybolur.
+- Siteye özel şifre başka siteye gönderilmez; penceredeki elle girişte yalnızca Ortam'a yazılan şifre öbür sitelerde denenir. Kayıtlı şifre arayüze gönderilmez.
 - Çerezler (`.cache/jars.enc`), kişisel önbellek (`.cache/api`) ve `.cache/notify.json` AES-256-GCM ile şifrelidir. Anahtar `.cache/key.dpapi` içinde DPAPI ile korunur.
 - Bu şifreleme, aynı Windows hesabında çalışan başka bir programa karşı koruma sağlamaz. Bunu kullanıcıya söylerken abartma.
 - Oturumu kapatma sitenin kendisinde de çıkış yapar (UBS hariç), çerezleri ve o sitenin önbelleğini siler. Site, kullanıcı yeniden girene kadar `loggedOut` kalır.

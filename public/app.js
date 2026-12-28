@@ -4971,7 +4971,7 @@ $view.addEventListener('change', e => {
 $view.addEventListener('click', e => {
   const lb = e.target.closest('[data-login]');
   if (lb) return doLogin(lb);
-  if (e.target.closest('[data-forget]')) { lastLogin = null; hasAccount = false; return post('/api/account/forget').then(() => render()); }
+  if (e.target.closest('[data-forget]')) { localStorage.removeItem('piazza-taslak'); lastLogin = null; hasAccount = false; return post('/api/account/forget').then(() => render()); }
   const pdf = e.target.closest('[data-pdf]');
   if (pdf) return showPdf(pdf.dataset.pdf, pdf.dataset.title);
   // UBS: sayfanın PDF'i, sekmeler, form düğmeleri
