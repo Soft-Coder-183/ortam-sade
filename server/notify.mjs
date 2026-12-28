@@ -60,9 +60,12 @@ async function load() {
 // Telefonda arka plan işi ile açık uygulama ayrı süreçlerdir ve her biri kendi bellekteki kaydı yazar: sonuncu yazan öbürünün
 // "hatırlatıldı / gönderildi" işaretlerini silerse aynı bildirim yeniden gelir. Bu yüzden yazmadan ve kontrol etmeden önce
 // diskteki işaretler birleştirilir (işaret yalnızca eklenir; eskiyenler zaten süresi dolunca ayıklanır).
+let ayarYaziliyor = false;
 async function mergeDisk() {
   try {
     const disk = await vault.read(FILE);
+    // Ayar yalnızca setSettings'te değişir ve hemen yazılır: diskteki hep en yenisidir (öbür süreç eski ayarı geri yazmasın)
+    if (disk?.settings && !ayarYaziliyor) { db.settings = disk.settings; db.takvimSecildi = disk.takvimSecildi; }
     for (const k of ['reminded', 'sent', 'mailed']) if (disk?.[k]) db[k] = { ...disk[k], ...(db[k] ?? {}) };
   } catch {}
 }
@@ -345,12 +348,15 @@ async function mail(items, box) {
 // ve girişten sonra yeniden denenir. İçeriği 24 saatten eski olanlar artık haber değeri taşımadığı için atılır.
 // Her bildirim en fazla bir kez e-postayla gider (okunmasa, tıklanmasa da yeniden gönderilmez).
 const ageOf = n => Date.now() - (n.at ?? n.t);
+// Kutuda beklerken ayarı kapatılan hatırlatma gönderilmez
+const acik = n => n.source !== 'takvim' || (n.courseName === 'Sınav' ? db.settings.sinav : db.settings.takvim);
 let flushing = null;
 export function flushMail() {
   flushing ??= (async () => {
     await load();
+    await mergeDisk();
     db.mailed ??= {};
-    db.outbox = (db.outbox ?? []).filter(n => ageOf(n) < MAX_AGE && !db.mailed[n.id]);
+    db.outbox = (db.outbox ?? []).filter(n => ageOf(n) < MAX_AGE && !db.mailed[n.id] && acik(n));
     if (!db.settings.mail) db.outbox = [];
     if (db.settings.mail && credentials.get()?.email) await dropDuplicateMails().catch(e => console.error('yinelenen e-posta denetimi:', e.message));
     if (!db.outbox.length) return save();
@@ -477,9 +483,10 @@ export async function markRead(course) {
 
 export async function setSettings(s) {
   await load();
+  ayarYaziliyor = true;
   for (const k of ['toast', 'mail', 'takvim', 'sinav']) if (typeof s[k] === 'boolean') db.settings[k] = s[k];
   if (typeof s.takvim === 'boolean') db.takvimSecildi = true;
-  await save();
+  try { await save(); } finally { ayarYaziliyor = false; }
   return db.settings;
 }
 

@@ -1,1 +1,40 @@
-{}
+{
+"BİL 214": {
+  "2023B": {"h":["Çiğdem ADA"],"d":[8,7,3,5,3,6,9,42],"o":1,"ort":"CC"},
+  "2024B": {"h":["Çiğdem ADA"],"d":[5,12,5,6,13,11,11,24],"o":1,"ort":"CC"},
+  "2024G": {"h":["Muhammed YILMAZ"],"d":[8,5,2,5,1,7,0,20],"o":1,"ort":"CB"},
+  "2025B": {"h":["Muhammed YILMAZ"],"d":[11,4,3,2,0,1,4,33],"o":1,"ort":"BB"},
+  "2025G": {"h":["ALİ AYDIN SELÇUK"],"d":[23,7,5,2,2,2,1,12],"o":1,"ort":"BB"}
+},
+"BİL 345": {
+  "2023B": {"h":["Ayşe Mutlu DERYA"],"d":[24,17,6,16,3,3,4,24],"o":1,"ort":"BB"},
+  "2024B": {"h":["Ayşe Mutlu DERYA"],"d":[21,6,11,9,9,3,5,22],"o":1,"ort":"CB"},
+  "2024G": {"h":["Ayşe Mutlu DERYA"],"d":[28,8,5,18,4,8,6,21],"o":1,"ort":"CB"},
+  "2025B": {"h":["Ayşe Mutlu DERYA"],"d":[14,4,7,8,12,6,18,30],"o":1,"ort":"CC"},
+  "2025G": {"h":["Ayşe Mutlu DERYA"],"d":[15,6,9,5,15,5,8,23],"o":1,"ort":"CB"}
+},
+"END 294": {
+  "2025G": {"h":["Ayşegül ALTIN KAYHAN"],"d":[4,3,6,4,8,5,11,11],"o":1,"ort":"CC"}
+},
+"İNG 004": {
+  "2024G": {"h":["Özge AYGEN"],"d":[8,3,5,1,1,1,1,1],"o":1,"ort":"BB"}
+},
+"MAT 102": {
+  "2023B": {"h":["MUSTAFA BAYRAKTAR"],"ort":"CC"},
+  "2024B": {"h":["Meltem GÖLGELİ"],"ort":"CB"}
+},
+"MAT 202": {
+  "2023B": {"h":["ÖMER AKIN"],"ort":"DC"},
+  "2024B": {"h":["ÖMER AKIN"],"ort":"DC"},
+  "2024G": {"h":["Meltem GÖLGELİ"],"ort":"CC"},
+  "2025B": {"h":["ÖMER AKIN"],"ort":"DD"},
+  "2025G": {"h":["HÜSEYİN MERDAN"],"ort":"CB"}
+},
+"PSİ 103": {
+  "2021G": {"h":["Didem KADIHASANOĞLU"],"ort":"CC"},
+  "2022G": {"h":["Nart Bedin ATALAY"],"ort":"CC"},
+  "2023G": {"h":["Nart Bedin ATALAY"],"ort":"CB"},
+  "2024G": {"h":["Nart Bedin ATALAY"],"ort":"CB"},
+  "2025G": {"h":["Nart Bedin ATALAY"],"ort":"CC"}
+}
+}

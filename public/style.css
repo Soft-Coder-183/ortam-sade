@@ -921,7 +921,7 @@ a.inapp { color: var(--accent); font-weight: 600; }
 .son-k .chips { margin-top: 6px; }
 .son-x { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 1.3rem; line-height: 1; cursor: pointer; }
 .son-x:hover { background: var(--gray-soft); color: var(--ink); }
-.home-more { margin-top: 12px; }
+
 .mp-act { background: var(--accent-soft); color: var(--ink); }
 .mp-act .ic { color: var(--accent); flex: none; }
 .mp-act span { flex: 1 1 200px; }
@@ -1424,6 +1424,10 @@ body.lgs main { padding: 0; max-width: none; }
   animation: exam-spin 8s linear infinite; }
 #nav a.glow .ic, #drawer .glow .ic, .ex-item.glow .ic { stroke: url(#etu-grad); }
 #nav .subs a.glow, #drawer .dr-subs a.glow { border-radius: 8px; }
+/* Mevzuat: aynı çerçeve, gri ve kahverengi tonlarda */
+#nav a.toprak::after, #drawer .toprak::after, .ex-item.toprak::after { background: conic-gradient(from var(--exam-ang), #8a6a4c, #a8a29a, #6b5a4a, #c2ab90, #8a6a4c); }
+#nav a.toprak .ic, #drawer .toprak .ic, .ex-item.toprak .ic { stroke: #94755a; }
+#nav .subs a.glow { margin: 2px 0; }
 @media (max-width: 800px) { #nav a.grp.glow::after { display: none; } }
 @media (prefers-reduced-motion: reduce) { #nav a.glow::after, #drawer .glow::after, .ex-item.glow::after { animation: none; } }
 /* Bildirimden açılan öğe: kullanıcı bir yere basana kadar turuncu vurgulu */

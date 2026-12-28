@@ -74,6 +74,10 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - Görünür tarayıcı penceresi yalnızca giriş ve okulun sitesinde yapılması gereken işler (ör. Ortam anketi) için açılır.
 - `.cache`, `.profile`, `dump`, `tools`, `yeni`, `arsiv`, `mobile/android/imza/` yayımlanmaz (gitignore).
 
+## Ajanlar
+- Büyük işler, birbirine bağlı olmayan parçalarda ajanlara bölüştürülür (kullanıcı istedi, 28.12.2026); her ajan ayrı worktree'de, kendi dosya bölgesinde çalışır, birleştirme ve son denetim ana ajanındır.
+- Öbür işlerde bölüştürüp bölüştürmemeye ana ajan karar verir.
+
 ## Commit ve sürüm (global G2, G6, G7)
 - **Dil:** proje baştan sona Türkçedir: arayüz, belgeler (`AGENTS.md`, `HANDOVER.md`, notlar), kod yorumları ve commit
   mesajları Türkçe (global G8 istisnası). Yalnızca `POLICY.md` İngilizce.

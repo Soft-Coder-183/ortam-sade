@@ -2320,22 +2320,22 @@ function uzakBitti(c, now = Date.now()) {
   const y = new Date(c.end).getUTCFullYear(), son = [y - 1, y, y + 1].map(z => Date.UTC(z, ...m)).sort((a, b) => Math.abs(a - c.end) - Math.abs(b - c.end))[0];
   return now >= son;
 }
-// Uzak'ın (Moodle) "tamamlandı" işaretleri: açılan ya da işaretlenen etkinliklerin oranı; notla ilgisi yoktur, işareti olmayan derste çıkmaz
-const uzakIlerleme = c => (c.progress === null ? '' : `<span class="pill gray" title="Uzak'ta tamamlandı işareti alan etkinliklerin oranı. Notla ilgisi yok.">Etkinlikler %${c.progress}</span>`);
+// Uzak'ın ders adı "[BİL 214.1] Sistem Programlama" biçimindedir: köşeli ayraçsız gösterilir
+const uzakAd = s => String(s ?? '').replace(/^\s*\[([^\]]+)\]\s*/, '$1 ');
 async function viewUzak(r, ctx) {
   const u = await api('uzak');
   if (r.param) {
     const [id, item] = r.param.split('/');
     const c = u.courses.find(x => String(x.id) === id) ?? { id, name: 'Ders' };
     if (item) ctx.after = () => setTimeout(() => focusCourseItem('uzak', {}, item), 0);
-    return '<p><a href="#/uzak">← Bütün dersler</a></p>' + header(c.name, c.category || '') + await courseUzak({ uzak: { id: c.id } });
+    return '<p><a href="#/uzak">← Bütün dersler</a></p>' + header(uzakAd(c.name), c.category || '') + await courseUzak({ uzak: { id: c.id } });
   }
   const now = Date.now(), old = u.courses.filter(c => uzakBitti(c, now)), act = u.courses.filter(c => !old.includes(c));
-  const row = c => `<a class="card course-row" href="#/uzak/${esc(c.id)}"><span><b>${esc(c.name)}</b> <span class="muted small">${esc(c.category)}</span></span>
+  const row = c => `<a class="card course-row" href="#/uzak/${esc(c.id)}"><span><b>${esc(uzakAd(c.name))}</b> <span class="muted small">${esc(c.category)}</span></span>
     <span class="badges">${icon('chevron-right', 'go')}</span></a>`;
   const ev = (u.events ?? []).slice(0, 8).map(x => {
     const cm = /\/mod\//.test(x.url || '') && x.url.match(/[?&]id=(\d+)/)?.[1];
-    return `<div class="mi"><a class="mi-main uz-ev" href="#/uzak/${esc(x.courseId)}${cm ? '/' + cm : ''}">${icon(MOD_ICON[x.module] || 'clock')}<span><b>${esc(x.name)}</b> <span class="muted small">${esc(x.course)}</span></span>
+    return `<div class="mi"><a class="mi-main uz-ev" href="#/uzak/${esc(x.courseId)}${cm ? '/' + cm : ''}">${icon(MOD_ICON[x.module] || 'clock')}<span><b>${esc(x.name)}</b> <span class="muted small">${esc(uzakAd(x.course))}</span></span>
       <span class="pill ${x.overdue ? 'due-now' : 'due-soon'}">${x.overdue ? 'gecikti · ' : ''}${whenTR(x.time)}</span></a></div>`;
   }).join('');
   return header('Uzak', `${act.length} ders`) + (ev ? `<h2>Yaklaşanlar</h2><div class="card mitems">${ev}</div><h2>Dersler</h2>` : '') +
@@ -3078,7 +3078,7 @@ async function viewUzakydb(r, ctx) {
   }
   return header('UZAKYDB', 'Yabancı Diller') + `<div id="ydb-extra"></div>` +
     `<h2>Derslerim</h2><div class="list">${y.courses.map(c => `<a class="card course-row" href="#/uzakydb/${c.id}"><span><b>${esc(c.name)}</b>
-      <span class="muted small">${esc(c.category)}</span></span><span class="badges">${uzakIlerleme(c)}</span></a>`).join('')
+      <span class="muted small">${esc(c.category)}</span></span></a>`).join('')
       || '<div class="card msg">Ders yok.</div>'}</div>`;
 }
 
@@ -3569,8 +3569,7 @@ async function viewHome(r, ctx) {
     `<div class="home">${HOME_CARDS.map(c => `<section class="card hc" data-card="${c.id}">
       <div class="hc-h"><a href="${c.link}">${esc(c.title)}</a><a class="muted" href="${c.link}">Tümü →</a></div>
       <div class="hc-b">${homeData[c.id] ? c.body(homeData[c.id]) : '<p class="muted">Yükleniyor…</p>'}</div></section>`).join('')}</div>` +
-    sonKullanilanlar() +
-    `<p class="muted small home-more">Diğer bölümler: <a href="#/ekstra/acilan">Ekstralar</a> · <a href="#/arsiv">Ders Arşivi</a> · <a href="#/ekstra/mevzuat">Mevzuat</a> · <a href="#/ekstra/cap">ÇAP/YAP - Başvurular</a> · <a href="#/hakkinda">Hakkında ve SSS</a></p>`;
+    sonKullanilanlar();
 }
 
 function viewGuestHome() {
@@ -3709,16 +3708,15 @@ setInterval(loadNotif, 60_000);
 
 function notifSection() {
   return `<h2>Bildirimler</h2><div class="card notif-set">
-    <p class="muted small" style="margin-top:0">Piazza ve Uzak'taki yeni içerikler: <span class="sdot src-uzak"></span>Uzak, <span class="sdot src-piazza"></span>Piazza.</p>
+    <p class="muted small" style="margin-top:0">Piazza ve Uzak'taki yeni içerikler için bildirimler</p>
     <label class="check"><input type="checkbox" data-notif="toast"${notif.settings.toast ? ' checked' : ''}><span>Windows bildirimi</span></label>
-    <label class="check"><input type="checkbox" data-notif="mail"${notif.settings.mail ? ' checked' : ''}><span>E-posta <span class="muted small set-d">Kendi okul adresine gönderilir.</span></span></label>
+    <label class="check"><input type="checkbox" data-notif="mail"${notif.settings.mail ? ' checked' : ''}><span>E-posta bildirimi <span class="muted small set-d">Kendi okul adresine gönderilir.</span></span></label>
     <label class="check"><input type="checkbox" data-notif="sinav"${notif.settings.sinav ? ' checked' : ''}><span>Sınav hatırlatmaları <span class="muted small set-d">Sınavından bir gün önce.</span></span></label>
     <label class="check"><input type="checkbox" data-notif="takvim"${notif.settings.takvim ? ' checked' : ''}><span>Akademik takvim hatırlatmaları
       <span class="muted small set-d">Kayıt, ekle-sil ve başvuru tarihleri yaklaşınca.</span></span></label>
     ${bdAyar()}
     ${phoneNotif()}
-    <div class="set-act"><button type="button" class="btn" data-notif-check>Şimdi kontrol et</button>
-      <button type="button" class="btn ghost" data-notif-test>Deneme bildirimi</button></div></div>`;
+    <div class="set-act"><button type="button" class="btn" data-notif-test>Deneme bildirimi</button></div></div>`;
 }
 
 $view.addEventListener('change', e => {
@@ -3727,15 +3725,6 @@ $view.addEventListener('change', e => {
 });
 $view.addEventListener('click', async e => {
   if (e.target.closest('[data-notif-test]')) { await post('/api/notifications/test'); return toast('Deneme bildirimi gönderildi'); }
-  const chk = e.target.closest('[data-notif-check]');
-  if (chk) {
-    chk.disabled = true;
-    chk.textContent = 'Kontrol ediliyor…';
-    const r = await post('/api/notifications/check').catch(() => null);
-    if (r?.ok) notif = await r.json();
-    toast(r?.ok ? (notif.unread ? `${notif.unread} okunmamış bildirim` : 'Yeni içerik yok') : 'Kontrol yapılamadı');
-    render();
-  }
 });
 
 // ---------- Webmail ayarları (fork D) ----------
@@ -4202,8 +4191,32 @@ function mvAnswerCard(x, open, plan) {
     <div class="mv-sub">Kaynak</div><ul class="mv-cites">${cites}</ul></details>`;
 }
 
+// Yazarken de arar: yalnızca sonuç bölümü yenilenir, imleç kutuda kalır. Metinler cihazda olduğu için okula istek gitmez.
+let mvSeq = 0, mvTimer = null;
+async function mvYaz(q) {
+  const no = ++mvSeq, kutu = document.getElementById('mv-sonuc');
+  if (!kutu) return;
+  history.replaceState(history.state, '', '#/ekstra/mevzuat' + (q ? '/ara/' + encodeURIComponent(q) : ''));
+  kutu.setAttribute('aria-busy', 'true');
+  const html = await mvSonuc(q).catch(() => '<div class="card msg">Arama şu an yapılamadı.</div>');
+  if (no !== mvSeq || !kutu.isConnected) return;
+  kutu.innerHTML = html;
+  kutu.removeAttribute('aria-busy');
+}
+document.addEventListener('input', e => {
+  const i = e.target.closest?.('[data-mv-search] input[name=q]');
+  if (!i || !document.getElementById('mv-sonuc')) return;
+  clearTimeout(mvTimer);
+  const q = i.value.trim();
+  if (q.length === 1) return;
+  mvTimer = setTimeout(() => mvYaz(q), 250);
+});
 async function viewMvYanitlar(r, bar = '') {
   const q = (r.param || '').trim();
+  mvSeq++;
+  return header('Mevzuat', 'Sık sorulan kurallar ve bütün mevzuatta arama') + bar + MV_UYARI + mvSearchBox(q) + `<div id="mv-sonuc" aria-live="polite">${await mvSonuc(q)}</div>`;
+}
+async function mvSonuc(q) {
   // Transkript (UBS) varsa yanıtların altında "senin durumun" gösterilir; UBS yavaşsa ya da kapalıysa beklenmez
   const planP = Promise.race([api('plan').catch(() => null), new Promise(ok => setTimeout(() => ok(null), 4000))]);
   const [ans, res, plan] = await Promise.all([api('mevzuat-yanitlar'), q ? api('mevzuat-ara?q=' + encodeURIComponent(q)) : null, planP]);
@@ -4219,7 +4232,7 @@ async function viewMvYanitlar(r, bar = '') {
       : alt.some(ws => ws.length && ws.every(w => head.includes(w))) ? 1 : 0;
   };
   const list = q ? ans.answers.map(x => [x, hit(x)]).filter(([, s]) => s).sort((a, b) => b[1] - a[1]).map(([x]) => x) : ans.answers;
-  let html = header('Mevzuat', 'Sık sorulan kurallar ve bütün mevzuatta arama') + bar + MV_UYARI + mvSearchBox(q);
+  let html = '';
   if (q) {
     html += list.length ? `<h2>Hızlı yanıtlar</h2>${list.map(x => mvAnswerCard(x, true, plan)).join('')}` : '';
     html += `<h2>Mevzuatta “${esc(q)}”</h2>`;
@@ -4329,6 +4342,8 @@ document.addEventListener('submit', e => {
   if (!f) return;
   e.preventDefault();
   const q = f.q.value.trim();
+  clearTimeout(mvTimer);
+  if (document.getElementById('mv-sonuc')) return mvYaz(q);
   location.hash = '#/ekstra/mevzuat' + (q ? '/ara/' + encodeURIComponent(q) : '');
 });
 
@@ -4548,7 +4563,7 @@ const views = {
 // Misafirin Ekstralar'ı: alt sayfalar liste olarak (Açılan Dersler gerektiğinde menüdeki gibi parlar)
 function viewEkstraListe({ group }) {
   return header(group.label) + araKisayol() + `<div class="ex-list">${group.items.map(([id, label, ic]) =>
-    `<a href="#/${group.id}/${id}" class="card ex-item${glowSub(group, id) ? ' glow' : ''}">${ic ? icon(ic) : ''}<span>${esc(label)}</span><span class="chev">›</span></a>`).join('')}</div>`;
+    `<a href="#/${group.id}/${id}" class="card ex-item${glowSub(group, id) ? (id === 'mevzuat' ? ' glow toprak' : ' glow') : ''}">${ic ? icon(ic) : ''}<span>${esc(label)}</span><span class="chev">›</span></a>`).join('')}</div>`;
 }
 
 // Misafir: giriş yapmadan yalnızca kişisel olmayan bölümler (okulun herkese açık bilgileri ve uygulamayla gelen veri) kullanılır.
@@ -4606,7 +4621,7 @@ levelReady.then(() => fetch('/api/etu-takvim')).then(r => (r.ok ? r.json() : nul
   if (acilanGlow) renderNav(route());
 }).catch(() => {});
 // Parlayan alt sayfalar: Ortalama ve Ders Planı her zaman, Açılan Dersler okul açılmadan önceki hafta
-const glowSub = (n, id) => (n.id === 'profil' && id === 'ortalama') || (n.id === 'ekstra' && id === 'acilan' && acilanGlow);
+const glowSub = (n, id) => (n.id === 'profil' && id === 'ortalama') || (n.id === 'ekstra' && (id === 'ders' || id === 'mevzuat')) || (n.id === 'ekstra' && id === 'acilan' && acilanGlow);
 // Renkli simge için menüde bir kez tanımlanan, yavaşça dönen mavi–kırmızı–sarı geçiş
 const GLOW_DEFS = '<svg class="glow-defs" aria-hidden="true" width="0" height="0"><defs><linearGradient id="etu-grad" x1="0" y1="0" x2="1" y2="1">' +
   '<stop offset="0" style="stop-color:var(--accent)"/><stop offset=".5" style="stop-color:var(--red)"/><stop offset="1" style="stop-color:var(--yellow)"/>' +
@@ -4620,7 +4635,7 @@ function renderNav({ group, sub }) {
   $nav.innerHTML = `<a class="brand" href="#/anasayfa"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>ETÜ Ortam<small class="beta-tag" title="Beta sürüm: hata olabilir">Beta</small></a>` + NV.map(n => {
     const href = '#/' + n.id + (n.items && !n.list ? '/' + n.items[0][0] : '');
     const subs = n.id === group.id && n.items ? `<div class="subs">${n.items.map(([id, label, ic, kisa]) =>
-      `<a href="#/${n.id}/${id}" class="${[id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}"${kisa ? ` title="${esc(label)}"` : ''}>${ic ? icon(ic, 'sm') : ''}${esc(kisa ?? label)}${n.id === 'donem' && id === 'derslerim' ? srcDots(notif.bySource, true) : ''}</a>`).join('')}</div>` : '';
+      `<a href="#/${n.id}/${id}" class="${[id === sub && 'on', glowSub(n, id) && (id === 'mevzuat' ? 'glow toprak' : 'glow'), ic && 'has-ic'].filter(Boolean).join(' ')}"${kisa ? ` title="${esc(label)}"` : ''}>${ic ? icon(ic, 'sm') : ''}${esc(kisa ?? label)}${n.id === 'donem' && id === 'derslerim' ? srcDots(notif.bySource, true) : ''}</a>`).join('')}</div>` : '';
     const cls = ['grp', n.side && 'side', n.id === secili && 'on', n.glow && 'glow'].filter(Boolean).join(' ');
     return `${n.id === firstBottom.id ? '<span class="nav-bos"></span>' : ''}<a href="${href}" class="${cls}"${n.id === secili ? ' aria-current="page"' : ''}>${icon(n.icon)}<span class="full">${esc(n.label)}</span><span class="short">${esc(n.short)}</span>${n.id === 'donem' ? srcDots(notif.bySource, true) : ''}</a>${subs}`;
   }).join('') + srvStateHtml() + GLOW_DEFS +
@@ -4629,7 +4644,7 @@ function renderNav({ group, sub }) {
     <div id="drawer-bg" data-drawer-close></div><div id="drawer" role="dialog" aria-label="Menü">${NV.filter(n => n.side).map(n => n.items
       // Alt sayfası olan bölüm masaüstündeki gibi açılır; alt sayfaya basınca gidilir
       ? `<div class="dr-sec${n.id === group.id ? ' on open' : ''}"><button type="button" class="dr-grp${n.glow ? ' glow' : ''}" data-dr-toggle aria-expanded="${n.id === group.id}">${icon(n.icon)}<span>${esc(n.label)}</span><span class="chev">›</span></button>
-        <div class="dr-subs">${n.items.map(([id, label, ic]) => `<a href="#/${n.id}/${id}" class="${[n.id === group.id && id === sub && 'on', glowSub(n, id) && 'glow', ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}</a>`).join('')}</div></div>`
+        <div class="dr-subs">${n.items.map(([id, label, ic]) => `<a href="#/${n.id}/${id}" class="${[n.id === group.id && id === sub && 'on', glowSub(n, id) && (id === 'mevzuat' ? 'glow toprak' : 'glow'), ic && 'has-ic'].filter(Boolean).join(' ')}">${ic ? icon(ic, 'sm') : ''}${esc(label)}</a>`).join('')}</div></div>`
       : `<a href="#/${n.id}" class="${n.id === secili ? 'on' : ''}">${icon(n.icon)}<span>${esc(n.label)}</span></a>`).join('')}</div>`;
 }
 function setDrawer(open) {

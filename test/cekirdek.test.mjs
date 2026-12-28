@@ -136,3 +136,18 @@ test('sınav hatırlatması takvimden ayrı: takvim kapalıyken gelir, kendi aya
   await call('account/forget', {});
   okul.reset();
 });
+
+test('hatırlatma ayarı kapatılınca kutuda bekleyen de gitmez; öbür süreç eski ayarı geri yazmaz', async () => {
+  const vault = await import('../server/vault.mjs'), D = '.cache/notify.json', once = await vault.read(D);
+  const n = (id, ek) => ({ id, key: id, t: Date.now(), text: id, title: 'x', link: '', read: true, ...ek });
+  const takvim = n('t', { source: 'takvim', courseName: 'Akademik Takvim' }), sinav = n('s', { source: 'takvim', courseName: 'Sınav' }), uzak = n('u', { source: 'uzak', courseName: 'x' });
+  const kayit = { seen: {}, items: [], last: {}, takvimSecildi: true, settings: { toast: false, mail: true, takvim: true, sinav: true }, outbox: [takvim, sinav, uzak] };
+  await vault.write(D, kayit);
+  const arka = await import('../server/notify.mjs?arka'), on = await import('../server/notify.mjs?on');
+  await arka.list(); await on.list();                                                   // iki süreç de eski ayarı belleğe aldı
+  await on.setSettings({ takvim: false });
+  await arka.flushMail();                                                               // hesap yok: gönderilemez, kutu ayıklanıp yazılır
+  const d = await vault.read(D);
+  assert.deepEqual([d.settings.takvim, d.settings.sinav, d.outbox.map(x => x.id)], [false, true, ['s', 'u']]);
+  await vault.write(D, once ?? {});
+});
