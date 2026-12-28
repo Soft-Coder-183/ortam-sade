@@ -69,7 +69,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - Okul sunucularını yorma: yalnızca açılan ekranın verisini çek (tek istisna: farenin üstünde durduğu bağlantı, `app.js` `ONDEN`; UZAKYDB oraya eklenmez). Derslik boş/dolu durumu hiçbir yerde gösterilmez; Açılan Dersler'de derslik hiç yoktur (öğrencinin kendi programı ve sınav yeri hariç).
 - Sayısal ya da hukuki bilgi kaynaksız yazılmaz; Mevzuat yanıtları maddeden alıntıya dayanır.
 - Görünmez güncelleme yok: uygulamada hiçbir şey kullanıcı onayı olmadan kurulmaz.
-- README kısa kalır (kullanıcı istedi, 1.14.0): İngilizce özet, beta notu ve uzun açıklama eklenmez; ayrıntı uygulamada SSS'ye yazılır.
+- README kısa kalır (kullanıcı istedi, 1.14.0): Güvenlik en üstte, ekran görüntüleri küçük ve Geliştirme'nin hemen üstünde durur (28.12.2026); İngilizce özet, beta notu ve uzun açıklama eklenmez; ayrıntı uygulamada SSS'ye yazılır.
 - Gizlilik politikası `POLICY.md` (İngilizce) ve `docs/gizlilik.html`'dedir (Türkçe + İngilizce; Google Play de bunu ister): uygulama yeni bir adrese bağlanırsa ya da
   kurulum sistemde yeni bir şey değiştirirse ikisine de yaz.
 - Görünür tarayıcı penceresi yalnızca giriş ve okulun sitesinde yapılması gereken işler (ör. Ortam anketi) için açılır.
