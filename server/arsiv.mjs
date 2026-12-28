@@ -183,20 +183,27 @@ async function ogeler(id, iptal, ilerle) {
   if (!out.length) throw new Error('Bu klasörde dosya yok.');
   return out;
 }
-export const is = { calisiyor: false, ad: '', toplam: 0, inen: 0, bayt: 0, klasor: 0, iptal: false };
+export const is = { calisiyor: false, ad: '', toplam: 0, inen: 0, bayt: 0, klasor: 0, secim: false, iptal: false };
 export const durdur = () => { if (is.calisiyor) is.iptal = true; return is; };
 
-// b: { id, dosya: true ise tek zip dosyası, ad, ayikla, klasor: İndirilenler'de klasöre yaz; değilse zip döner }
-export async function indir(b) {
+// b: { id, dosya: true ise tek zip dosyası, ad, ayikla, klasor: klasöre yaz (Windows'ta yeri önce sorulur, vazgeçilirse
+// hiçbir şey indirilmez); değilse zip döner }. yerSec yalnızca testte değişir.
+export async function indir(b, { yerSec = toplu.yerSec } = {}) {
   if (!KIMLIK.test(b.id || '')) throw new Error('Geçersiz klasör');
   if (is.calisiyor) throw new Error('Başka bir arşiv indirmesi sürüyor. Bitince yeniden dene.');
   const tek = !!b.dosya;
   const ad = tek ? String(b.ad || 'arşiv').replace(/\.zip$/i, '') : yol(b.id).map(x => x.ad).join(' - ') || 'Ders Arşivi';
-  Object.assign(is, { calisiyor: true, ad, toplam: tek ? 1 : 0, inen: 0, bayt: 0, klasor: 0, iptal: false });
+  Object.assign(is, { calisiyor: true, ad, toplam: tek ? 1 : 0, inen: 0, bayt: 0, klasor: 0, secim: false, iptal: false });
   try {
+    let yer = null;
+    if (b.klasor && toplu.canSaveFolder()) {
+      is.secim = true;
+      try { yer = await yerSec({ iptal: () => is.iptal }); } finally { is.secim = false; }
+      if (yer?.vazgecildi) return { ok: false, vazgecildi: true };
+    }
     const o = tek ? [{ ad: String(b.ad || 'arşiv.zip'), dizin: '', al: () => dosya(b.id) }] : await ogeler(b.id, () => is.iptal, n => { is.klasor = n; });
     is.toplam = o.length;
     const ayar = { ad, ogeler: o, ayikla: !!b.ayikla || tek, duz: tek, paralel: telefon() ? 4 : 6, iptal: () => is.iptal, ilerle: boy => { is.inen++; is.bayt += boy; } };
-    return b.klasor ? await toplu.klasore(ayar) : await toplu.zipe(ayar);
+    return b.klasor ? await toplu.klasore({ ...ayar, yer }) : await toplu.zipe(ayar);
   } finally { is.calisiyor = false; }
 }

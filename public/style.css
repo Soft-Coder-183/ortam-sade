@@ -1606,7 +1606,7 @@ body.no-drawer #nav .menu-btn { display: none !important; }
 button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
 @media (max-width: 800px) { .ara-g { flex-wrap: nowrap; overflow-x: auto; margin-left: -16px; margin-right: -16px; padding: 0 16px 4px; } .ara-g button { flex: none; } .ara-yer { display: none; } }
 /* Ders Arşivi */
-.ar-yol { margin: 0 0 8px; font-size: .92rem; line-height: 1.9; overflow-wrap: anywhere; color: var(--muted); }
+.ar-yol { position: sticky; top: 0; z-index: 5; margin: 0 0 8px; padding: 4px 0; background: var(--bg); font-size: .92rem; line-height: 1.9; overflow-wrap: anywhere; color: var(--muted); }
 .ar-kl { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin: 0 0 16px; }
 .ar-k { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 14px; color: var(--ink); text-decoration: none; }
 .ar-k:hover { border-color: var(--accent); }
@@ -1631,6 +1631,7 @@ button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
 .at-i { flex: none; display: grid; place-items: center; width: 42px; min-height: 42px; margin: 0; padding: 0; border: 0; background: none; color: var(--muted); border-radius: 10px; cursor: pointer; }
 .at-i:hover, .at-i[aria-expanded=true] { color: var(--accent); }
 .btn.at-z { flex: none; min-height: 34px; margin: 0; padding: 3px 9px; font-size: .8rem; }
+.ar-yol [aria-current] { color: var(--ink); font-weight: 600; text-decoration: none; }
 .at-bos { padding: 10px; }
 .at-kutu { margin: 2px 0 8px 29px; }
 .at-ust { margin: 0 0 6px; text-align: right; }
@@ -1639,6 +1640,11 @@ button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
 .ar-cok { margin: 0; }
 .ar-indir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .ar-indir .check { display: flex; align-items: center; gap: 8px; margin: 0; }
+.ar-indir .check small { display: block; }
+.ar-yeri { flex-basis: 100%; margin: 0; }
+.sendbar.ar-is { max-width: calc(100vw - 24px); white-space: normal; }
+.sendbar.ar-is > span { min-width: 0; overflow-wrap: anywhere; }
+.ar-is .btn { flex: none; }
 .ar-dl { display: flex; flex-wrap: wrap; gap: 8px; }
 .ar-dl .btn, .ar-son .btn { margin: 0; }
 .ar-son { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1646,6 +1652,16 @@ button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
 .ar-alt { margin-top: 22px; }
 .ar-alt a, .ar-kunye p > a:not(.btn), .ar-kunye li a { text-decoration: underline; }
 .btn.ar-ders { margin: 0 0 14px; }
+@media (max-width: 600px) {   /* dar ekranda iç içe klasörler az girinti alır, "Açarak indir" dosya adının altına iner */
+  .at ul { margin-left: 10px; padding-left: 4px; }
+  .at-b { gap: 7px; padding: 6px 4px; }
+  .at-i { width: 38px; }
+  .at-k:only-child .at-n { margin-right: 38px; }
+  .at-rz { flex-wrap: wrap; }
+  .at-rz .at-b { flex-basis: calc(100% - 76px); }
+  .btn.at-z { order: 9; margin: 0 0 6px 31px; }
+  .at-kutu { margin-left: 8px; }
+}
 .uz-ev { width: 100%; }
 .uz-ev .pill { margin-left: auto; flex: none; }
 .toast a { color: inherit; font-weight: 700; text-decoration: underline; }
