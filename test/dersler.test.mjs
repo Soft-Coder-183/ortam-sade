@@ -86,10 +86,45 @@ test('Ortam\'daki geçmiş yalnızca istenince alınır, ders sayfasına işleni
   assert.equal((await call('ders?kod=ZZT123')).body.ad, 'Deneme Dersi');                      // veri setinde olmayan ders kayıttan gösterilir
   assert.ok(fs.existsSync('.cache/ders-gecmisi.json') && !fs.readFileSync('.cache/ders-gecmisi.json').includes('2024G'));   // şifreli
   await call('logout', { site: 'ortam' });                                                     // Ortam'ın önbelleği silinir, kayıt kalır
+  await call('login?site=ortam', {});
+  const once = okul.log.length;
+  assert.equal((await call('ders-gecmisim', {})).body.satirlar.length, r.body.satirlar.length);
+  assert.deepEqual(okul.log.slice(once).filter(x => /derslerim/.test(x)), ['GET ortam /derslerim']);      // okunmuş ders sayfası, önbellek silinse de yeniden istenmez; Uzak ve Piazza'ya gidilmez
   assert.equal((await call('ders?kod=BIL211')).body.donemler.find(x => x.donem === '2024G').ort, 2.85);
   await call('account/login', { email: 'baska@etu.edu.tr', password: PASSWORD, remember: false });
   assert.equal(fs.existsSync('.cache/ders-gecmisi.json'), false);
   assert.equal((await call('ders?kod=BIL211')).body.donemler.some(x => x.donem === '2024G'), false);
+});
+
+test('forma doldurma: en çok dört istek aynı anda, ilerleme ve satırlar parça parça', async () => {
+  okul.reset();
+  okul.live.ortam.add('o1'); pencere.cookies = [{ name: 'ci_session', value: 'o1' }];
+  await call('account/login', { email: 'ucuncu@etu.edu.tr', password: PASSWORD, remember: false });
+  await call('login?site=ortam', {});
+  const s = sayfalar(), no = [81, 82, 83, 84, 85, 86, 87];
+  okul.ortam = { ...s, '/derslerim': `<div id="kt_content">${no.map(i => `<p><a href="/derslerim/${i}">ZZT ${i + 100}.1</a> Ders</p>`).join('')}</div>`, ...Object.fromEntries(no.map(i => ['/derslerim/' + i, s['/derslerim/72']])) };
+  okul.yavas = { ortam: 60 };
+  const asil = globalThis.fetch;
+  let acik = 0, enCok = 0;
+  globalThis.fetch = async (...x) => { enCok = Math.max(enCok, ++acik); try { return await asil(...x); } finally { acik--; } };
+  const ara = [], is = call('ders-gecmisim', {}).finally(() => { ara.bitti = true; });
+  while (!ara.bitti) { ara.push((await call('ders-gecmisim')).body); await new Promise(r => setTimeout(r, 15)); }
+  globalThis.fetch = asil;
+  const r = await is;
+  assert.equal(r.body.satirlar.length, 7);
+  assert.equal(enCok, 4);
+  assert.ok(ara.some(x => x.toplam === 7 && x.biten > 0 && x.biten < 7 && x.satirlar.length > 0 && x.satirlar.length < 7), JSON.stringify(ara.map(x => [x.biten, x.satirlar.length])));
+  assert.deepEqual((await call('ders-gecmisim')).body, { biten: 0, toplam: 0, satirlar: [] });
+  await call('account/forget', {});
+  okul.reset();
+});
+
+test('serbest not "ek bilgi" diye yazılır, eski "not" da okunur; arşiv sayfası Ders Bilgisi kodlarını verir', async () => {
+  assert.match(hazirla([{ kod: 'BİL 211', not: 'x' }]).metin, /\| ek bilgi: x$/);
+  assert.equal(coz('BİL 211 | not: Kredisi 4').satirlar[0].not, 'Kredisi 4');
+  const { dersler: arsivDersleri } = await import('../server/arsiv.mjs'), l = arsivDersleri();
+  assert.deepEqual((await call('arsiv?id=' + l.BIL212.id)).body.bilgi[0], 'BİL 212');
+  assert.equal((await call('arsiv')).body.bilgi, undefined);
 });
 
 test('ders verisi gönderme: denetim, önizleme ve giden metin aynı, metin geri okunur', async () => {

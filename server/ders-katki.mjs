@@ -53,7 +53,7 @@ export function satir(x, i = 0) {
   if (A && A === T) hata(i, 'asıl dönem ile tekrar dönemi aynı olamaz');
   const not = temiz(x.not, 500).replace(/\|/g, '/');
   if (!donem && (h.length || ort !== null || d || n || s || K || a !== null || hf || z !== null)) hata(i, 'dönemi seç');
-  if (!donem && !not && !A && !T) hata(i, 'dönem seç ya da not yaz');
+  if (!donem && !not && !A && !T) hata(i, 'dönem seç ya da eklemek istediğini yaz');
   return { kod, donem, h, ort, d, n, s, A, T, K, a, p, hf, z, oy, not, o: !!x.o };
 }
 
@@ -61,7 +61,7 @@ const yaz = x => [x.kod, x.donem && dersler.donemAdi(x.donem), x.h.length && `ho
   x.d && `notlar: ${x.d.map((n, i) => `${HARFLER[i]} ${n}`).join(', ')}`, x.n && `öğrenci: ${x.n[0] === x.n[1] ? x.n[0] : x.n.join('-')}`, x.s && `şube: ${x.s}`,
   x.K && `harf sistemi: ${SISTEM[x.K]}`, x.a !== null && `AA sınırı: ${String(x.a).replace('.', ',')}`, x.hf && `puan ve harf: ${String(x.p).replace('.', ',')} ${x.hf}`,
   x.z !== null && `zorluk: ${ZORLUK[x.z - 1].toLocaleLowerCase('tr')}`, x.oy && `oy: ${x.oy}`,
-  x.A && `asıl dönemi: ${MEVSIM[x.A]}`, x.T && `tekrar dönemi: ${MEVSIM[x.T]}`, x.o && 'Ortam\'dan', x.not && `not: ${x.not}`].filter(Boolean).join(' | ');
+  x.A && `asıl dönemi: ${MEVSIM[x.A]}`, x.T && `tekrar dönemi: ${MEVSIM[x.T]}`, x.o && 'Ortam\'dan', x.not && `ek bilgi: ${x.not}`].filter(Boolean).join(' | ');
 
 // Dönen: { metin, konu, satirlar }; geçersiz girdide hata (hangi satır olduğu yazılı)
 export function hazirla(liste, info = '') {
@@ -87,7 +87,8 @@ function satirCoz(t) {
     else if (ad === 'harf sistemi') x.K = Object.keys(SISTEM).find(k => SISTEM[k] === v) ?? v; else if (ad === 'AA sınırı') x.a = v;
     else if (ad === 'puan ve harf') [x.p, x.hf] = v.split(' ');
     else if (ad === 'zorluk') x.z = ZORLUK.findIndex(z => z.toLocaleLowerCase('tr') === v) + 1 || v; else if (ad === 'oy') x.oy = v;
-    else if (ad === 'not') x.not = v; else if (/^Ortam['’]dan$/.test(ad)) x.o = true;
+    else if (ad === 'ek bilgi' || ad === 'not') x.not = v;       // 1.24 ve öncesi "not" yazar
+    else if (/^Ortam['’]dan$/.test(ad)) x.o = true;
     else x.donem = dersler.donemAnahtari(p) ?? p;
   }
   return x;

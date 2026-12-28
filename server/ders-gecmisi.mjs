@@ -2,7 +2,7 @@
 // Dönem değişince Ortam bu sayfaları kaldırır; bir kez açılan dersin bilgisi Ders Bilgisi'nde kalsın diye burada tutulur.
 // Kişisel not, ad ya da numara yazılmaz. Yine de hangi derslerin alındığını gösterdiği için diğer kayıtlar gibi şifrelidir
 // ve başka öğrenci girince silinir (api.mjs claimOwner).
-// Biçim: { "BİL 211": { ad, d: { "2025B": { h: [hocalar], ort, d: [AA…FF sayıları] } } } }
+// Biçim: { "BİL 211": { ad, i: okunmuş ders sayfasının numarası, d: { "2025B": { h: [hocalar], ort, d: [AA…FF sayıları] } } } }
 import fs from 'node:fs/promises';
 import * as vault from './vault.mjs';
 import * as dersler from './dersler.mjs';
@@ -11,7 +11,11 @@ const FILE = '.cache/ders-gecmisi.json';
 export const HARFLER = ['AA', 'BA', 'BB', 'CB', 'CC', 'DC', 'DD', 'FF'];
 let okuma = null;                 // kayıt bir kez okunur, sonra bellekte tutulur
 export const oku = () => (okuma ??= vault.read(FILE).then(x => x ?? {}));
-export async function sil() { okuma = Promise.resolve({}); await fs.rm(FILE, { force: true }); }
+let yazma = Promise.resolve();       // aynı anda gelen sayfalar dosyaya sırayla yazılır: eskisi yenisinin üstüne geçmez
+const sirala = fn => { const p = yazma.then(fn); yazma = p.catch(() => {}); return p; };
+export async function sil() { okuma = Promise.resolve({}); await sirala(() => fs.rm(FILE, { force: true })); }
+// Bu ders sayfası daha önce okundu mu: geçmiş dönemler değişmediği için form doldurulurken yeniden istenmez
+export const okundu = (kayit, kod, id) => !!id && kayit[dersKodu(kod)]?.i === String(id);
 
 const duz = s => String(s ?? '').toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
 // "Dr. Öğr. Üyesi Ad SOYAD" ile "AD SOYAD" aynı kişidir: listede zaten varsa eklenmez
@@ -29,16 +33,18 @@ export function satir(r) {
   return [yil + { güz: 'G', bahar: 'B', yaz: 'Y' }[mevsim], { ...(ort ? { ort } : {}), ...(d.some(Boolean) ? { d } : {}), ...(r.hocalar?.length ? { h: r.hocalar } : {}) }];
 }
 
-// Ders sayfaları kayda işlenir. dersList: [{ kod, ad, veri: ortam.course() çıktısı }]; donem: bu dersin alındığı dönem ("2026G") ya da null
+// Ders sayfaları kayda işlenir. dersList: [{ kod, ad, id, veri: ortam.course() çıktısı }]; donem: bu dersin alındığı dönem ("2026G") ya da null
 export async function isle(dersList, donem) {
   const kayit = await oku(), once = JSON.stringify(kayit);
-  for (const { kod, ad, veri } of dersList) {
+  for (const { kod, ad, id, veri } of dersList) {
     const k = dersKodu(kod), x = kayit[k] ?? { ad: ad ?? '', d: {} };
     for (const r of veri.history ?? []) { const s = satir(r); if (s) { const h = hocaEkle(x.d[s[0]]?.h ?? [], s[1].h ?? []); x.d[s[0]] = { ...x.d[s[0]], ...s[1], ...(h.length ? { h } : {}) }; } }
     if (donem && veri.instructor) x.d[donem] = { ...x.d[donem], h: hocaEkle(x.d[donem]?.h ?? [], [veri.instructor]) };
+    // Dönemi bilinmediği için hocası yazılamayan sayfa okunmuş sayılmaz
+    if (id && veri.history?.length && (donem || !veri.instructor)) x.i = String(id);
     if (Object.keys(x.d).length) kayit[k] = x;
   }
-  if (JSON.stringify(kayit) !== once) { await fs.mkdir('.cache', { recursive: true }); await vault.write(FILE, kayit); }
+  if (JSON.stringify(kayit) !== once) await sirala(async () => { await fs.mkdir('.cache', { recursive: true }); await vault.write(FILE, kayit); });
 }
 
 const MEVSIM = { G: 'Güz', B: 'Bahar', Y: 'Yaz' };
