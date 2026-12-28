@@ -193,7 +193,8 @@ async function gecmisiIsle() {
 // Sınav takvimi + saklanan sınav yerleri (server/sinav-arsivi.mjs)
 async function sinavlar() {
   const onceki = (await cached('exams').catch(() => null))?.data ?? null;
-  return sinavArsivi.ekle(await ortam.exams(), { onceki, sor: ortam.sinavTakvimi });
+  const takvim = await sinavArsivi.ekle(await ortam.exams(), { onceki, sor: ortam.sinavTakvimi });
+  return takvim.active?.kind === 'butunleme' ? sinavArsivi.gecenler(takvim, await planOrtam('notlar', notlar)) : takvim;
 }
 
 // Bir siteye girildi: "oturum kapalı" işareti kalkar, o site kapalıyken eksik kalan birleşik ekranlar bir sonraki açılışta yenilenir.

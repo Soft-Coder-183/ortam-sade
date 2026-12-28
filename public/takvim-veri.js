@@ -64,7 +64,7 @@ export const dersler = (bloklar, donem, tatil, bas, son) => gunler(bas, son).fla
 // Dönem: sınavın kimliği tarihi değişse de aynı kalsın diye (güz 1 Eylül–10 Ocak, bahar 9 Mayıs'a, yaz ağustos sonuna kadar)
 const sinavDonemi = g => { const y = +g.slice(0, 4), a = g.slice(5); return a < '01-11' ? `${y - 1}g` : a < '05-10' ? `${y - 1}b` : a < '09-01' ? `${y - 1}y` : `${y}g`; };
 export function sinavlar(e) {
-  const cevir = (x, tur) => { if (!x.ts) return []; const gun = istGun(x.ts);
+  const cevir = (x, tur) => { if (!x.ts || x.gecti) return []; const gun = istGun(x.ts);
     return [{ id: `sinav-${sinavDonemi(gun)}-${duz(tur)}-${duz(x.code)}`, tur: 'sinav', ad: x.code, alt: [tur, x.name, /çevrimiçi|online/i.test(x.type ?? '') && !/çevrimiçi/i.test(x.room ?? '') ? 'Çevrimiçi' : ''].filter(Boolean).join(' · '),
       yer: x.room || '', gun, son: gun, bas: saat(x.start), bit: saat(x.end) }]; };
   return tekil([...(e?.gecmis ?? []).flatMap(g => g.exams.flatMap(x => cevir(x, g.label))), ...(e?.active ? e.exams.flatMap(x => cevir(x, e.active.label)) : [])]);

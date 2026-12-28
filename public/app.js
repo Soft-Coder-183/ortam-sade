@@ -660,13 +660,17 @@ async function openUzakLink(cm, site = 'uzak') {
   }
 }
 
+// Dönem adında yıl hep açık yazılır: Ortam'ın "2025 Yaz"ı (öğretim yılı 2025) "2025-2026 Yaz" olur
+const donemYaz = s => String(s ?? '').replace(/^\s*(\d{4})\s+(Güz|Bahar|Yaz)/, (_, y, m) => `${y}-${+y + 1} ${m}`);
+// Arşivin klasör adı takvim yılını yazar: "25Güz" → 2025-2026 Güz, "26Yaz" → 2025-2026 Yaz
+const arsivDonem = ad => { const m = /^(\d\d)\s*(Güz|Bahar|Yaz)$/.exec(String(ad).normalize('NFC')); if (!m) return ''; const y = 2000 + +m[1] - (m[2] === 'Güz' ? 0 : 1); return `${y}-${y + 1} ${m[2]}`; };
 function courseBody(c) {
   const dist = ['AA', 'BA', 'BB', 'CB', 'CC', 'DC', 'DD', 'FF'];
   return `<p class="muted" style="margin:10px 0 4px">${esc(c.instructor)} · <a href="mailto:${esc(c.instructorEmail)}">${esc(c.instructorEmail)}</a></p>
     <p style="margin:4px 0"><span class="pill">${esc(c.credit)} kredi</span> <span class="pill">${esc(c.section)}. şube</span>
       <span class="pill">${esc(c.students)} öğrenci</span> <span class="pill">Sınıf GNO ${esc(c.avgGno)}</span></p>
     ${c.history.length ? `<h2 style="font-size:.9rem">Önceki dönemlerin not dağılımı</h2>` + table([
-      ['Dönem', r => esc(r['Öğretim Yılı'] + ' ' + r['Öğretim Dönemi'])], ...(c.history.some(r => r.hocalar?.length) ? [['Hoca', r => esc((r.hocalar ?? []).join(', ')) || '<span class="muted">—</span>']] : []), ...dist.map(g => [g, r => esc(r[g])]),
+      ['Dönem', r => esc(donemYaz(r['Öğretim Yılı'] + ' ' + r['Öğretim Dönemi']))], ...(c.history.some(r => r.hocalar?.length) ? [['Hoca', r => esc((r.hocalar ?? []).join(', ')) || '<span class="muted">—</span>']] : []), ...dist.map(g => [g, r => esc(r[g])]),
       ['Kalma', r => esc(r['Başarısızlık'])], ['Ort.', r => esc(r['Geçme Ortalaması'])]], c.history) : ''}`;
 }
 
@@ -697,22 +701,24 @@ async function viewSinav() {
   const onceki = !eski.length ? '' : `<details class="pz-old" data-keep="sinav-old"${e.active ? '' : ' open'}><summary><span class="chev">›</span>Önceki sınavlar <span class="muted">(${eski.reduce((a, g) => a + g.exams.length, 0)})</span></summary>
     ${eski.map(g => `<h2>${esc(g.ad)} · ${esc(g.label)}</h2><div class="list xlist">${g.exams.map(x => sinavSatiri(x, now)).join('')}</div>`).join('')}</details>`;
   if (!e.active) return header('Sınav Takvimi') + `<div class="card msg">${esc(e.message)}</div>` + onceki;
-  const next = e.exams.find(x => examAt(x, x.end) > now);
-  const left = e.exams.filter(x => examAt(x, x.end) > now).length;
+  const next = e.exams.find(x => !x.gecti && examAt(x, x.end) > now);
+  const left = e.exams.filter(x => !x.gecti && examAt(x, x.end) > now).length;
   // Her sınav tek satır: tarih (gün adıyla), ders kodu, adı, saat, yer, kalan süre. Yüz yüze dışındaki sınav türü küçük etiketle.
-  return header(`Sınav Takvimi (${e.active.label})`, `${e.exams.length} sınav · ${left ? `${left} sınav kaldı` : 'hepsi bitti'}`) + `<div class="list xlist">${e.exams.map(x => sinavSatiri(x, now, x === next)).join('')}</div>` + onceki;
+  return header(`Sınav Takvimi (${e.active.label})`, `${e.exams.length} sınav · ${left ? `${left} sınav kaldı` : 'hepsi bitti'}`) + (e.active.kind === 'butunleme' ? BUT_NOT : '') + `<div class="list xlist">${e.exams.map(x => sinavSatiri(x, now, x === next)).join('')}</div>` + onceki;
 }
+// Ortam'ın bütünleme takvimi, büte kalınmayan dersleri de gösterebiliyor (server/sinav-arsivi.mjs gecenler)
+const BUT_NOT = `<p class="pl-note">${icon('info')}<span>Takvim bütün derslerini gösterebilir; yalnızca bütünlemeye kaldığın dersler seni ilgilendirir.</span></p>`;
 function sinavSatiri(x, now, next = false) {
   const [dd, mm] = x.dateText.split('.');
   const wd = x.ts ? new Date(x.ts).toLocaleDateString('tr-TR', { weekday: 'short', timeZone: 'Europe/Istanbul' }) : '';
   const other = x.type && !/yüz\s*yüze/i.test(x.type);
-  return `<div class="card exam xrow ${next ? 'next' : ''} ${examAt(x, x.end) < now ? 'past' : ''}">
+  return `<div class="card exam xrow ${next ? 'next' : ''} ${x.gecti || examAt(x, x.end) < now ? 'past' : ''}">
       <div class="date"><b>${dd}</b><span>${MONTHS[mm - 1] ?? ''}${wd ? `<i class="wd">${esc(wd)}</i>` : ''}</span></div>
       <div class="x-code">${esc(x.code)}</div>
       <div class="x-name">${esc(x.name)}${other ? ` <span class="x-type">${esc(x.type)}</span>` : ''}</div>
       <div class="x-time">${icon('clock')}<span>${esc(x.start)}–${esc(x.end)}</span></div>
       <div class="x-room">${icon('pin')}<span>${esc(x.room || 'Yer belli değil')}</span></div>
-      <span class="pill ${examUrgency(x, now)}">${examRel(x, now)}</span></div>`;
+      ${x.gecti ? `<span class="pill gray">Notun: ${esc(x.gecti)}</span>` : `<span class="pill ${examUrgency(x, now)}">${examRel(x, now)}</span>`}</div>`;
 }
 
 // ---------- Profil ----------
@@ -729,9 +735,9 @@ const adresBolumu = a => (a?.sections?.length ? a.sections.map(s => `<h2>${esc(s
 async function viewNotlar() {
   const n = await api('notlar');
   const body = state.notTab === 'liste'
-    ? n.liste.map(t => `<h2>${esc(t.term)}</h2><div class="card">${table([['Kod', r => dersKod(r.code)], ['Ders', r => esc(r.name)],
+    ? n.liste.map(t => `<h2>${esc(donemYaz(t.term))}</h2><div class="card">${table([['Kod', r => dersKod(r.code)], ['Ders', r => esc(r.name)],
         ['Tür', r => esc(r.type)], ['Dal', r => esc(r.branch)], ['Tekrar', r => esc(r.repeat)], ['Not', r => gradeChip(r.grade)]], t.courses)}</div>`).join('')
-    : `<div class="grid">${n.donemlik.map(t => `<div class="card"><h2 style="margin-top:0">${esc(t.term)}</h2>${
+    : `<div class="grid">${n.donemlik.map(t => `<div class="card"><h2 style="margin-top:0">${esc(donemYaz(t.term))}</h2>${
         table([['Kod', r => dersKod(r.code)], ['Not', r => gradeChip(r.grade)]], t.courses)}</div>`).join('')}</div>`;
   const survey = n.survey ? `<div class="banner mv-banner"><span><b>Anket gerekiyor.</b> ${esc(n.survey.text)}</span>
     <button type="button" class="btn" data-open-page="${esc(new URL(n.survey.link).pathname)}">${icon('external')}Ankete git</button></div>` : '';
@@ -2553,7 +2559,7 @@ const arsivDosya = ([id, ad]) => `<li><div class="at-r${/\.zip$/i.test(ad) ? ' a
   /\.zip$/i.test(ad) ? `<button type="button" class="btn ghost at-z" data-ar-zip="${esc(id)}" data-ad="${esc(ad)}">Açarak indir</button>` : ''}<button type="button" class="at-i" data-ar-dosya="${esc(id)}" title="İndir" aria-label="${esc(ad)}: indir">${icon('download')}</button><a class="at-i" href="https://drive.google.com/file/d/${esc(id)}/view" target="_blank" rel="noopener" title="Google Drive'da aç" aria-label="${esc(ad)}: Google Drive'da aç">${icon('external')}</a></div></li>`;
 const arsivIci = n => (n.k === null ? '<li class="muted small at-bos">Yükleniyor…</li>' : n.k.map(arsivDal).join('') + n.f.map(arsivDosya).join('') || '<li class="muted small at-bos">Bu klasör boş.</li>');
 const arsivDal = n => { const acik = arsivAcik.has(n.id);
-  return `<li data-at="${esc(n.id)}"><div class="at-r"><button type="button" class="at-b at-k" data-at-ac aria-expanded="${acik}">${icon('chevron-right', 'at-ok')}${icon('folder')}<span>${esc(n.ad)}</span>${n.n ? `<span class="muted small at-n">${sayi(n.n)}</span>` : ''}</button>${
+  return `<li data-at="${esc(n.id)}"><div class="at-r"><button type="button" class="at-b at-k" data-at-ac aria-expanded="${acik}">${icon('chevron-right', 'at-ok')}${icon('folder')}<span>${esc(n.ad)}${arsivDonem(n.ad) ? ` <small class="muted">${arsivDonem(n.ad)}</small>` : ''}</span>${n.n ? `<span class="muted small at-n">${sayi(n.n)}</span>` : ''}</button>${
     n.n ? `<button type="button" class="at-i" data-at-indir aria-expanded="false" title="Bu klasörü indir" aria-label="${esc(n.ad)} klasörünü indir">${icon('download')}</button>` : ''}</div>${acik ? `<ul>${arsivIci(n)}</ul>` : ''}</li>`; };
 // Ağacın kökünden (dahil) klasöre giden düğümler; klasör ağaçta yoksa boş
 const arsivIz = (n, id) => { if (n.id === id) return [n]; for (const x of n.k ?? []) { const y = arsivIz(x, id); if (y.length) return [n, ...y]; } return []; };
@@ -3413,7 +3419,7 @@ function homeToday(res) {
   // Satırlar nötr; yalnızca şu anki ders öne çıkar (mavi kenar + "Şimdi"), biten dersler soluk, sıradaki ders etiketli.
   const row = (b, cls = '', tag = '') => `<div class="hl ${cls}"><span class="hl-t">${b.start}<span class="muted">–${b.end}</span></span>
     <span class="hl-c"><b>${esc(b.code)}</b><span class="muted">${esc(b.room)}${b.inPerson ? '' : ' · çevrimiçi'}</span></span>${tag}</div>`;
-  const exams = (e?.active ? e.exams : []).filter(x => x.dateText === todayTR() && minutes(x.end || x.start) > now);
+  const exams = (e?.active ? e.exams : []).filter(x => !x.gecti && x.dateText === todayTR() && minutes(x.end || x.start) > now);
   const examRow = x => `<a class="hl exam-today" href="#/sinav"><span class="hl-t">${esc(x.start)}<span class="muted">–${esc(x.end)}</span></span>
     <span class="hl-c"><b>${esc(x.code)}</b><span>${icon('pin')}${esc(x.room || 'derslik belli değil')}</span></span><span class="tag exam">Sınav</span></a>`;
   const list = per[t] || [];
@@ -3436,9 +3442,9 @@ function homeToday(res) {
 function homeExams(e) {
   if (!e.active) return `<p class="muted">${esc(e.message)}</p>`;
   const now = Date.now();
-  const up = e.exams.filter(x => examAt(x, x.end) > now).slice(0, 3);
-  if (!up.length) return `<p class="muted">${esc(e.active.label)} sınavlarınız bitti.</p>`;
-  return `<p class="muted">${esc(e.active.label)} dönemi</p>` + up.map(x => `<div class="exam mini">${examDate(x)}
+  const up = e.exams.filter(x => !x.gecti && examAt(x, x.end) > now).slice(0, 3);
+  if (!up.length) return `<p class="muted">${e.exams.some(x => x.gecti && examAt(x, x.end) > now) ? 'Bekleyen bütünleme sınavın yok.' : `${esc(e.active.label)} sınavların bitti.`}</p>`;
+  return `<p class="muted">${e.active.kind === 'butunleme' ? 'Bütünleme (kaldığın dersler için)' : `${esc(e.active.label)} dönemi`}</p>` + up.map(x => `<div class="exam mini">${examDate(x)}
     <div style="flex:1"><b>${esc(x.code)}</b> · ${esc(x.start)}<br><span class="muted">${esc(x.room || '—')}</span></div><span class="pill ${examUrgency(x, now)}">${examRel(x, now)}</span></div>`).join('');
 }
 

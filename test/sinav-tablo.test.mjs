@@ -64,3 +64,11 @@ test('CSV: ayraç, tırnak ve Türkçe Windows kodlaması', () => {
   assert.deepEqual(csvOku(strToU8('Ad;Not\r\n"Ali; ""A""";85,5\n'))[0].satirlar.map(y => y.h.map(c => c.m)), [['Ad', 'Not'], ['Ali; "A"', '85,5']]);
   assert.equal(csvOku(Uint8Array.from([0xd6, 0xf0, 0x2c, 0xfe]))[0].satirlar[0].h.map(c => c.m).join('|'), 'Öğ|ş');
 });
+
+test('bütünleme: notu girilmiş ders işaretlenir; kalan, notsuz ve başka dönemin notu işaretlenmez', () => {
+  const but = takvim('butunleme', 'Bütünleme', ...['BİL 214', 'MAT 202', 'END 294', 'PSİ 103', 'TAR 101'].map(k => x(k, '2026-12-24', '')));
+  const notlar = { liste: [{ term: '2026-2027 Güz', courses: [['BİL 214.2', 'BB'], ['MAT 202.1', 'FF'], ['END 294', 'DD'], ['PSİ 103', '']].map(([code, grade]) => ({ code, grade })) }, { term: '2025-2026 Güz', courses: [{ code: 'TAR 101', grade: 'AA' }] }] };
+  assert.deepEqual(sinav.gecenler(but, notlar).exams.map(e => e.gecti ?? null), ['BB', null, null, null, null]);
+  assert.equal(sinav.gecenler(FINAL, notlar), FINAL);
+  assert.equal(sinav.gecenler(but, null).exams.some(e => e.gecti), false);
+});

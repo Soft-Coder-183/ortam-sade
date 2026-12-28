@@ -261,9 +261,12 @@ async function checkTakvim() {
   // Kişisel sınavlar: Akademik Takvim ara sınav, telafi ve bütünlemeleri her zaman göstermiyor; Ortam'daki sınav takvimine
   // (Ara Sınav / Final / Bütünleme, hangisi açıksa) göre her sınav için bir kez, son 24 saat içinde hatırlatılır.
   if (db.settings.sinav) try {
-    const e = await ortam.exams();
+    let e = await ortam.exams();
     await sinavArsivi.ekle(e).catch(() => {});                        // Sınav Takvimi hiç açılmasa da yerler saklansın
+    // Bütünlemede notu girilmiş ders hatırlatılmaz (notlar yalnızca yaklaşan bütünleme varken sorulur)
+    if (e.active?.kind === 'butunleme' && e.exams.some(x => x.ts > now - DAY && x.ts < now + DAY)) e = sinavArsivi.gecenler(e, await ortam.notlar().catch(() => null));
     for (const x of e.exams ?? []) {
+      if (x.gecti) continue;
       const [h, m] = String(x.start || '').split(':').map(Number);
       if (!x.ts || !Number.isFinite(h)) continue;
       const at = x.ts + (h * 60 + (m || 0)) * 60_000;

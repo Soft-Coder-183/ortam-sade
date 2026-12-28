@@ -221,20 +221,23 @@ async function tryExam(e) {
   const t = $('#kt_content table').first();
   if (!t.length) return null;
   const rows = t.find('tbody tr').filter((_, tr) => $(tr).find('td').length > 1);
-  const last = Math.max(0, ...rows.map((_, tr) => rowDay($, tr)).get());
-  return { e, $, rows: rows.length, last };
+  const gunler = rows.map((_, tr) => rowDay($, tr)).get().filter(Boolean);
+  return { e, $, rows: rows.length, first: gunler.length ? Math.min(...gunler) : 0, last: Math.max(0, ...gunler) };
 }
 
 // Birden çok takvim aynı anda açık kalabiliyor (finaller başlayınca ara sınav takvimi de açık duruyor). Sondan başa denenir:
 // Bütünleme → Final → Ara Sınav; son sınavı 14 günden eski olmayan ilk takvim gösterilir (yeni dönemde geçen dönemin
-// bütünlemesi açık kalsa da öne geçmez). Böylesi yoksa satırı olan ilk takvim, o da yoksa açık olan en son takvim (boş liste).
+// bütünlemesi açık kalsa da öne geçmez). O takvimin sınavları henüz başlamadıysa bir önceki türe de bakılır: bütünleme takvimi
+// finaller sürerken açılınca kalan finaller gizlenmez. Böylesi yoksa satırı olan ilk takvim, o da yoksa açık olan en son takvim (boş liste).
 const LATEST_FIRST = [...EXAMS].reverse();
 const RECENT = 14 * 86_400_000;
 export async function exams() {
   let open = null, filled = null, empty = null;
   for (const e of LATEST_FIRST) {
     const x = await tryExam(e);
-    if (x?.rows && (!x.last || x.last >= Date.now() - RECENT)) { open = x; break; }
+    const now = Date.now();
+    if (open) { if (x?.rows && x.last && x.last + 86_400_000 > now && x.last < open.first) open = x; break; }
+    if (x?.rows && (!x.last || x.last >= now - RECENT)) { open = x; if (x.first > now) continue; break; }
     if (x?.rows) filled ??= x; else empty ??= x;
   }
   open ??= filled ?? empty;

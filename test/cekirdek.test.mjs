@@ -151,3 +151,23 @@ test('hatırlatma ayarı kapatılınca kutuda bekleyen de gitmez; öbür süreç
   assert.deepEqual([d.settings.takvim, d.settings.sinav, d.outbox.map(x => x.id)], [false, true, ['s', 'u']]);
   await vault.write(D, once ?? {});
 });
+
+test('bütünleme takvimi finaller bitmeden açılırsa kalan finaller gösterilir, bitince bütünleme', async () => {
+  const ortam = await import('../server/ortam.mjs');
+  okul.reset();
+  okul.live.ortam.add('o1'); pencere.cookies = [{ name: 'ci_session', value: 'o1' }];
+  await call('account/login', { email: EMAIL, password: PASSWORD, remember: false });
+  await call('login?site=ortam', {});
+  const gun = n => new Date(Date.now() + n * 864e5).toLocaleDateString('en-GB', { timeZone: 'Europe/Istanbul' }).replaceAll('/', '.');
+  const sayfa = (...g) => `<div id="kt_content"><table><thead><tr>${['Ders Kodu', 'Ders Adı', 'Tarih', 'Başlangıç', 'Bitiş'].map(b => `<th>${b}</th>`).join('')}</tr></thead><tbody>${
+    g.map(n => `<tr>${['BİL 214', 'Deneme', gun(n), '10:00', '12:00'].map(b => `<td>${b}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  let saat = Date.now();
+  const simdi = Date.now;
+  const sec = async o => { okul.ortam = o; saat += 40 * 60_000; Date.now = () => saat; try { return (await ortam.exams()).active?.kind; } finally { Date.now = simdi; } };   // sayfa belleği dolsun
+  assert.equal(await sec({ '/final-takvimim': sayfa(-2, 3), '/butunleme-takvimim': sayfa(9) }), 'final');
+  assert.equal(await sec({ '/final-takvimim': sayfa(-9, -3), '/butunleme-takvimim': sayfa(3) }), 'butunleme');
+  assert.equal(await sec({ '/final-takvimim': sayfa(-9, -3), '/butunleme-takvimim': sayfa(-1, 2) }), 'butunleme');
+  assert.equal(await sec({ '/ara-sinav-takvimim': sayfa(2), '/final-takvimim': sayfa(20) }), 'ara');
+  okul.ortam = {};
+  await call('account/forget', {});
+});

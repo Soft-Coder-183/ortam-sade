@@ -44,6 +44,15 @@ export function gecmis(kayit, takvim, now = Date.now()) {
     .map(({ k, g }) => ({ ad: dersler.donemAdi(k[0]), label: g.label, exams: Object.values(g.exams).flat().sort((a, b) => a.ts - b.ts || String(a.start).localeCompare(b.start)) }));
 }
 
+// Bütünleme takvimi notu girilmiş dersleri de gösterebiliyor: harfi AA–CC olan ders `gecti: 'BB'` ile işaretlenir; listede durur ama
+// sıradaki sınav, hatırlatma ve takvim sayılmaz. Kimlerin girebileceği mevzuatta yazmadığı için DC, DD, FF ve notsuz ders işaretlenmez.
+const GECTI = /^(AA|BA|BB|CB|CC)$/, kodu = s => String(s ?? '').replace(/\.\d+$/, '').replace(/\s/g, '').toLocaleUpperCase('tr');
+export function gecenler(takvim, notlar) {
+  if (takvim?.active?.kind !== 'butunleme') return takvim;
+  const not = (x, d = donemi(x.ts)) => (notlar?.liste ?? []).filter(t => dersler.donemAnahtari(t.term) === d).flatMap(t => t.courses).find(c => kodu(c.code) === kodu(x.code))?.grade?.trim().toLocaleUpperCase('tr');
+  return { ...takvim, exams: takvim.exams.map(x => { const n = x.ts ? not(x) : ''; return GECTI.test(n ?? '') ? { ...x, gecti: n } : x; }) };
+}
+
 // Ortam'dan gelen takvime saklananları ekler. onceki: önbellekteki takvim (bu kayıt yokken görülmüş olabilir). sor(tür): o türün sayfası;
 // bu dönemde hiç görülmemiş önceki tür (ör. bütünleme açıkken final) dönemde bir kez sorulur, sayfa hâlâ açıksa yerler kurtulur.
 export function ekle(takvim, { onceki = null, sor = null, now = Date.now() } = {}) {
