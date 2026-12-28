@@ -91,7 +91,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
   `git tag -a vX.Y.Z -m "ETÜ Ortam X.Y.Z"` → `git push origin vX.Y.Z`. `surum.yml` GitHub'ın Windows makinesinde kurulum exe'si,
   zip ve imzalı APK üretir (imza: `ETUCEP_KEY_B64`, `ETUCEP_KEY_PASSWORD` gizli değişkenleri), kaynak kanıtı ekler, yayımlar.
   Yayın dosyaları sürüm numarasız adlarla çıkar (`OrtamSade-kurulum.exe`, `OrtamSade-win-x64.zip`, `EtuCep.apk`); README'deki
-  `releases/latest/download/…` bağlantıları bu adlara dayanır.
+  dosya adları ve `docs/index.html`'deki `releases/latest/download/…` bağlantıları bu adlara dayanır; README doğrudan indirme bağlantısı vermez, Releases sayfasına götürür (kullanıcı istedi, 1.25.0).
 - Yayımlanmış etiket taşınmaz; hata çıkarsa yeni PATCH. Zorla gönderme ve kalıcı silme izin denetimine takılır: komutu hazırla,
   kullanıcı `!` ile çalıştırır.
 - Her işten sonra bu dosya ve `HANDOVER.md` güncellenir (`handoff` skill'i). Kullanıcıya Türkçe, kısa rapor: ne yapıldı,

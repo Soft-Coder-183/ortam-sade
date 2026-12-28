@@ -119,8 +119,13 @@ export async function ekran(r, ctx, bag) {
   gun ??= bugun();
   if (ilk) olaylariBagla();
   await yukle();
-  ctx.after = () => { const k = document.getElementById('gt'); if (k) odagiVer(k, odak); };
-  return `<p class="k-back"><a href="#/ekstra/takvim">← Akademik Takvim</a></p><h1>Gelişmiş Takvim <span class="gt-rozet">Deneysel</span></h1>
+  ctx.after = () => {
+    const k = document.getElementById('gt');
+    if (k) odagiVer(k, odak);
+    // "Takvimime ekle" düğmesiyle gelindi: pencere bir kez açılır
+    if (k && r.param === 'gelismis/ekle') { history.replaceState(history.state, '', '#/ekstra/takvim/gelismis'); if (!document.querySelector('.gt-d')) aktar(); }
+  };
+  return `<p class="k-back"><a href="#/ekstra/takvim">← Akademik Takvim</a></p><h1>Takvim <span class="gt-rozet">Deneysel</span></h1>
     <p class="sub">Tarihler değişebilir; önemli günlerde okulun takvimine bak.</p><div id="gt">${govde()}</div>`;
 }
 

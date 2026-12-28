@@ -7,9 +7,9 @@ const NAV = [
   { id: 'anasayfa', label: 'Ana Sayfa', short: 'Anasayfa', icon: 'home' },
   { id: 'ara', label: 'Ara', short: 'Ara', icon: 'search' },
   { id: 'profil', label: 'Profilim', short: 'Profilim', icon: 'user', side: true, items: [
-    ['bilgilerim', 'Bilgilerim'], ['notlar', 'Not Görüntüleme'], ['program', 'Ders Programım'], ['ortalama', 'Ortalama ve Ders Planı'], ['mufredat', 'Müfredat Görüntüleme'],
-    ['ortak', 'Ortak Eğitim Bilgilerim'], ['yabanci-dil', 'İkinci Yabancı Dil Bilgilerim'], ['odeme', 'Ödeme Bilgilerim'], ['adres', 'Adres ve İletişim Bilgilerim']] },
-  { id: 'donem', label: 'Dersler', short: 'Dersler', icon: 'calendar', items: [['derslerim', 'Derslerim'], ['program', 'Ders Programım']] },
+    ['notlar', 'Not Görüntüleme'], ['program', 'Ders Programım'], ['ortalama', 'Ortalama ve Ders Planı'], ['mufredat', 'Müfredat Görüntüleme'],
+    ['ortak', 'Ortak Eğitim Bilgilerim'], ['yabanci-dil', 'İkinci Yabancı Dil Bilgilerim'], ['odeme', 'Ödeme Bilgilerim'], ['bilgilerim', 'Bilgilerim']] },
+  { id: 'donem', label: 'Dersler', short: 'Dersler', icon: 'calendar', items: [['derslerim', 'Derslerim'], ['program', 'Ders Programım'], ['takvim', 'Takvim']] },
   { id: 'sinav', label: 'Sınav Takvimi', short: 'Sınavlar', icon: 'clipboard' },
   { id: 'webmail', label: 'Webmail', short: 'Webmail', icon: 'mail' },
   { id: 'piazza', label: 'Piazza', short: 'Piazza', icon: 'message' },
@@ -185,7 +185,6 @@ const termNow = periods => {
   return [sorted.reduce((c, p) => (p[0] <= now ? p : c), sorted[0])];
 };
 // Tarih, şimdiki dönemden sonraki bir dönemin ders aralığında mı (program henüz yok)
-const inLaterTerm = (periods, t) => { const cur = termNow(periods)?.[0]; return !!cur && periods.some(([a, b]) => a > cur[0] && t >= new Date(a).setHours(0, 0, 0, 0) && t <= b); };
 const classWeek = (per, periods, offset) => {
   const cur = termNow(periods);
   return per.map((b, d) => {
@@ -206,17 +205,12 @@ const TATIL = [['2027-01-01', 'Yılbaşı'], ['2027-03-08', 'Ramazan Bayramı ar
   ['2027-08-30', 'Zafer Bayramı'], ['2027-10-28', 'Cumhuriyet Bayramı arifesi', 1], ['2027-10-29', 'Cumhuriyet Bayramı']];
 const TATIL_MAP = new Map(TATIL.map(([k, name, half]) => [k, { name, half: !!half }]));
 const holidayOf = t => { const d = new Date(t); return TATIL_MAP.get(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`) ?? null; };
-const holidayNote = h => (h.half ? `Yarım gün resmî tatil: ${h.name} (13.00'ten sonra ders yok)` : `Resmî tatil: ${h.name}`);
 
-// ---------- Ders Programı: haftalar ve sınavlar ----------
-// Dersler her hafta aynıdır; sınavlar (Sınav Takvimi'nden) yalnızca kendi haftasında, kendi gün/saat hücresinde görünür.
-// ‹ › ile haftalar arasında gezilir; "şimdi" çizgisi yalnızca bu haftada. Sınav kutusuna tıklayınca ayrıntı kartı açılır
-// (derslik kutuya sığmasa da orada görünür).
+
+// ---------- Ders Programı ----------
+// Yalnızca haftalık dersler: tarih, sınav, tatil ve akademik gün Takvim'dedir (public/takvim.js). "Şimdi" çizgisi ders haftasında görünür.
 const DAY_SHORT = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const DAY_LONG = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
-const MONTHS_LONG = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-let progExams = [];              // görüntülenen haftanın sınavları (ayrıntı kartı için)
-
 function weekStart(offset = 0) {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -225,212 +219,67 @@ function weekStart(offset = 0) {
 }
 const dayDate = (offset, d) => new Date(weekStart(offset).getTime() + d * 864e5);
 
-function weekExams(e, offset) {
-  if (!e?.active) return [];
-  const s = weekStart(offset).getTime(), end = s + 7 * 864e5;
-  return e.exams.filter(x => x.ts >= s && x.ts < end).sort((a, b) => a.ts - b.ts || minOf(a.start) - minOf(b.start))
-    .map(x => ({ ...x, day: (new Date(x.ts).getDay() + 6) % 7, label: e.active.label }));
-}
-
-// Ders saatleri [başlangıç, bitiş] dakika; son dersten sonra biten sınav için aynı düzende satır eklenir.
-function slotRanges(schedule, exams) {
-  const r = schedule.slots.map(s => s.time.replace(/\s/g, '').split('-').map(minOf));
-  const latest = Math.max(0, ...exams.map(x => minOf(x.end || x.start)));
-  while (r.length && latest > r.at(-1)[1] + 10) { const [a] = r.at(-1); r.push([a + 60, a + 110]); }
-  return r;
-}
 const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
-function examRows(ranges, x) {
-  const s = minOf(x.start), e = minOf(x.end || x.start) || s + 50;
-  let a = 0, b = 0;
-  ranges.forEach(([rs], i) => { if (rs <= s) a = i; if (rs < e) b = i; });
-  return [a, Math.max(a, b)];
-}
-
-// Akademik takvimin programda gösterilen günleri: [düzen, kısa ad, tür]. Hazırlık, yatay geçiş ve ödeme satırları gösterilmez.
+// Akademik takvimin Takvim'de kısa adla gösterilen günleri: [düzen, kısa ad, tür]. Hazırlık, yatay geçiş ve ödeme satırları gösterilmez.
 const AK_GUN = [[/derslerin.*başla/i, 'Derslerin ilk günü', 'ilk'], [/dönemi ders kayıtları/i, 'Ders kayıtları', 'kayit'], [/ekleme\s*\/\s*silme|ekle-sil/i, 'Ders ekle-sil', 'kayit'],
   [/dersten vazgeçme/i, 'Dersten vazgeçme', 'kayit'], [/derslerin son günü/i, 'Derslerin son günü', 'ilk'], [/^dönem sonu sınavları$/i, 'Final sınavları', 'sinav'], [/^bütünleme sınavları$/i, 'Bütünleme', 'sinav']];
-function akademikGunler(cal, offset) {
-  const bas = weekStart(offset).getTime(), out = [];
-  for (const i of (cal?.tabs?.[levelTabIdx(cal)]?.terms ?? []).flatMap(t => t.items)) {
-    const g = i.start && i.end && !/hazırlık/i.test(i.what) && AK_GUN.find(x => x[0].test(i.what.trim()));
-    if (!g) continue;
-    const gun = [0, 1, 2, 3, 4, 5, 6].filter(d => { const t = new Date(bas); t.setDate(t.getDate() + d); return t.getTime() >= new Date(i.start).setHours(0, 0, 0, 0) && t.getTime() <= i.end; });
-    if (gun.length && !out.some(x => x.ad === g[1] && x.when === i.when)) out.push({ ad: g[1], tur: g[2], when: i.when, gun });
-  }
-  return out;
-}
-const akYazi = x => `<a class="ak ${x.tur}" href="#/ekstra/takvim" title="${esc(x.ad)}: ${esc(x.when)}">${esc(x.ad)}</a>`;
-
-function weekGrid(schedule, perDay, exams = [], offset = 0, ozel = []) {
-  const ranges = slotRanges(schedule, exams);
-  const cols = schedule.days.map((_, d) => d).filter(d => perDay[d].length || d < 5 || exams.some(x => x.day === d) || (offset === 0 && d === todayIdx()));
-  const isToday = d => offset === 0 && d === todayIdx();
-  const bant = ozel.map(x => ({ ...x, s: cols.filter(d => x.gun.includes(d)).map(d => cols.indexOf(d)) })).filter(x => x.s.length);
-  const R = bant.length ? 3 : 2;                         // ders saatlerinin ilk satırı: akademik günler varsa araya bir satır girer
-  const head = cols.map((d, i) => { const dt = dayDate(offset, d);
-    return `<div class="h ${isToday(d) ? 'today' : ''}" style="grid-column:${i + 2};grid-row:1"><span class="dn-l">${esc(schedule.days[d] ?? DAY_LONG[d])}</span><span class="dn-s">${DAY_SHORT[d]}</span><small>${dt.getDate()} ${MONTHS[dt.getMonth()]}</small>${holidayOf(dt.getTime()) ? `<small class="hol-t">${holidayOf(dt.getTime()).half ? 'Yarım gün' : 'Tatil'}</small>` : ''}</div>`; }).join('');
-  const times = ranges.map(([s], i) => `<div class="tm" style="grid-column:1;grid-row:${i + R}">${hm(s)}</div>`).join('');
-  const lines = ranges.map((_, i) => `<div class="gl-r" style="grid-column:2/-1;grid-row:${i + R}"></div>`).join('') +
-    cols.map((_, i) => `<div class="gl-c" style="grid-column:${i + 2};grid-row:${R}/span ${ranges.length}"></div>`).join('');
-  const hol = cols.map((d, i) => { const h = holidayOf(dayDate(offset, d).getTime());
-    return h ? `<div class="hol-bg ${h.half ? 'half' : ''}" title="${esc(h.name)}" style="grid-column:${i + 2};grid-row:${R}/span ${ranges.length}"></div>` : ''; }).join('');
-  const bl = cols.map((d, i) => perDay[d].map(b => `<div class="bl ${mode(b)}" title="${esc(b.name)} · ${esc(b.instructor)}${b.inPerson ? '' : ' · çevrimiçi'}" style="grid-column:${i + 2};grid-row:${b.first + R}/span ${b.last - b.first + 1}">
+function weekGrid(schedule, perDay, simdi) {
+  const ranges = schedule.slots.map(s => s.time.replace(/\s/g, '').split('-').map(minOf));
+  const cols = progGunler(perDay), isToday = d => simdi && d === todayIdx();
+  const head = cols.map((d, i) => `<div class="h ${isToday(d) ? 'today' : ''}" style="grid-column:${i + 2};grid-row:1"><span class="dn-l">${esc(schedule.days[d] ?? DAY_LONG[d])}</span><span class="dn-s">${DAY_SHORT[d]}</span></div>`).join('');
+  const times = ranges.map(([s], i) => `<div class="tm" style="grid-column:1;grid-row:${i + 2}">${hm(s)}</div>`).join('');
+  const lines = ranges.map((_, i) => `<div class="gl-r" style="grid-column:2/-1;grid-row:${i + 2}"></div>`).join('') +
+    cols.map((_, i) => `<div class="gl-c" style="grid-column:${i + 2};grid-row:2/span ${ranges.length}"></div>`).join('');
+  const bl = cols.map((d, i) => perDay[d].map(b => `<div class="bl ${mode(b)}" title="${esc(b.name)} · ${esc(b.instructor)}${b.inPerson ? '' : ' · çevrimiçi'}" style="grid-column:${i + 2};grid-row:${b.first + 2}/span ${b.last - b.first + 1}">
       <b>${esc(b.code)}</b>${esc(b.room)}<br><small>${esc(b.name)}</small></div>`).join('')).join('');
-  const ex = exams.map((x, k) => {
-    if (!cols.includes(x.day)) return '';
-    const [a, b] = examRows(ranges, x);
-    return `<button type="button" class="bl exam" data-exam="${k}" title="Sınav: ${esc(x.code)} · ${esc(x.room || 'derslik belli değil')} — ayrıntı için tıklayın"
-      style="grid-column:${cols.indexOf(x.day) + 2};grid-row:${a + R}/span ${b - a + 1}"><span class="exam-tag">Sınav</span><b>${esc(x.code)}</b>
-      <span class="exam-room">${icon('pin')}${esc(x.room || 'Derslik ?')}</span><small>${esc(x.start)}–${esc(x.end)}</small></button>`;
-  }).join('');
-  // Şu anki saat çizgisi: yerini updateNow() dakikada bir ayarlar (yalnızca bu hafta ve bugün tabloda varsa).
-  const tcol = offset === 0 ? cols.indexOf(todayIdx()) : -1;
+  // Şu anki saat çizgisi: yerini updateNow() dakikada bir ayarlar (yalnızca ders haftasında ve bugün tabloda varsa).
+  const tcol = simdi ? cols.indexOf(todayIdx()) : -1;
   const now = `<div class="nowline" hidden></div><div class="nowline today" hidden></div><div class="nowlabel" hidden></div>`;
-  const akSatir = bant.length ? `<div class="ak-row" style="grid-column:2/-1;grid-row:2;grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${bant.map(x =>
-    `<span style="grid-column:${x.s[0] + 1}/span ${x.s.at(-1) - x.s[0] + 1}">${akYazi(x)}</span>`).join('')}</div>` : '';
-  return `<div class="week card" data-satir="${R}" data-slots="${ranges.map(([s, e]) => `${hm(s)}-${hm(e)}`).join(',')}" data-tcol="${tcol >= 0 ? tcol + 2 : ''}"
-    style="--cols:${cols.length};grid-template-columns:44px repeat(${cols.length},minmax(0,1fr));grid-template-rows:auto ${bant.length ? 'auto ' : ''}repeat(${ranges.length},30px)">${head}${akSatir}${times}${lines}${hol}${bl}${ex}${now}</div>`;
+  return `<div class="week card" data-satir="2" data-slots="${ranges.map(([s, e]) => `${hm(s)}-${hm(e)}`).join(',')}" data-tcol="${tcol >= 0 ? tcol + 2 : ''}"
+    style="--cols:${cols.length};grid-template-columns:44px repeat(${cols.length},minmax(0,1fr));grid-template-rows:auto repeat(${ranges.length},30px)">${head}${times}${lines}${bl}${now}</div>`;
 }
+// Tablodaki günler: hafta içi, bir de dersi olan hafta sonu günü
+const progGunler = perDay => [0, 1, 2, 3, 4, 5, 6].filter(d => d < 5 || perDay[d]?.length);
 
-function agenda(schedule, perDay, exams = [], offset = 0, ozel = []) {
-  const t = offset === 0 ? todayIdx() : -1;
-  const has = d => perDay[d]?.length || exams.some(x => x.day === d) || ozel.some(x => x.gun.includes(d)) || holidayOf(dayDate(offset, d).getTime());
-  if (state.day === null || !has(state.day) && state.day !== t) state.day = t >= 0 && has(t) ? t : [0, 1, 2, 3, 4, 5, 6].find(has) ?? Math.max(t, 0);
-  const chips = DAY_SHORT.map((n, d) => has(d) || d === t
-    ? `<button class="chip ${d === state.day ? 'on' : ''} ${d === t ? 'today' : ''} ${exams.some(x => x.day === d) ? 'has-exam' : ''}" data-day="${d}">${n} <small>${dayDate(offset, d).getDate()}</small></button>` : '').join('');
-  const items = [
-    ...(perDay[state.day] ?? []).map(b => ({ m: minOf(b.start), html: `<div class="slot ${mode(b)}" data-s="${b.start}" data-e="${b.end}"><div class="time">${b.start}<br><span class="muted">${b.end}</span></div>
-      <div><b>${esc(b.code)}</b> · ${esc(b.name)}<br><span class="muted">${esc(b.room)} · ${esc(b.instructor)}${b.inPerson ? '' : ' · çevrimiçi'}</span></div></div>` })),
-    ...exams.map((x, k) => [x, k]).filter(([x]) => x.day === state.day).map(([x, k]) => ({ m: minOf(x.start), html: `<button type="button" class="slot exam" data-exam="${k}">
-      <div class="time">${esc(x.start)}<br><span class="muted">${esc(x.end)}</span></div>
-      <div><span class="exam-tag">Sınav · ${esc(x.label)}</span><b>${esc(x.code)}</b> · ${esc(x.name)}<br><span class="exam-room">${icon('pin')}${esc(x.room || 'Derslik henüz belli değil')}</span></div></button>` })),
-  ].sort((a, b) => a.m - b.m);
-  const hd = holidayOf(dayDate(offset, state.day).getTime());
-  return `<div class="agenda" data-today="${state.day === t ? 1 : ''}"><div class="day-chips">${chips}</div>${
-    ozel.some(x => x.gun.includes(state.day)) ? `<div class="ak-gun">${ozel.filter(x => x.gun.includes(state.day)).map(akYazi).join('')}</div>` : ''}${
-    hd ? `<div class="msg hol-msg">${esc(holidayNote(hd))}</div>` : ''}${
-    items.length ? items.map(i => i.html).join('') : hd ? '' : '<div class="msg">Bu gün ders yok.</div>'}</div>`;
-}
-
-// Hafta gezintisi; bu haftada sınav yoksa ve ileride varsa o haftaya kısayol.
-function weekNav(offset, exams, e) {
-  const ws = weekStart(offset), we = new Date(ws.getTime() + 6 * 864e5);
-  const range = ws.getMonth() === we.getMonth() ? `${ws.getDate()}–${we.getDate()} ${MONTHS_LONG[we.getMonth()]}`
-    : `${ws.getDate()} ${MONTHS_LONG[ws.getMonth()]} – ${we.getDate()} ${MONTHS_LONG[we.getMonth()]}`;
-  let hint = '';
-  if (!exams.length && e?.active) {
-    const base = weekStart(offset).getTime() + 7 * 864e5;
-    const next = e.exams.filter(x => x.ts >= base).sort((a, b) => a.ts - b.ts)[0];
-    if (next) {
-      const dt = new Date(next.ts);
-      const week = Math.floor((dt - weekStart(0)) / (7 * 864e5));
-      hint = `<button class="btn wk-jump" data-week="${week}">Sonraki sınav: ${esc(next.code)} · ${dt.getDate()} ${MONTHS[dt.getMonth()]} ${icon('chevron-right')}</button>`;
-    }
-  }
-  return `<div class="wk-nav"><div class="wk-btns" role="group" aria-label="Hafta">
-      <button data-week="${offset - 1}" aria-label="Önceki hafta">‹</button>
-      <button data-week="0" class="${offset === 0 ? 'on' : ''}">Bu hafta</button>
-      <button data-week="${offset + 1}" aria-label="Sonraki hafta">›</button></div>
-    <span class="wk-range"><b>${range}</b>${offset === 1 && todayIdx() === 6 ? ' · Yarın başlıyor' : ''}${exams.length ? ` · <span class="wk-exams">${exams.length} sınav</span>` : ''}</span>${hint}</div>`;
+function agenda(perDay, simdi) {
+  const t = todayIdx(), has = d => !!perDay[d]?.length;
+  if (state.day === null || !has(state.day)) state.day = has(t) ? t : [0, 1, 2, 3, 4, 5, 6].find(has) ?? 0;
+  const chips = progGunler(perDay).map(d => `<button class="chip ${d === state.day ? 'on' : ''} ${simdi && d === t ? 'today' : ''}" data-day="${d}">${DAY_SHORT[d]}</button>`).join('');
+  return `<div class="agenda" data-today="${simdi && state.day === t ? 1 : ''}"><div class="day-chips">${chips}</div>${
+    (perDay[state.day] ?? []).map(b => `<div class="slot ${mode(b)}" data-s="${b.start}" data-e="${b.end}"><div class="time">${b.start}<br><span class="muted">${b.end}</span></div>
+      <div><b>${esc(b.code)}</b> · ${esc(b.name)}<br><span class="muted">${esc(b.room)} · ${esc(b.instructor)}${b.inPerson ? '' : ' · çevrimiçi'}</span></div></div>`).join('') || '<div class="msg">Bu gün ders yok.</div>'}</div>`;
 }
 
 // Telefonda görünüm: günlük liste (varsayılan) ya da haftalık tablo; seçim bu cihazda saklanır. Masaüstünde hep tablo.
 let progView = (() => { try { return localStorage.getItem('program-gorunum') || 'gun'; } catch { return 'gun'; } })();
-let ilkHafta = 0;
+let progSon = null;              // indirilecek program: { gunler, saatler }
 async function viewProgram(r, ctx) {
-  const [s, e, cal] = await Promise.all([api('schedule'), api('exams').catch(() => null), api('etu-takvim').catch(() => null)]);
-  // Pazar günü o hafta bitmiştir (o gün sınav kalmadıysa): program sonraki haftayla açılır
-  const simdi = new Date(), dk = simdi.getHours() * 60 + simdi.getMinutes();
-  ilkHafta = todayIdx() === 6 && !weekExams(e, 0).some(x => x.day === 6 && minOf(x.end || x.start) > dk) ? 1 : 0;
-  const offset = state.week ?? ilkHafta;
-  const ozel = akademikGunler(cal, offset), sinavHaftasi = ozel.find(x => x.tur === 'sinav');
-  const exams = progExams = weekExams(e, offset);
-  const all = blocks(s);
-  const per = classWeek(all, classPeriods(cal), offset);
-  // Ders dönemi dışındaki hafta (final, bütünleme, tatil): programda ders yok, yalnızca sınavlar
-  const off = all.some(d => d.length) && per.every(d => !d.length);
-  const periods = classPeriods(cal);
-  const wkTs = [0, 1, 2, 3, 4, 5, 6].map(d => dayDate(offset, d).getTime());
-  const newTerm = off && wkTs.some(t => inLaterTerm(periods, t));
-  const wkHols = wkTs.map(t => [t, holidayOf(t)]).filter(([, h]) => h);
+  const [s, cal] = await Promise.all([api('schedule'), api('etu-takvim').catch(() => null)]);
+  const per = blocks(s), var_ = per.some(d => d.length);
+  const simdi = var_ && classWeek(per, classPeriods(cal), 0).some(d => d.length);      // bu hafta ders var mı (dönem dışı, tatil haftası)
+  progSon = var_ ? { gunler: progGunler(per).map(d => ({ ad: s.days[d] ?? DAY_LONG[d], dersler: per[d] })), saatler: s.slots.map(x => hm(minOf(x.time.replace(/\s/g, '').split('-')[0]))) } : null;
   ctx.after = startNowTicker;
-  const slide = state.slide || ''; state.slide = '';          // kaydırarak gelinen haftada tek seferlik kayma efekti
   const toggle = `<div class="prog-mode wk-btns" role="group" aria-label="Görünüm">${[['gun', 'Günlük'], ['hafta', 'Haftalık']].map(([k, l]) =>
     `<button type="button" data-prog-view="${k}" class="${progView === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   return header('Ders Programım', 'Kırmızı kenar yüz yüze, kesikli kenar çevrimiçi') +
-    weekNav(offset, exams, e) + toggle +
-    (newTerm ? `<div class="card msg prog-off">Bu hafta yeni dönemde. Program, yeni dönemin dersleri belli olunca onlarla oluşturulacak; şimdiki dönemin dersleri burada gösterilmez.${exams.length ? ' Sınavların aşağıda.' : ''}</div>`
-      : off ? `<div class="card msg prog-off">${sinavHaftasi ? `Bu hafta ders yok: ${sinavHaftasi.ad.toLocaleLowerCase('tr')} (${esc(sinavHaftasi.when)}).` : 'Bu hafta ders yok: akademik takvime göre ders dönemi dışında.'}${exams.length ? ' Sınavların aşağıda.' : ''}</div>` : '') +
-    `<div class="prog prog-${progView}${slide ? ' slide-' + slide : ''}"><div class="week-wrap">${weekGrid(s, per, exams, offset, ozel)}</div>${agenda(s, per, exams, offset, ozel)}</div>` +
-    (wkHols.length ? `<p class="muted small">${wkHols.map(([t, h]) => `${new Date(t).getDate()} ${MONTHS[new Date(t).getMonth()]}: ${esc(holidayNote(h))}`).join(' · ')}</p>` : '') +
-    `<p class="muted small">Program değişmiş olabilir; şu anki dersin yeri ya da saati farklı olabilir. Emin olmak için okulun programına bak.</p>`;
+    `<div class="prog-is">${var_ ? `<button type="button" class="btn" data-prog-indir>${icon('download')}Programı indir</button>` : ''}<a class="btn" href="#/donem/takvim">${icon('calendar')}Takvim</a></div>` +
+    (var_ ? toggle + (simdi ? '' : '<div class="card msg prog-off">Bu hafta ders yok. Aşağıdaki, Ortam\'daki son ders programın.</div>') +
+      `<div class="prog prog-${progView}"><div class="week-wrap">${weekGrid(s, per, simdi)}</div>${agenda(per, simdi)}</div>` +
+      `<p class="muted small">Sınavlar, tatiller ve önemli günler Takvim'de. Program değişmiş olabilir; emin olmak için okulun programına bak.</p>`
+      : '<div class="card msg">Ortam\'da ders programın henüz yok.</div>');
 }
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
+  if (e.target.closest('#view [data-prog-indir]') && progSon) {
+    try { await (await import('./program-resim.js')).indir(progSon.gunler, progSon.saatler); toast('Program indirildi: ders-programim.png'); } catch { toast('Program indirilemedi'); }
+    return;
+  }
   const b = e.target.closest('#view [data-prog-view]');
   if (!b) return;
   progView = b.dataset.progView;
   try { localStorage.setItem('program-gorunum', progView); } catch {}
   render();
 });
-
-// Sınav ayrıntı kartı (masaüstünde kutunun yanında, telefonda alttan açılır)
-function examPop(btn) {
-  closeExamPop();
-  const x = progExams[Number(btn.dataset.exam)];
-  if (!x) return;
-  const dt = new Date(x.ts);
-  const pop = document.createElement('div');
-  pop.className = 'exam-pop';
-  pop.setAttribute('role', 'dialog');
-  pop.innerHTML = `<button type="button" class="exam-pop-x" aria-label="Kapat">×</button>
-    <span class="exam-tag">Sınav · ${esc(x.label)}</span><h3>${esc(x.code)}</h3><p class="muted">${esc(x.name)}</p>
-    <dl><div><dt>Tarih</dt><dd>${dt.getDate()} ${MONTHS_LONG[dt.getMonth()]} ${DAY_LONG[x.day]}</dd></div>
-    <div><dt>Saat</dt><dd>${esc(x.start)}–${esc(x.end)}</dd></div>
-    <div><dt>Derslik</dt><dd>${x.room ? `<b>${esc(x.room)}</b>` : '<span class="muted">Henüz belli değil</span>'}</dd></div>
-    <div><dt>Tür</dt><dd>${esc(x.type || '—')}</dd></div></dl>
-    <a class="btn" href="#/sinav">Sınav Takvimi ${icon('chevron-right')}</a>`;
-  document.body.append(pop);
-  if (window.innerWidth > 800) {
-    const r = btn.getBoundingClientRect();
-    const w = pop.offsetWidth, h = pop.offsetHeight;
-    let left = r.right + 8;
-    if (left + w > window.innerWidth - 8) left = Math.max(8, r.left - w - 8);
-    pop.style.left = `${left}px`;
-    pop.style.top = `${Math.min(Math.max(8, r.top), window.innerHeight - h - 8)}px`;
-  } else pop.classList.add('sheet');
-  pop.querySelector('.exam-pop-x').focus();
-}
-function closeExamPop() { document.querySelectorAll('.exam-pop').forEach(p => p.remove()); }
-// Ders programında sağa/sola kaydırınca hafta değişir (düğmeye basmadan): sola kaydır = sonraki hafta. Haftalık tablo yana kaydırılabiliyorsa
-// (telefonda dar ekran) tablo kenara varana kadar kaydırma tabloya aittir; dikey kaydırma ve kısa dokunuşlar hafta değiştirmez.
-let swipe = null;
-document.addEventListener('touchstart', e => {
-  const box = e.target.closest?.('#view .prog');
-  swipe = box && e.touches.length === 1 && !e.target.closest('.exam-pop') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), wrap: e.target.closest('.week-wrap') } : null;
-}, { passive: true });
-document.addEventListener('touchend', e => {
-  const s0 = swipe; swipe = null;
-  if (!s0 || !/^#\/(donem|profil)\/program/.test(location.hash)) return;
-  const t = e.changedTouches[0], dx = t.clientX - s0.x, dy = t.clientY - s0.y;
-  if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - s0.t > 800) return;
-  const w = s0.wrap;
-  if (w && w.scrollWidth > w.clientWidth + 2 && (dx < 0 ? w.scrollLeft + w.clientWidth < w.scrollWidth - 2 : w.scrollLeft > 2)) return;   // tablo daha kayabilir
-  state.week = (state.week ?? ilkHafta) + (dx < 0 ? 1 : -1);
-  state.slide = dx < 0 ? 'l' : 'r';
-  closeExamPop();
-  render();
-}, { passive: true });
-document.addEventListener('click', e => {
-  const wk = e.target.closest('#view [data-week]');
-  if (wk) { state.week = Number(wk.dataset.week) || 0; closeExamPop(); return render(); }
-  const ex = e.target.closest('#view [data-exam]');
-  if (ex) { e.stopPropagation(); return examPop(ex); }
-  if (e.target.closest('.exam-pop-x') || !e.target.closest('.exam-pop')) closeExamPop();
-});
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeExamPop(); });
-window.addEventListener('hashchange', closeExamPop);
-// ---------- Ders Programı: haftalar ve sınavlar sonu ----------
+// ---------- Ders Programı sonu ----------
 
 // Şu anki saat: haftalık tabloda yatay çizgi (bugünün sütununda kalın, noktalı), telefondaki gün listesinde "şimdi" işareti.
 // Ders saatleri arasında (teneffüs) çizgi iki satırın arasına konur. Sayfa açıkken dakika başında güncellenir.
@@ -868,10 +717,14 @@ function sinavSatiri(x, now, next = false) {
 
 // ---------- Profil ----------
 async function viewBilgilerim() {
-  const b = await api('bilgilerim');
+  const [b, a] = await Promise.all([api('bilgilerim'), api('adres').catch(() => null)]);
   return header('Bilgilerim') + identityCard(b.identity) +
-    `<h2>${esc(b.title || 'Ana Dal Bilgileri')}</h2><div class="card">${table([['', r => `<span class="muted">${esc(r[0])}</span>`], ['', r => `<b>${esc(r[1])}</b>`]], b.info)}</div>`;
+    `<h2>${esc(b.title || 'Ana Dal Bilgileri')}</h2><div class="card">${table([['', r => `<span class="muted">${esc(r[0])}</span>`], ['', r => `<b>${esc(r[1])}</b>`]], b.info)}</div>` + adresBolumu(a);
 }
+// Adres ve iletişim bilgileri (Ortam): iki tablo olduğu gibi
+const adresBolumu = a => (a?.sections?.length ? a.sections.map(s => `<h2>${esc(s.title)}</h2><div class="card">${
+  s.rows.length ? table(s.columns.map((c, i) => [c, r => esc(r[i] ?? '')]), s.rows) : '<span class="muted">Kayıt bulunmamaktadır.</span>'}</div>`).join('')
+  : `<h2>Adres ve İletişim</h2><div class="card msg">${a ? "Ortam'da adres ve iletişim bilgisi bulunamadı." : 'Adres ve iletişim bilgileri şu an alınamadı.'}</div>`);
 
 async function viewNotlar() {
   const n = await api('notlar');
@@ -900,14 +753,6 @@ async function viewMufredat() {
   return header('Müfredat Görüntüleme', progs.length > 1 ? `${progs.length} program` : '') + identityCard(m.identity) + progTabs + m.terms.map(t => `<h2>${esc(t.term)}</h2><div class="card">${table([
     ['Kod', r => dersKod(r.code)], ['Ders', r => esc(r.name)], ['Kredi / AKTS', r => `${esc(r.credit)} / ${esc(r.ects)}`],
     ['Not', r => gradeChip(yeni(r) || r.grade)], ['Durum', r => (yeni(r) ? durum(yeni(r)) : status(r.status))], ['Seçmeli', r => esc(r.elective)]], t.courses)}</div>`).join('');
-}
-
-// Adres ve iletişim bilgileri (Ortam): iki tablo olduğu gibi
-async function viewAdres() {
-  const d = await api('adres');
-  return header('Adres ve İletişim Bilgilerim') + identityCard(d.identity) + (d.sections.map(s => `<h2>${esc(s.title)}</h2><div class="card">${
-    s.rows.length ? table(s.columns.map((c, i) => [c, r => esc(r[i] ?? '')]), s.rows) : '<span class="muted">Kayıt bulunmamaktadır.</span>'}</div>`).join('')
-    || '<div class="card msg">Ortam\'da adres ve iletişim bilgisi bulunamadı.</div>');
 }
 
 const simpleView = (endpoint, title) => async () => {
@@ -2097,7 +1942,7 @@ $view.addEventListener('click', e => {
 let takvimTab = null;           // null: öğrencinin düzeyinin sekmesi
 async function viewTakvim(r, ctx) {
   // Deneysel gelişmiş takvim (takvim.js): yalnızca açılınca yüklenir
-  if (r.param === 'gelismis') {
+  if (/^gelismis(\/|$)/.test(r.param ?? '')) {
     const [{ ekran }] = await Promise.all([import('./takvim.js'), levelReady]);
     return ekran(r, ctx, { api, esc, icon, store, stored, toast, loginButton, blocks, classPeriods, termNow, holidayOf, levelTabIdx, akGun: AK_GUN, misafir: hasAccount === false });
   }
@@ -2112,7 +1957,7 @@ async function viewTakvim(r, ctx) {
   const today = `<li class="tk-today" id="tk-today"><span>Bugün · ${esc(new Date(now).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }))}</span></li>`;
   if (ctx && firstOpen) ctx.after = () => document.getElementById('tk-today')?.scrollIntoView({ block: 'center' });
   return header('Akademik Takvim', tab.title) +
-    `<div class="gt-gir"><a class="btn primary" href="#/ekstra/takvim/gelismis">${icon('calendar')}Deneysel gelişmiş takvim</a></div>` +
+    `<div class="gt-gir card"><span><b>Ay, hafta ve yaklaşanlar</b> <small class="muted">Derslerin, sınavların, ödevlerin ve kendi eklediklerinle</small></span><a class="btn primary" href="#/ekstra/takvim/gelismis">${icon('calendar')}Deneysel gelişmiş takvim</a><a class="btn" href="#/ekstra/takvim/gelismis/ekle">${icon('download')}Takvimime ekle</a></div>` +
     `<p class="pl-note">${icon('clock')}<span>Takvim güncel olmayabilir. Özellikle son günlerde ve önemli işlerde okulun kendi takvimine bak: <a href="${esc(c.source)}" target="_blank" rel="noopener">etu.edu.tr akademik takvim</a>.</span></p>` +
     `<div class="tabs">${c.tabs.map((t, i) => `<button type="button" data-takvim="${i}" class="${t === tab ? 'on' : ''}">${esc(t.title.replace(/^\d{4}\s*[–-]\s*\d{4}\s*/, ''))}</button>`).join('')}</div>` +
     (upcoming.length ? `<div class="card tk-next"><b>Sıradaki</b><ul>${upcoming.map(i => `<li class="${cls(i)}"><span class="tk-when">${esc(i.when)}</span> ${esc(i.what)}</li>`).join('')}</ul></div>` : '') +
@@ -2937,8 +2782,8 @@ const AYARLAR = [
 // Sayfaların başka adları (aranınca bulunsun)
 const SAYFA_K = { anasayfa: 'başlangıç özet home', sinav: 'vize final bütünleme sınav yeri derslik ara sınav', webmail: 'e-posta mail gelen kutusu yıldızlılar gönderilmiş taslak çöp', piazza: 'soru cevap gönderi kaynak forum',
   uzak: 'moodle ders içeriği ödev duyuru uzaktan', ubs: 'üniversite bilgi sistemi transkript ders kaydı belge', uzakydb: 'yabancı diller moodle ingilizce hazırlık', hesap: 'ayarlar seçenekler tercihler profil şifre',
-  'profil/bilgilerim': 'öğrenci numarası danışman bölüm sınıf kimlik', 'profil/notlar': 'harf notu puan başarı', 'profil/program': 'haftalık saat derslik', 'profil/ortalama': 'gno gano yano hesaplama simülasyon transkript plan hedef', 'profil/mufredat': 'zorunlu seçmeli kredi akts mezuniyet',
-  'profil/ortak': 'staj oeg işyeri', 'profil/yabanci-dil': 'iyd almanca fransızca ispanyolca', 'profil/odeme': 'harç ücret burs taksit borç', 'profil/adres': 'telefon ev iletişim', 'donem/derslerim': 'aldığım dersler', 'donem/program': 'haftalık ders programı saat derslik bugün',
+  'profil/bilgilerim': 'öğrenci numarası danışman bölüm sınıf kimlik adres telefon ev iletişim', 'profil/notlar': 'harf notu puan başarı', 'profil/program': 'haftalık saat derslik', 'profil/ortalama': 'gno gano yano hesaplama simülasyon transkript plan hedef', 'profil/mufredat': 'zorunlu seçmeli kredi akts mezuniyet',
+  'profil/ortak': 'staj oeg işyeri', 'profil/yabanci-dil': 'iyd almanca fransızca ispanyolca', 'profil/odeme': 'harç ücret burs taksit borç', 'donem/derslerim': 'aldığım dersler', 'donem/program': 'haftalık ders programı saat derslik bugün',
   'ekstra/ders': 'ders içeriği önkoşul kredi akts açıldığı dönemler hoca ortalama katalog', 'ekstra/acilan': 'şube ders programı oluştur kombinasyon çakışma plan kayıt hoca', 'ekstra/rezervasyon': 'kütüphane grup çalışma odası müzik stüdyosu', 'ekstra/takvim': 'kayıt haftası ekle sil son gün tatil dönem başlangıcı', 'ekstra/kadro': 'öğretim üyesi profesör ofis e-posta hoca',
   'ekstra/yabanci-diller': 'hazırlık muafiyet almanca', 'ekstra/mevzuat': 'yönetmelik yönerge kural madde kanun', 'ekstra/duyurular': 'öğrenci işleri haber', 'ekstra/cap': 'çift anadal yandal staj öğrenim hareketliliği erasmus başvuru mezun', arsiv: 'çıkmış sorular sınavlar notlar ödev lab kitap tobbetu bilgisayar topluluğu drive',
   'hakkinda/hakkimizda': 'sürüm güncelleme denetle açık kaynak github', 'hakkinda/sss': 'yardım soru', 'geri-bildirim': 'öneri hata bildir iletişim şikayet', 'hakkinda/siteler': 'bağlantılar adres', 'hakkinda/sorumluluk': 'koşullar gizlilik' };
@@ -3569,7 +3414,7 @@ function homeToday(res) {
   const row = (b, cls = '', tag = '') => `<div class="hl ${cls}"><span class="hl-t">${b.start}<span class="muted">–${b.end}</span></span>
     <span class="hl-c"><b>${esc(b.code)}</b><span class="muted">${esc(b.room)}${b.inPerson ? '' : ' · çevrimiçi'}</span></span>${tag}</div>`;
   const exams = (e?.active ? e.exams : []).filter(x => x.dateText === todayTR() && minutes(x.end || x.start) > now);
-  const examRow = x => `<a class="hl exam-today" href="#/donem/program"><span class="hl-t">${esc(x.start)}<span class="muted">–${esc(x.end)}</span></span>
+  const examRow = x => `<a class="hl exam-today" href="#/sinav"><span class="hl-t">${esc(x.start)}<span class="muted">–${esc(x.end)}</span></span>
     <span class="hl-c"><b>${esc(x.code)}</b><span>${icon('pin')}${esc(x.room || 'derslik belli değil')}</span></span><span class="tag exam">Sınav</span></a>`;
   const list = per[t] || [];
   if (list.some(b => minutes(b.end) > now) || exams.length) {
@@ -4687,10 +4532,10 @@ $view.addEventListener('click', async e => {
 
 // ---------- yönlendirme ----------
 const views = {
-  anasayfa: viewHome, 'donem/derslerim': viewDerslerim, 'donem/program': viewProgram, sinav: viewSinav,
+  anasayfa: viewHome, 'donem/derslerim': viewDerslerim, 'donem/program': viewProgram, 'donem/takvim': (r, ctx) => viewTakvim({ ...r, param: 'gelismis' }, ctx), sinav: viewSinav,
   'profil/bilgilerim': viewBilgilerim, 'profil/program': viewProgram, 'profil/notlar': viewNotlar, 'profil/ortalama': viewPlan, 'profil/mufredat': viewMufredat,
   'profil/ortak': simpleView('ortak', 'Ortak Eğitim Bilgilerim'), 'profil/yabanci-dil': simpleView('yabanci-dil', 'İkinci Yabancı Dil Bilgilerim'),
-  'profil/odeme': simpleView('odeme', 'Ödeme Bilgilerim'), 'profil/adres': viewAdres, 'ekstra/liste': viewEkstraListe, 'ekstra/acilan': viewAcilan, 'ekstra/ders': viewDers, 'ekstra/takvim': viewTakvim,
+  'profil/odeme': simpleView('odeme', 'Ödeme Bilgilerim'), 'ekstra/liste': viewEkstraListe, 'ekstra/acilan': viewAcilan, 'ekstra/ders': viewDers, 'ekstra/takvim': viewTakvim,
   'ekstra/kadro': viewKadro, 'ekstra/rezervasyon': viewRezervasyon, 'ekstra/yabanci-diller': viewYabanciDiller,
   'ekstra/cap': viewBasvuru,
   arsiv: viewArsiv, ara: viewAra, uzak: viewUzak,
@@ -4731,6 +4576,8 @@ function route() {
   if (/^#\/ekstra\/arsiv(\/|$)/.test(location.hash)) location.replace(location.hash.replace('#/ekstra/', '#/'));
   // Geri Bildirim'in kendi menüsü var (önce Hakkında'nın altındaydı)
   if (/^#\/hakkinda\/geri-bildirim/.test(location.hash)) location.replace('#/geri-bildirim');
+  // Adres ve İletişim, Bilgilerim'in içine taşındı
+  if (/^#\/profil\/adres/.test(location.hash)) location.replace('#/profil/bilgilerim');
   // Güncelleme bildirimine basıldı (#/guncelle): "Sonra" denmiş olsa da güncelleme kartı yeniden açılır, sayfa Ana Sayfa olur
   if (location.hash === '#/guncelle') {
     location.replace('#/anasayfa');
@@ -5371,9 +5218,9 @@ document.addEventListener('click', e => {
 });
 // Bağlantının üstünde duruldu (fare): basılmadan önce o ekranın verisi istenir, sayfa hazır gelir. Aynı uç yarım dakikada bir kez.
 // Dokunmatikte yok (kaydırırken istek atılırdı). UZAKYDB listede bilerek yok: her giriş e-posta doğurur. E-posta gövdesi de yok (okundu yapar).
-const ONDEN = { 'donem/program': ['schedule', 'exams'], 'donem/derslerim': ['derslerim'], sinav: ['exams'], webmail: ['webmail?mbox=INBOX'], piazza: ['piazza'], uzak: ['uzak'], ubs: ['ubs'],
-  'profil/bilgilerim': ['bilgilerim'], 'profil/notlar': ['notlar'], 'profil/ortalama': ['plan'], 'profil/mufredat': ['mufredat'], 'profil/ortak': ['ortak'], 'profil/yabanci-dil': ['yabanci-dil'],
-  'profil/odeme': ['odeme'], 'profil/adres': ['adres'], 'ekstra/takvim': ['etu-takvim'], 'ekstra/kadro': ['etu-fakulteler'] };
+const ONDEN = { 'donem/program': ['schedule'], 'donem/derslerim': ['derslerim'], sinav: ['exams'], webmail: ['webmail?mbox=INBOX'], piazza: ['piazza'], uzak: ['uzak'], ubs: ['ubs'],
+  'profil/bilgilerim': ['bilgilerim', 'adres'], 'profil/notlar': ['notlar'], 'profil/ortalama': ['plan'], 'profil/mufredat': ['mufredat'], 'profil/ortak': ['ortak'], 'profil/yabanci-dil': ['yabanci-dil'],
+  'profil/odeme': ['odeme'], 'ekstra/takvim': ['etu-takvim'], 'ekstra/kadro': ['etu-fakulteler'] };
 const ondenZaman = new Map();
 const ondenIste = ad => {
   if (Date.now() - (ondenZaman.get(ad) ?? 0) < 30_000) return null;

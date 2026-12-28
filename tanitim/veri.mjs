@@ -363,6 +363,7 @@ export async function yanitla(route, d) {
 
   const T = {
     schedule, exams, derslerim, notlar, plan, mufredat, piazza: () => PIAZZA, ubs: () => UBS, uzakydb: () => UZAKYDB,
+    adres: () => ({ identity: kimlik, sections: [{ title: 'Adres Bilgileri', columns: ['Adres Türü', 'Adres', 'İl', 'İlçe'], rows: [['İkametgah Adresi', 'Örnek Mah. Deneme Cad. No: 1', 'Ankara', 'Çankaya']] }, { title: 'İletişim Bilgileri', columns: ['İletişim Türü', 'İletişim Bilgisi'], rows: [['Cep Telefonu', '+90 (500) 000-0000']] }] }),
     bilgilerim: () => ({ identity: kimlik, title: 'Ana Dal Bilgileri', info: [['Fakülte', 'Mühendislik Fakültesi'], ['Bölüm', 'Bilgisayar Mühendisliği'], ['Sınıf', '2. Sınıf'], ['Dönem', '3'], ['Kayıt Yılı', '2025-2026'], ['Öğrenim Durumu', 'Aktif']] }),
     'ortam-duyuru': () => ({ items: d.anket === false ? [] : [{ kind: 'anket', title: 'Ders Değerlendirme Anketi (BİL 214)', link: '/anket/ders-degerlendirme' }], url: 'https://ortam.etu.edu.tr/' }),
     'uzakydb-ek': () => ({ site: 'uzakydb', items: [], url: 'https://uzakydb.etu.edu.tr' }),

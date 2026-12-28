@@ -3,7 +3,7 @@
 TOBB ETÜ'nün okul sitelerini (**Ortam, UBS, Uzak, UZAKYDB, Webmail, Piazza**) tek, sade bir uygulamada toplar.
 Bilgisayarda **ETÜ Ortam** (Windows), telefonda **ETÜ Cep'te** (Android). Ücretsiz ve açık kaynaklı bir öğrenci projesidir.
 
-**[Tanıtım sayfası](https://soft-coder-183.github.io/ortam-sade/) · [İndir: Windows](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-kurulum.exe) · [İndir: Android](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/EtuCep.apk) · [Bütün sürümler](https://github.com/Soft-Coder-183/ortam-sade/releases) · [Kurmadan dene](https://soft-coder-183.github.io/ortam-sade/demo/)**
+**[Tanıtım sayfası](https://soft-coder-183.github.io/ortam-sade/) · [İndir (GitHub Releases)](https://github.com/Soft-Coder-183/ortam-sade/releases/latest) · [Kurmadan dene](https://soft-coder-183.github.io/ortam-sade/demo/)**
 
 > **Resmî değildir.** TOBB ETÜ tarafından geliştirilmemiş, onaylanmamış ve desteklenmemektedir. Resmî konularda okulun kendi sistemleri esastır.
 
@@ -11,7 +11,7 @@ Bilgisayarda **ETÜ Ortam** (Windows), telefonda **ETÜ Cep'te** (Android). Ücr
 
 - **Şifren cihazında kalır.** Uygulamanın sunucusu yoktur; şifren yalnızca okulun ve Piazza'nın giriş sayfalarına gider, cihazında şifreli saklanır.
 - **Dosyaları GitHub üretir, geliştirici değil.** Her sürüm bu depodaki açık koddan [GitHub Actions](https://github.com/Soft-Coder-183/ortam-sade/actions/workflows/surum.yml)'ta derlenir ve [kaynak kanıtı](https://github.com/Soft-Coder-183/ortam-sade/attestations) alır.
-  Aşağıdaki indirme bağlantıları da [Releases](https://github.com/Soft-Coder-183/ortam-sade/releases/latest) sayfasındaki bu dosyaları indirir.
+  Yalnızca bu depodaki [Releases](https://github.com/Soft-Coder-183/ortam-sade/releases) sayfasından indir.
 - **Kendin doğrula:** `gh attestation verify OrtamSade-kurulum.exe --repo Soft-Coder-183/ortam-sade`
 - **Sormadan güncellenmez,** CAPTCHA'yı aşmaz, okulun sunucularını yormaz.
 
@@ -30,13 +30,13 @@ Ayrıntılar uygulamada **Hakkında ve SSS**'de ve [gizlilik politikasında](htt
 
 ## İndir
 
+**[Son sürümün GitHub sayfasını aç](https://github.com/Soft-Coder-183/ortam-sade/releases/latest)**, en alttaki *Assets* listesinden dosyanı seç:
+
 | | Dosya | |
 |---|---|---|
-| **Windows** | [OrtamSade-kurulum.exe](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-kurulum.exe) | Çift tıkla, kurulsun. Chrome ya da Edge gerekir. |
-| **Windows, kurulumsuz** | [OrtamSade-win-x64.zip](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/OrtamSade-win-x64.zip) | Klasöre çıkar, `OrtamSade.exe`'yi aç. |
-| **Android** | [EtuCep.apk](https://github.com/Soft-Coder-183/ortam-sade/releases/latest/download/EtuCep.apk) | Android 10 ve üzeri. |
-
-Bütün sürümler ve notları: [Releases](https://github.com/Soft-Coder-183/ortam-sade/releases).
+| **Windows** | `OrtamSade-kurulum.exe` | Çift tıkla, kurulsun. Chrome ya da Edge gerekir. |
+| **Windows, kurulumsuz** | `OrtamSade-win-x64.zip` | Klasöre çıkar, `OrtamSade.exe`'yi aç. |
+| **Android** | `EtuCep.apk` | Android 10 ve üzeri. |
 
 **Uyarı çıkarsa:** dosyalar kod imzasıyla imzalı olmadığı için Windows ve Android uyarabilir.
 

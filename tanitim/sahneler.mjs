@@ -70,13 +70,11 @@ export const SAHNELER = [
   ] },
 
   { ad: '05-program', hazirla: k => k.git('#/donem/program', { bekle: '.week .nowlabel' }), adimlar: [
-    { s: 'Ders Programım haftanı gösterir. Kırmızı çizgi şu anki saati işaretler; sınavlar da kendi gününde ve saatinde görünür.', is: async k => {
+    { s: 'Ders Programım haftalık derslerini gösterir. Kırmızı çizgi şu anki saati işaretler; istersen programı resim olarak indirirsin.', is: async k => {
       await bekle(700);
       await k.uzerine('.week .nowlabel', { dx: 1.6 });
       await bekle(1500);
-      await k.tikla('.week .bl.exam[data-exam="1"]');
-      await bekle(2000);
-      await k.tus('Escape', 200);
+      await k.vurgula('[data-prog-indir]', 1500);
     } },
     { s: 'Sınav Takvimi\'nde her sınav tek satırda: tarih, saat, derslik ve kalan gün.', is: async k => {
       await k.tikla(menu('sinav'));

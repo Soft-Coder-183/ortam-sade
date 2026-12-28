@@ -466,13 +466,6 @@ a.mlink { color: var(--accent); }
   position: relative; z-index: 0; pointer-events: none; }
 .week .bl { position: relative; z-index: 1; }
 /* Tablo çizgileri: satır başında yatay, gün sütunlarının solunda dikey */
-/* Akademik günler (ilk ders günü, kayıt, ekle-sil, vazgeçme, final, bütünleme): gün başlığının altında şerit, telefonda günün üstünde */
-.ak-row { display: grid; gap: 3px 4px; grid-auto-flow: row dense; padding-bottom: 5px; } .ak-row > span { min-width: 0; }
-.ak { display: block; padding: 3px 8px; border-radius: 6px; font-size: .74rem; font-weight: 650; line-height: 1.35; text-align: center; text-decoration: none; background: var(--accent-soft); color: var(--accent); }
-.ak:hover { filter: brightness(.97); text-decoration: underline; }
-.ak.sinav { background: var(--red-soft); color: var(--red); } .ak.kayit { background: var(--orange-soft); color: var(--orange-ink); }
-.ak-gun { display: grid; gap: 6px; margin: 0 0 10px; } .ak-gun .ak { padding: 9px 12px; font-size: .86rem; text-align: left; }
-@media (max-width: 800px) { .ak-row .ak { padding: 2px 0; font-size: .58rem; letter-spacing: -.01em; } }
 .week .gl-r { border-top: 1px solid var(--line-2); margin: 0 0 0 -2px; pointer-events: none; }
 .week .gl-c { border-left: 1px solid var(--line-2); margin: -2px 0 -2px -2px; pointer-events: none; }
 .week .nowline.today { opacity: 1; border-top-width: 2px; z-index: 2; }
@@ -617,42 +610,14 @@ dl.u-kv.u-form dt { flex-basis: 180px; }
   .plan-table td:empty { display: none; }
 }
 
-/* ===== Fork B: Ders Programı'nda haftalar ve sınavlar ===== */
-.wk-nav { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin: 0 0 14px; }
 .wk-btns { display: inline-flex; border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; background: var(--card); box-shadow: var(--shadow); }
 .wk-btns button { min-width: 40px; min-height: 38px; padding: 0 12px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .wk-btns button + button { border-left: 1px solid var(--line); }
 .wk-btns button:hover { background: var(--accent-soft); color: var(--accent); }
 .wk-btns button.on { background: var(--accent); color: var(--on-accent); }
-.wk-range { color: var(--muted); } .wk-range b { color: var(--ink); }
-.wk-exams { color: var(--red); font-weight: 650; }
-.wk-jump { margin: 0; min-height: 34px; font-size: .88rem; border-color: color-mix(in srgb, var(--red) 40%, transparent); color: var(--red); }
-.wk-jump:hover { border-color: var(--red); color: var(--red); background: var(--red-soft); }
 .week .h small { display: block; font-weight: 500; font-size: .72rem; color: var(--muted); }
 .week .h.today small { color: var(--accent); }
-/* Sınav kutusu: derslerden açıkça ayrı — kırmızı çerçeve ve zemin, "SINAV" etiketi, derslik iğne simgesiyle */
-.week .bl.exam { z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; font: inherit; font-size: .78rem; cursor: pointer;
-  background: var(--red-soft); border: 1.5px solid var(--red); border-left-width: 4px; color: var(--ink); box-shadow: var(--shadow-2); }
-.week .bl.exam:hover { filter: brightness(.98); outline: 2px solid color-mix(in srgb, var(--red) 35%, transparent); }
-.exam-tag { display: inline-block; font-size: .64rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--red); }
-.exam-room { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
-.exam-room .ic { width: 13px; height: 13px; color: var(--red); }
-.week .bl.exam small { color: var(--muted); }
-.agenda .slot.exam { width: 100%; font: inherit; text-align: left; color: var(--ink); cursor: pointer; background: var(--red-soft);
-  border: 1.5px solid var(--red); border-left-width: 4px; }
-.agenda .slot.exam .exam-tag { display: block; }
-.chip.has-exam::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--red); margin-left: 2px; }
 .chip small { font-size: .74rem; opacity: .75; }
-/* Ayrıntı kartı */
-.exam-pop { position: fixed; z-index: 60; width: 290px; background: var(--card); color: var(--ink); border: 1px solid var(--line-2); border-top: 4px solid var(--red);
-  border-radius: 12px; padding: 14px 16px 12px; box-shadow: var(--shadow-2); }
-.exam-pop h3 { margin: 4px 0 0; font-size: 1.1rem; } .exam-pop p { margin: 2px 0 10px; }
-.exam-pop dl { margin: 0 0 6px; } .exam-pop dl > div { display: flex; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); }
-.exam-pop dt { color: var(--muted); min-width: 64px; } .exam-pop dd { margin: 0; font-weight: 600; }
-.exam-pop .btn { margin-top: 8px; }
-.exam-pop-x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 1.3rem; cursor: pointer; }
-.exam-pop-x:hover { background: var(--card-2); color: var(--ink); }
-.exam-pop.sheet { left: 0; right: 0; bottom: 0; width: auto; border-radius: 16px 16px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 /* Ana Sayfa: bugünkü sınav satırı */
 a.hl.exam-today { text-decoration: none; color: var(--ink); background: var(--red-soft); border-left-color: var(--red); }
 a.hl.exam-today .hl-c span { display: inline-flex; align-items: center; gap: 3px; font-size: .85rem; }
@@ -1512,24 +1477,14 @@ table.t.sess .btn { margin: 0; min-height: 30px; padding: 3px 10px; font-size: .
 .agree-text ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
 .agree-chk { display: flex; gap: 8px; align-items: center; font-weight: 600; }
 
-/* Haftalık program: gün adı (uzun/kısa) ve resmî tatil sütunu */
+/* Haftalık program: gün adı (uzun/kısa) */
 .week .h .dn-s { display: none; }
-.week .h .hol-t { color: var(--red); font-weight: 650; }
-.week .hol-bg { background: var(--red-soft); border-radius: 7px; opacity: .55; pointer-events: none; }
-.week .hol-bg.half { opacity: .28; }
-.hol-msg { color: var(--red); font-weight: 600; }
 @media (max-width: 800px) { .week .h .dn-l { display: none; } .week .h .dn-s { display: inline; } }
 
 /* Derslerim: Uzak ve Piazza rozetleri doğrudan o sekmeyi açar */
 .pill-go { cursor: pointer; }
 .pill-go:hover { filter: brightness(.95); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
 
-/* Ders programı: kaydırarak hafta değişince kısa kayma efekti */
-@keyframes prog-in-l { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
-@keyframes prog-in-r { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
-.prog.slide-l { animation: prog-in-l .22s ease-out; }
-.prog.slide-r { animation: prog-in-r .22s ease-out; }
-@media (prefers-reduced-motion: reduce) { .prog.slide-l, .prog.slide-r { animation: none; } }
 
 /* Beta rozeti */
 .beta-tag { margin-left: 2px; padding: 1px 6px; border-radius: 999px; font-size: .62rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; align-self: center; color: var(--warn, #9a5b00); border: 1.5px solid currentColor; }
@@ -1729,8 +1684,10 @@ button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
 :root[data-theme="dark"] { --gt-ders: #93acec; --gt-sinav: #f08389; --gt-akademik: #f2a65e; --gt-tatil: #8cc59a; --gt-uzak: #cda3e8; --gt-kendi: #6cc7ca; }
 .gt-ders { --c: var(--gt-ders); } .gt-sinav { --c: var(--gt-sinav); } .gt-akademik { --c: var(--gt-akademik); } .gt-tatil { --c: var(--gt-tatil); } .gt-uzak { --c: var(--gt-uzak); } .gt-kendi { --c: var(--gt-kendi); }
 /* Akademik Takvim'deki giriş: sayfa bugüne kayınca da görünür kalır */
-.gt-gir { position: sticky; top: 10px; z-index: 5; width: max-content; max-width: 100%; margin: 0 0 14px auto; }
-.gt-gir .btn { margin: 0; box-shadow: var(--shadow-2); }
+.gt-gir { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 14px; box-shadow: var(--shadow-2); }
+.gt-gir > span { flex: 1 1 240px; } .gt-gir small { display: block; } .gt-gir .btn { margin: 0; }
+@media (max-width: 800px) { .gt-gir > span { display: none; } .gt-gir .btn { flex: 1 1 auto; justify-content: center; } }
+.prog-is { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; } .prog-is .btn { margin: 0; }
 .gt-rozet { display: inline-block; vertical-align: middle; padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; letter-spacing: 0; color: var(--orange-ink); background: var(--orange-soft); }
 .gt-ust, .gt-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .gt-isler { display: flex; flex-wrap: wrap; gap: 8px; } .gt-isler .btn { margin: 0; }
