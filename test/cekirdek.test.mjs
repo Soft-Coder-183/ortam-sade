@@ -107,7 +107,8 @@ test('hesap: kayıtlı şifreyi kabul eden siteler ayrı bildirilir', async () =
   await call('account/login', { email: EMAIL, password: PASSWORD, remember: false });
   const a = (await call('account?fast=1')).body;
   assert.ok(a.sifreOk.includes('uzak') && a.sifreOk.includes('ubs') && !a.sifreOk.includes('uzakydb'));
-  await call('account/login', { email: EMAIL, password: 'yanlis', remember: false });
+  for (const s of ['uzak', 'ubs', 'webmail', 'piazza']) { okul.passwords[s] = 'okulda-degisti'; okul.expire(s); }
+  for (const s of ['uzak', 'ubs', 'webmail', 'piazza']) assert.equal((await call('login?site=' + s, {})).code, 403);
   const b = (await call('account?fast=1')).body;
   assert.deepEqual([b.sifreOk, b.blocked.includes('uzak')], [[], true]);
   await call('account/forget', {});

@@ -7,9 +7,9 @@ import path from 'node:path';
 import { registerHooks } from 'node:module';
 
 // Giriş penceresi ve kayıtlı tarayıcı profili de sahtedir (gerçeği Chrome açıp okula gider): pencere.cookies ne verirse o döner.
-export const pencere = globalThis.__pencere = { cookies: [], profil: null, acildi: 0, hazir: 0, reset() { this.hazir = 0; this.cookies = []; this.profil = null; this.acildi = 0; } };
+export const pencere = globalThis.__pencere = { cookies: [], typed: null, profil: null, acildi: 0, hazir: 0, reset() { this.hazir = 0; this.typed = null; this.cookies = []; this.profil = null; this.acildi = 0; } };
 const TARAYICI = 'data:text/javascript,' + encodeURIComponent(`const p = globalThis.__pencere; export const CHANNEL = '';
-  export const seedCookies = async () => p.profil; export const prepare = () => { p.hazir++; }; export const visibleLogin = async (s, fill) => { p.acildi++; p.an = Date.now(); p.fill = fill; return { cookies: p.cookies, typed: null }; };
+  export const seedCookies = async () => p.profil; export const prepare = () => { p.hazir++; }; export const visibleLogin = async (s, fill) => { p.acildi++; p.an = Date.now(); p.fill = fill; return { cookies: p.cookies, typed: p.typed }; };
   export const openPage = async () => null; export const clearCookies = async () => { p.profil = null; };`);
 registerHooks({ resolve: (s, c, next) => (s.endsWith('/browser.mjs') ? { url: TARAYICI, shortCircuit: true } : next(s, c)) });
 
@@ -18,20 +18,22 @@ process.chdir(fs.mkdtempSync(path.join(os.tmpdir(), 'etu-test-')));
 export const PASSWORD = 'dogru-sifre', EMAIL = 'ornek@etu.edu.tr';
 export const okul = {
   log: [],                         // "POST ubs /login.aspx" biçiminde bütün istekler
-  live: { ubs: new Set(), ortam: new Set(), uzak: new Set(), webmail: new Set(), piazza: new Set() },   // geçerli oturum kimlikleri
+  sifreler: [],                    // gönderilen giriş formları: "site:şifre" (hangi şifrenin nereye gittiği)
+  live: { ubs: new Set(), ortam: new Set(), uzak: new Set(), uzakydb: new Set(), webmail: new Set(), piazza: new Set() },   // geçerli oturum kimlikleri
   passwords: {},                   // site -> şifre (verilmezse PASSWORD)
+  captcha: false,                  // UBS giriş sayfası doğrulama kodu ister
   down: new Set(),                 // yanıt vermeyen siteler
   takvim: null,                    // akademik takvim satırları: [tarih, ad]
   ortam: {},                       // Ortam'da oturum açıkken yol -> sayfa
   giden: [],                       // Webmail'den gönderilenler: { konu, metin }
   delay: 0,
   yavas: {},                       // site -> ek gecikme (ms)
-  reset() { pencere.reset(); this.log.length = 0; this.ortam = {}; this.giden.length = 0; for (const s of Object.values(this.live)) s.clear(); this.passwords = {}; this.down.clear(); this.delay = 0; this.yavas = {}; },
+  reset() { pencere.reset(); this.log.length = 0; this.sifreler.length = 0; this.ortam = {}; this.giden.length = 0; for (const s of Object.values(this.live)) s.clear(); this.passwords = {}; this.captcha = false; this.down.clear(); this.delay = 0; this.yavas = {}; },
   expire(site) { this.live[site].clear(); },                    // oturumlar sunucuda düşer, uygulamadaki çerez kalır
   count(re) { return this.log.filter(x => re.test(x)).length; },
 };
-const HOST = { 'ubs.etu.edu.tr': 'ubs', 'ortam.etu.edu.tr': 'ortam', 'uzak.etu.edu.tr': 'uzak', 'webmail.etu.edu.tr': 'webmail', 'piazza.com': 'piazza' };
-const NAME = { ubs: 'ASP.NET_SessionId', ortam: 'ci_session', uzak: 'MoodleSession', webmail: 'roundcube_sessid', piazza: 'session_id' };
+const HOST = { 'ubs.etu.edu.tr': 'ubs', 'ortam.etu.edu.tr': 'ortam', 'uzak.etu.edu.tr': 'uzak', 'uzakydb.etu.edu.tr': 'uzakydb', 'webmail.etu.edu.tr': 'webmail', 'piazza.com': 'piazza' };
+const NAME = { ubs: 'ASP.NET_SessionId', ortam: 'ci_session', uzak: 'MoodleSession', uzakydb: 'MoodleSession', webmail: 'roundcube_sessid', piazza: 'session_id' };
 
 const row = c => `<tr>${c.map(x => `<td>${x}</td>`).join('')}</tr>`;
 const TRANSCRIPT = `<html><body><form><div id="pnlTranscript">
@@ -57,20 +59,22 @@ globalThis.fetch = async (input, init = {}) => {
   const cookies = Object.fromEntries(String(new Headers(init.headers).get('cookie') || '').split('; ').filter(Boolean).map(x => [x.slice(0, x.indexOf('=')), x.slice(x.indexOf('=') + 1)]));
   const sid = cookies[NAME[site]], on = okul.live[site].has(sid);
   const body = new URLSearchParams(typeof init.body === 'string' ? init.body : '');
+  const giden = body.get('txtPassword') ?? body.get('_pass') ?? body.get('password');
+  if (method === 'POST' && giden !== null) okul.sifreler.push(`${site}:${giden}`);
   const right = p => p === (okul.passwords[site] ?? PASSWORD);
   const open = () => { const id = 's' + ++n; okul.live[site].add(id); return { 'Set-Cookie': `${NAME[site]}=${id}; path=/; HttpOnly` }; };
 
   if (site === 'ubs') {
-    if (/^\/login\.aspx$/i.test(u.pathname)) return method === 'POST' && right(body.get('txtPassword')) ? go('/', open()) : res(200, UBS_LOGIN);
+    if (/^\/login\.aspx$/i.test(u.pathname)) return method === 'POST' && right(body.get('txtPassword')) ? go('/', open()) : res(200, okul.captcha ? UBS_LOGIN.replace('<div id="pnlCaptcha">', '<div id="pnlCaptcha"><input name="kod">') : UBS_LOGIN);
     if (/^\/timeout\.aspx$/i.test(u.pathname)) return res(200, '<html><head><title>\r\n\tSession expired...\r\n</title></head><body>Since you stayed inactive so long, your session has timed out.</body></html>');
     if (u.pathname === '/') return res(200, on ? '<span id="ctl00_DashAppHeader_ctl02_lblUserName">Örnek</span>' : UBS_LOGIN);
     if (!on) return go('/timeout.aspx?r=' + u.pathname + u.search);
     return res(200, /Ogr0204/.test(u.pathname) ? okul.transkript ?? TRANSCRIPT : '<form><table></table></form>', { 'Content-Type': 'text/html' });
   }
   if (site === 'ortam') return on ? res(200, okul.ortam[u.pathname] ?? '<title>Ortam</title><table></table>') : res(307, '', { Location: 'https://ortam.etu.edu.tr/giris-yap?rdr=' + u.pathname.slice(1) });
-  if (site === 'uzak') {
-    if (u.pathname === '/login/index.php') return method === 'POST' && right(body.get('password')) ? go('https://uzak.etu.edu.tr/my/', open()) : res(200, MOODLE_LOGIN);
-    return on ? res(200, '<title>Kontrol paneli</title>') : go('https://uzak.etu.edu.tr/login/index.php');
+  if (site === 'uzak' || site === 'uzakydb') {
+    if (u.pathname === '/login/index.php') return method === 'POST' && right(body.get('password')) ? go(`https://${site}.etu.edu.tr/my/`, open()) : res(200, MOODLE_LOGIN);
+    return on ? res(200, '<title>Kontrol paneli</title>') : go(`https://${site}.etu.edu.tr/login/index.php`);
   }
   if (site === 'webmail') {
     if (body.get('_action') === 'login' && right(body.get('_pass'))) return go('/roundcube/?_task=mail', open());

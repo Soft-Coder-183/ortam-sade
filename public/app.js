@@ -3878,20 +3878,18 @@ async function viewHesap(r, ctx) {
   // #/hesap/giris: uygulama ilk açıldı, kayıtlı bilgi yok: e-posta (doluysa şifre) alanına gidilir
   if (r.param === 'giris' && !a.email) ctx.after = () => document.querySelector('#acct input[name=email]')?.focus();
   const banner = r.param === 'giris' && !a.email ? '<div class="banner">Başlamak için okul e-postanı ve şifreni gir.</div>' : want ? `<div class="banner">${esc(SITE_NAMES[want])} için giriş: ${a.email
-    ? `kayıtlı şifren kabul edilmedi. Bu sitedeki şifren farklıysa aşağıdaki "${esc(SITE_NAMES[want])}" alanına yaz ve Giriş yap'a bas.`
+    ? a.blocked.includes(want) ? `kayıtlı şifren kabul edilmedi. Aşağıya yenisini yaz ve Giriş yap'a bas.` : `bu sitedeki şifren farklıysa aşağıdaki "${esc(SITE_NAMES[want])}" alanına yaz ve Giriş yap'a bas.`
     : 'okul e-postanı ve şifreni yaz; uygulama bütün sitelere girer.'}</div>` : '';
   if (want) ctx.after = () => {
     const f = document.getElementById('acct');
-    if (a.email) f.querySelector('details.site-pw').open = true;
-    const el = a.email ? f.querySelector(`input[name="site-${want}"]`) : f.querySelector('input[name=email]');
+    if (a.email && !anaRed(a)) f.querySelector('details.site-pw').open = true;
+    const el = a.email && anaRed(a) ? f.elements.password : a.email ? f.querySelector(`input[name="site-${want}"]`) : f.querySelector('input[name=email]');
     el?.scrollIntoView({ block: 'center' });
     el?.focus({ preventScroll: true });
   };
-  const resultText = site => {
-    const x = lastLogin?.results?.[site];
-    if (!x) return '';
-    return x.ok ? '<span class="pill ok">açık</span>' : x.later ? '<span class="pill gray">açınca girilir</span>' : x.rejected ? '<span class="pill gray">kapalı</span>' : `<span class="pill warn">${esc(x.error)}</span>`;
-  };
+  // Kabul edilmeyen kayıtlı şifreler: alanı boş gelir, altında ne yapılacağı yazar
+  const git = ctx.after;
+  ctx.after = () => { kayitliHatalar(document.getElementById('acct'), a); git?.(); };
   // Bilinmeyen oturum durumları arka planda sorulur, gelince ekran sessizce yeniden çizilir
   if (Object.values(a.sessions).some(v => v === null)) {
     const after0 = ctx.after;
@@ -3902,98 +3900,194 @@ async function viewHesap(r, ctx) {
         acctAlive = full.sessions;
         // Yalnızca tablo değişir: ekran baştan çizilirse o sırada yazılan e-posta ve şifre silinirdi
         const t = document.createElement('template');
-        t.innerHTML = sessionsSection(full, st, resultText);
+        t.innerHTML = sessionsSection(full, st);
         document.querySelector('#acct-sessions tbody')?.replaceWith(t.content.querySelector('tbody'));
       }).catch(() => {});
     };
   }
   return header('Hesap ve Ayarlar') + banner +
-    `<div class="card"><form id="acct" class="acct">
+    `<div class="card"><form id="acct" class="acct" data-hesap="${esc(a.email || '')}" data-ozel="${esc((a.custom || []).join(' '))}">
       <label>E-posta<input name="email" type="email" autocomplete="username" placeholder="isim@etu.edu.tr" value="${esc(a.email || '')}" required></label>
-      <label>Şifre<input name="password" type="password" autocomplete="current-password" ${a.email ? 'placeholder="Kayıtlı şifre kullanılır"' : 'required'}></label>
+      <label>Şifre<input name="password" type="password" autocomplete="current-password" ${a.email && a.anaVar !== false ? `placeholder="${PW_KAYITLI}"` : 'required'}></label>
       ${sitePwFields(a.custom, !!a.custom?.length)}
       <label class="check"><input name="remember" type="checkbox" checked><span>Beni hatırla</span></label>
       <div class="row"><button type="submit">Giriş yap</button>${a.email ? '<button type="button" class="ghost" data-forget>Kayıtlı bilgileri sil</button>' : ''}</div>
     </form></div>` +
-    sessionsSection(a, st, resultText) + securitySection(st) + notifSection() + webmailSettingsSection() +
+    sessionsSection(a, st) + securitySection(st) + notifSection() + webmailSettingsSection() +
     `<h2>Görünüm</h2><div class="card sec">${themePicker()}
       <label class="check"><input type="checkbox" data-son-goster${stored('son-gizli', false) ? '' : ' checked'}><span>Ana Sayfa'da son kullanılanlar</span></label></div>`;
 }
 
-// Siteye özel şifreler (Hesap ve giriş ekranı): boş bırakılan site ana (Ortam) şifresiyle denenir. Özel şifresi kayıtlı olan
-// alan noktalarla dolu görünür (yalnızca görünüm; değer gönderilmez, yeni şifre yazılırsa o kaydedilir).
+// Siteye özel şifreler (Hesap ve giriş ekranı): boş bırakılan site ana (Ortam) şifresiyle denenir. Kayıtlı şifre sayfaya hiç
+// gelmez: alan boştur, yer tutucu yalnızca kayıtlı olduğunu söyler.
+const PW_KAYITLI = 'Kayıtlı (değiştirmek için yaz)';
 const SITE_PW_SITES = ['ubs', 'uzak', 'uzakydb', 'webmail', 'piazza'];
 const sitePwFields = (custom = [], open = false, summary = 'Siteye özel şifreler') =>
   `<details class="site-pw"${open ? ' open' : ''}><summary>${summary}</summary>
     <p class="muted small">Şifresi farklı olan siteyi yaz; boş bırakılan sitelerde Ortam şifren denenir.</p>
     ${SITE_PW_SITES.concat(custom.includes('ortam') ? ['ortam'] : []).map(s => `<label><span>${esc(SITE_NAMES[s])}</span><input name="site-${s}" type="password" autocomplete="off"
-      ${custom.includes(s) ? 'class="pw-set" placeholder="••••••••" title="Bu siteye özel şifre kayıtlı"' : 'placeholder="Boş bırakılırsa Ortam şifresi denenir"'}></label>`).join('')}
+      placeholder="${custom.includes(s) ? PW_KAYITLI : 'Boş bırakılırsa Ortam şifresi denenir'}"></label>`).join('')}
   </details>`;
 
-// Oturumlar: Durum = siteye şu an girilmiş mi, Şifre = kayıtlı şifreyi site kabul ediyor mu; silme düğmesi ve açık tutma ayarı.
-function sessionsSection(a, st, resultText) {
+// ---------- Giriş formlarının ortak kısmı (#acct: Hesap, #ilk-giris: giriş ekranı) ----------
+// Bir alanın altına kalıcı hata yazar. Kabul edilmeyen şifre alanda kalmaz; ulaşılamayan siteninki (sil: false) kalır.
+function alanHatasi(f, site, metin, sil = true) {
+  const inp = f.elements[site ? 'site-' + site : 'password'];
+  if (!inp) return;
+  const id = 'pw-hata-' + (site || 'ana');
+  document.getElementById(id)?.remove();
+  if (sil) inp.value = '';
+  if (sil && inp.placeholder) { inp.dataset.yer = inp.placeholder; inp.placeholder = ''; }
+  if (sil) inp.setAttribute('aria-invalid', 'true');
+  inp.setAttribute('aria-describedby', id);
+  inp.closest('label').insertAdjacentHTML('afterend', `<p class="pw-hata${sil ? '' : ' uyari'}" id="${id}">${esc(metin)}</p>`);
+  if (site) f.querySelector('details.site-pw').open = true;
+}
+function hatalariSil(f) {
+  f.querySelectorAll('.pw-hata, .giris-not').forEach(x => x.remove());
+  f.querySelectorAll('[aria-invalid], [aria-describedby]').forEach(x => { x.removeAttribute('aria-invalid'); x.removeAttribute('aria-describedby'); if (x.dataset.yer) x.placeholder = x.dataset.yer; });
+}
+// Kayıtlı Ortam şifresini, onunla girilen sitelerin hiçbiri kabul etmiyor mu?
+const anaRed = a => {
+  const siteler = (a.direct || []).filter(s => s !== 'uzakydb' && !a.custom?.includes(s));
+  return siteler.length > 0 && siteler.every(s => a.blocked.includes(s));
+};
+function kayitliHatalar(f, a) {
+  if (!f || !a.email) return;
+  const ana = anaRed(a), yazili = site => document.getElementById('pw-hata-' + site);       // bu denemenin kendi hatası yazılıysa o kalır
+  if (a.anaVar === false && !yazili('ana')) alanHatasi(f, null, 'Ortam şifren kayıtlı değil, yaz.');
+  else if (ana && !yazili('ana')) alanHatasi(f, null, 'Kayıtlı şifre kabul edilmedi, yenisini yaz.');
+  for (const s of SITE_ORDER) {
+    if (!a.blocked.includes(s) || yazili(s)) continue;
+    if (a.custom?.includes(s)) alanHatasi(f, s, 'Kayıtlı şifre kabul edilmedi, yenisini yaz.');
+    else if (!ana) alanHatasi(f, s, `Şifre kabul edilmedi, ${SITE_NAMES[s]} şifreni yaz.`);
+  }
+}
+// Formdaki bilgi. Bu formdan daha önce kaydedilenler yeniden gönderilmez: sunucu yalnızca değişen siteye girer.
+// bekle: yanıtı beklenen siteler (yalnızca ekrandaki "sonuç bekleniyor" yazısı için).
+const girisHali = new WeakMap();   // form -> { email, password, sites, res, saved, ortam }
+function girisOku(f) {
+  const d = new FormData(f), h = girisHali.get(f), email = String(d.get('email') || '').trim().toLowerCase();
+  const devam = h?.saved && h.email === email, ozel = (f.dataset.ozel || '').split(' ').filter(Boolean);
+  const kayitli = devam || (!!email && email === f.dataset.hesap);
+  const yazilan = Object.fromEntries(SITE_ORDER.map(s => [s, d.get('site-' + s) || '']).filter(([, v]) => v)), sifre = d.get('password') || '';
+  const sites = Object.fromEntries(Object.entries(yazilan).filter(([s, v]) => !(devam && h.sites[s] === v && (h.res[s]?.ok || h.res[s]?.later))));
+  const password = devam && h.password === sifre ? '' : sifre;
+  const dogrudan = ['ubs', 'uzak', 'webmail', 'piazza'], secili = Object.keys(sites);
+  const bekle = !kayitli || (!password && !secili.length) ? dogrudan
+    : dogrudan.filter(s => sites[s] || (password && !yazilan[s] && !ozel.includes(s)));
+  return { email, password, sites, sifre, yazilan, kayitli, devam, bekle, remember: d.has('remember') ? d.get('remember') === 'on' : !f.elements.remember };
+}
+const adlar = l => l.map(s => SITE_NAMES[s]).join(', ').replace(/, ([^,]*)$/, ' ve $1');
+// Yanıtı forma işler. Şifresi kabul edilmeyen (ya da yazılan şifresi denenemeyen) site varsa ekranda kalınır: hatalar alanların
+// altına, özet düğmenin altına yazılır, ilk hatalı alana gidilir ve true döner.
+function girisIsle(f, g, j, not) {
+  const h = girisHali.get(f), res = { ...(g.devam ? h.res : {}), ...j.results };
+  // Ortam şifresi bu kez denenmediyse önceki sonucu geçerlidir
+  const ana = g.password || !g.devam ? !!j.ana : h.ana || !!j.ana, yeni = { ...g, password: ana ? null : g.sifre, sites: g.yazilan, res, ana, saved: !!j.saved || (g.devam && h.saved), ortam: j.ortam !== false || (g.devam && h.ortam) };
+  if (j.error) Object.assign(yeni, h ?? {});
+  girisHali.set(f, yeni);
+  hatalariSil(f);
+  if (j.saved) f.dataset.hesap = g.email;
+  const yaz = html => not.insertAdjacentHTML('beforeend', `<div class="giris-not" role="alert">${html}</div>`);
+  if (j.error) { yaz(`<p><b>${esc(j.error)}</b></p>`); return true; }
+  const red = SITE_ORDER.filter(s => res[s]?.rejected), kendi = red.filter(s => g.yazilan[s] || !ana);
+  const olmadi = SITE_ORDER.filter(s => res[s]?.error), kayitsiz = olmadi.filter(s => g.sites[s] && g.kayitli && !res[s].captcha);
+  if (ana) alanHatasi(f, null, g.sifre || !g.kayitli ? 'Bu şifre kabul edilmedi, yenisini yaz.' : 'Kayıtlı şifre kabul edilmedi, yenisini yaz.');
+  for (const s of kendi) alanHatasi(f, s, g.yazilan[s] ? 'Bu şifre kabul edilmedi, yenisini yaz.' : `Ortam şifren burada kabul edilmedi, ${SITE_NAMES[s]} şifreni yaz.`);
+  for (const s of olmadi) if (g.yazilan[s]) alanHatasi(f, s, res[s].error + '.', false);
+  if (!red.length && !kayitsiz.length && yeni.saved) return false;
+  const girilen = SITE_ORDER.filter(s => res[s]?.ok), bolum = f.querySelector('details.site-pw > summary').textContent;
+  yaz((ana ? `<p><b>Şifre kabul edilmedi.</b> E-postanı denetle, şifreni yeniden yaz ve Giriş yap'a bas. Şifresi farklı olan siteyi "${esc(bolum)}" bölümüne yaz.</p>` : '')
+    + (kendi.length ? `<p><b>${esc(adlar(kendi))}: şifre kabul edilmedi.</b> ${kendi.length > 1 ? 'Bu sitelerin şifrelerini' : 'Bu sitenin şifresini'} yukarıya yaz, yeniden Giriş yap'a bas${yeni.saved ? ' ya da şimdilik atla' : ''}.</p>` : '')
+    + (olmadi.length ? `<p><b>${esc(adlar(olmadi))}: girilemedi.</b> ${esc([...new Set(olmadi.map(s => res[s].error))].join('. '))}. Bu bir şifre hatası değil${!yeni.saved || kayitsiz.length ? '; şifre kaydedilmedi, biraz sonra yeniden dene' : ''}.</p>` : '')
+    + (girilen.length ? `<p class="muted">Giriş yapılanlar: ${esc(adlar(girilen))}.</p>` : '')
+    + (yeni.saved ? `<a class="btn" data-giris-devam href="#/anasayfa">Yine de devam et</a>` : ''));
+  const ilk = f.querySelector('[aria-invalid]') || f.querySelector('.pw-hata')?.previousElementSibling.querySelector('input');
+  ilk?.scrollIntoView({ block: 'center' });
+  ilk?.focus({ preventScroll: true });
+  return true;
+}
+
+// Oturumlar tablosu. Oturum = siteye şu an girilmiş mi; Kayıtlı şifre = site bu şifreyi kabul ediyor mu.
+function sessionsSection(a, st) {
   const pill = (cls, t) => `<span class="pill ${cls}">${t}</span>`;
   const rows = SITE_ORDER.filter(s => s in a.sessions).map(site => {
     const alive = a.sessions[site], x = st.sessions[site] || {}, blocked = a.blocked.includes(site);
-    const durum = resultText(site) || (alive === null ? pill('gray', '…') : alive ? pill('ok', 'açık')
-      : blocked ? pill('gray', 'kapalı')
+    const hata = lastLogin?.results?.[site]?.error;
+    const durum = (alive === null ? pill('gray', '…') : alive && blocked ? '<span class="pill gray" title="Önceki girişin oturumu henüz kapanmadı; kapanınca yeni şifre gerekir">eski oturum</span>' : alive ? pill('ok', 'açık')
+      : blocked ? pill('gray', 'kapalı') : hata ? `<span class="pill warn" title="${esc(hata)}">girilemedi</span>`
       : a.email && a.direct?.includes(site) && !x.loggedOut ? pill('gray', 'açınca girilir') : loginButton('Giriş', site, true));
-    const sifre = !a.email ? pill('gray', 'kayıtlı değil') : blocked || lastLogin?.results?.[site]?.rejected ? `<a class="pill bad" href="#/hesap/${site}" title="Site bu şifreyi kabul etmedi, yeniden yaz">geçersiz</a>`
+    const sifre = !a.email ? pill('gray', 'yok') : blocked ? `<a class="pill bad" href="#/hesap/${site}" title="Yeni şifreyi yaz">geçersiz</a>`
       : a.sifreOk?.includes(site) ? pill('ok', 'geçerli') : pill('gray', 'denenmedi');
     const sil = x.cookies && !x.loggedOut ? `<button type="button" class="btn sm" data-logout="${esc(site)}" aria-label="${esc(SITE_NAMES[site])} oturumunu sil"><span class="uzun-ad">Oturumu sil</span><span class="kisa-ad">Sil</span></button>` : '';
     return `<tr><td><b>${esc(SITE_NAMES[site])}</b></td><td>${durum}</td><td>${sifre}</td><td class="r">${sil}</td></tr>`;
   }).join('');
   return `<h2>Oturumlar</h2><div class="card sec" id="acct-sessions">
-    <table class="t sess"><thead><tr><th>Site</th><th>Durum</th><th>Şifre</th><td></td></tr></thead><tbody>${rows}</tbody></table>
+    <table class="t sess"><thead><tr><th>Site</th><th>Oturum</th><th>Kayıtlı şifre</th><td></td></tr></thead><tbody>${rows}</tbody></table>
     <label class="check"><input type="checkbox" data-sec="keepAlive"${st.keepAlive ? ' checked' : ''}><span>Oturumları açık tut
       <span class="muted small set-d">Arka planda düzenli sorgu gönderilir. Bildirimler için gereklidir.</span></span></label>
     <div class="set-act"><button type="button" class="btn danger" data-logout="all">Tüm oturumları sil</button>
       <span class="muted small">Cihazdaki oturum verilerini ve çerezleri siler.</span></div></div>`;
 }
 
-const loggedAny = j => Object.values(j.results || {}).some(x => x.ok);
-const rejectedAny = j => Object.values(j.results || {}).some(x => x.rejected);
-const loginError = j => j.error || (rejectedAny(j) ? 'E-posta ya da şifre kabul edilmedi. Şifresi farklı olan site varsa aşağıdaki bölüme yaz.'
-  : 'Okulun sitelerine ulaşılamadı. Bilgilerin kaydedilmedi; internetini denetleyip yeniden dene.');
 // Giriş kabul edildi: önceki ekranların bellekteki verisi atılır (başka bir öğrenci girmiş olabilir), ders planı arka planda hazırlanır
-function loggedInNow(j) {
+function loggedInNow() {
   hasAccount = true;
   for (const k of Object.keys(homeData)) delete homeData[k];
   planData = null;
   acctAlive = {};
   store('plan-hazir', 0);
   setTimeout(preparePlan, 10_000);
-  const no = SITE_ORDER.filter(s => j.results?.[s]?.rejected).map(s => SITE_NAMES[s]);
-  if (no.length) toast(`${no.join(', ')} bu şifreyi kabul etmedi. Şifresi farklıysa Hesap ve Ayarlar > Siteye özel şifreler bölümüne yaz.`);
 }
 
+// Giriş isteği; yanıt gelmezse { error }
+async function girisIste(g, ek = {}) {
+  const r = await post('/api/account/login', { email: g.email, password: g.password, sites: g.sites, remember: g.remember, ...ek }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' };
+  return r && !r.ok && !j.error ? { error: 'Giriş tamamlanmadı, yeniden dene' } : j;
+}
 async function submitAccount(f) {
-  const btn = f.querySelector('button[type=submit]');
+  const btn = f.querySelector('button[type=submit]'), g = girisOku(f);
   btn.disabled = true;
   btn.textContent = 'Giriş yapılıyor…';
-  const d = new FormData(f);
-  const sites = Object.fromEntries(SITE_ORDER.map(s => [s, d.get('site-' + s) || '']).filter(([, v]) => v));
-  f.querySelector('.acct-err')?.remove();
-  const r = await post('/api/account/login', { email: d.get('email'), password: d.get('password') || '', sites, remember: d.get('remember') === 'on' }).catch(() => null);
-  const j = r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' };
-  if (!r?.ok || !loggedAny(j)) {
-    btn.disabled = false;
-    btn.textContent = 'Giriş yap';
-    f.insertAdjacentHTML('beforeend', `<p class="acct-err small bad" role="alert">${esc(loginError(j))}</p>`);
-    if (!r?.ok) return;
-    if (rejectedAny(j)) f.querySelector('details.site-pw').open = true;
-    lastLogin = j;
+  f.dataset.hata = '1';                            // sessiz yenileme formu ve altındaki sonucu silmesin
+  hatalariSil(f);
+  if (g.bekle.length) f.insertAdjacentHTML('beforeend', `<p class="giris-not small muted" role="status">${esc(adlar(g.bekle))}: sonuç bekleniyor…</p>`);
+  const j = await girisIste(g);
+  if (j.results) lastLogin = { results: { ...lastLogin?.results, ...j.results } };
+  if (j.saved) loggedInNow();
+  if (!f.isConnected) return;                      // bu arada başka sayfaya geçildi
+  btn.disabled = false;
+  btn.textContent = 'Giriş yap';
+  if (girisIsle(f, g, j, f)) {
+    // Kabul edilenler kayıtlı: alanları boşalır. Oturumlar tablosu yenilenir, form ve hatalar yerinde kalır.
+    const bosalt = inp => { if (!inp || inp.hasAttribute('aria-describedby')) return; inp.value = ''; inp.placeholder = PW_KAYITLI; inp.required = false; };
+    const [a, st] = await Promise.all([api('account?fast=1'), api('status')]).catch(() => []);
+    if (!a?.email || !f.isConnected) return;
+    f.dataset.ozel = (a.custom || []).join(' ');
+    if (j.saved) for (const s of a.custom || []) bosalt(f.elements['site-' + s]);
+    if (j.saved && a.anaVar !== false) bosalt(f.elements.password);
+    kayitliHatalar(f, a);
+    // Yanlış yazılan yeni şifre kaydedilmedi; tablodaki "geçerli" kayıtlı olanındır
+    if (Object.entries(j.results || {}).some(([s, x]) => x.rejected && !a.blocked.includes(s))) f.querySelector('div.giris-not')?.insertAdjacentHTML('beforeend', '<p class="muted">Kayıtlı eski şifren değişmedi.</p>');
+    const t = document.createElement('template');
+    t.innerHTML = sessionsSection(a, st);
+    document.querySelector('#acct-sessions tbody')?.replaceWith(t.content.querySelector('tbody'));
     return;
   }
-  lastLogin = j;
-  loggedInNow(j);
+  const ortam = girisHali.get(f).ortam;
+  delete f.dataset.hata;
   // Hesap'ta kalınır: Oturumlar tablosunda her sitenin durumu ve sonucu görünür.
   await render();
+  // Daha önce reddedilmiş başka bir site hâlâ şifre bekliyorsa ekranda kalınır
+  if (document.querySelector('#acct .pw-hata')) return;
   document.getElementById('acct-sessions')?.scrollIntoView({ block: 'center' });
   // Sonuçlar görünür görünmez 3 saniyelik sayaç başlar, sonra Ana Sayfa açılır (kullanıcı bu arada başka sayfaya geçtiyse geçilmez).
   // Ortam yalnızca tarayıcı penceresiyle girilir: pencere aynı anda kendiliğinden açılır, giriş arka planda tamamlanır.
+  // Yalnızca başka bir sitenin şifresi değiştiyse Ortam'a dokunulmaz.
   homeCountdown(3);
-  const b = document.querySelector('#acct-sessions [data-login="ortam"]');
+  const b = ortam && document.querySelector('#acct-sessions [data-login="ortam"]');
   if (b) doLogin(b, { stay: true });
 }
 function homeCountdown(n) {
@@ -4762,7 +4856,7 @@ const subnav = ({ group, sub }) => group.list ? (sub ? `<a class="btn wc-back su
 
 // Sessiz yenileme kullanıcının yazdığı alanı silmesin: alan bırakılınca çizilir; Hesap'ta yazılmış şifre varsa hiç çizilmez
 const typingIn = () => { const a = document.activeElement; return $view.contains(a) && a.matches('textarea, select, input:not([type=checkbox]):not([type=radio])'); };
-const typedAcct = () => [...$view.querySelectorAll('#acct input[type=email], #acct input[type=password]')].some(i => i.value !== i.defaultValue);
+const typedAcct = () => [...$view.querySelectorAll('#acct input[type=email], #acct input[type=password]')].some(i => i.value !== i.defaultValue) || !!$view.querySelector('#acct[data-hata]');
 const pageTitle = r => r.group.items?.find(i => i[0] === r.sub)?.[1] || r.group.label;
 let seq = 0;
 let lastHtml = '';
@@ -5119,6 +5213,7 @@ const wcMark = '<span class="wc-mark" aria-hidden="true"><i></i><i></i><i></i></
 function loginBack() {
   document.getElementById('agree')?.remove();
   if (!document.getElementById('lock')) document.body.classList.remove('locked');
+  if (hasAccount) { location.hash = loginReturn || '#/anasayfa'; loginReturn = null; return; }   // bir kısım siteye girildi, form açıktı
   if (isGuest() && welcomeStep !== 3) {
     const to = loginReturn || '#/ekstra';
     loginReturn = null;
@@ -5178,6 +5273,7 @@ const loginScreen = step => `<section class="lg">
   </div></section>`;
 function renderWelcome() {
   const phone = !!window.Native;
+  if (/^#\/giris/.test(location.hash) && document.querySelector('#ilk-giris[data-hata]')) return;   // giriş sürüyor ya da hataları görünüyor: form silinmez
   if (/^#\/giris/.test(location.hash)) { welcomeStep = 2; checkAgreement(true); }   // giriş seçilince kullanım koşulları sorulur
   else if (welcomeStep === 2) welcomeStep = 1;
   document.body.classList.add('welcome');
@@ -5217,46 +5313,73 @@ $view.addEventListener('submit', async e => {
   if (e.target.id !== 'ilk-giris') return;
   e.preventDefault();
   const f = e.target, btn = f.querySelector('button[type=submit]'), out = document.getElementById('ig-out');
-  const phone = !!window.Native;
-  const d = new FormData(f);
+  const phone = !!window.Native, g = girisOku(f), once = girisHali.get(f);
   const onScreen = () => /^#\/(giris|hos-geldin)/.test(location.hash);
   const here = () => onScreen() && document.body.contains(out);
   // Her sitenin durumu satır satır görünür: önce "giriş yapılıyor", yanıt gelince sonuç
-  const pill = (cls, text) => `<span class="pill ${cls}">${esc(text)}</span>`;
-  const show = (lines, note = '') => { if (here()) out.innerHTML = note + `<ul class="ig-res">${SITE_ORDER.map(s => `<li><b>${esc(SITE_NAMES[s])}</b>${lines(s) || ''}</li>`).join('')}</ul>`; };
-  const ortamWait = phone ? 'giriş sayfası açılacak' : 'giriş penceresi açılacak';
-  btn.disabled = true;
-  btn.innerHTML = icon('loader', 'spin') + 'Bütün sitelere giriş yapılıyor…';
-  show(s => (s === 'ortam' ? pill('gray', ortamWait) : s === 'uzakydb' ? pill('gray', 'açınca girilir') : pill('gray', 'giriş yapılıyor…')));
-  const sites = Object.fromEntries(SITE_ORDER.map(s => [s, d.get('site-' + s) || '']).filter(([, v]) => v));
-  const r = await post('/api/account/login', { email: d.get('email'), password: d.get('password'), sites, remember: phone || d.get('remember') === 'on', ortam: true }).catch(() => null);
-  const j = r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' };
-  const res = j.results || {};
-  const line = s => (res[s] ? (res[s].ok ? pill('ok', 'girildi') : res[s].later ? pill('gray', 'açınca girilir') : res[s].rejected ? pill('bad', 'şifre kabul edilmedi') : pill('warn', res[s].error || 'girilemedi')) : '');
-  if (!r?.ok || !loggedAny(j)) {
-    if (rejectedAny(j)) f.querySelector('details.site-pw')?.setAttribute('open', '');
-    btn.disabled = false;
-    btn.innerHTML = (phone ? '' : icon('login')) + 'Giriş yap';
-    const note = `<p class="small bad">${esc(loginError(j))}</p>`;
-    if (!r?.ok) { if (here()) out.innerHTML = note; } else show(s => line(s) || (s === 'ortam' ? pill('gray', 'denenmedi') : ''), note);
+  const pill = (cls, text, title = '') => `<span class="pill ${cls}"${title ? ` title="${esc(title)}"` : ''}>${esc(text)}</span>`;
+  let res = g.devam ? once.res : {}, bekle = g.bekle, not = '';
+  const satir = s => {
+    if (s === 'ortam') return f._ortam === 'acik' ? pill('info', phone ? 'giriş sayfası açıldı' : 'giriş penceresi açıldı') : f._ortam === 'girildi' ? pill('ok', 'girildi')
+      : f._ortam === 'olmadi' ? pill('warn', 'girilmedi') : bekle.length ? pill('gray', phone ? 'giriş sayfası açılacak' : 'giriş penceresi açılacak') : pill('gray', 'denenmedi');
+    const x = res[s];
+    return bekle.includes(s) ? pill('gray', 'giriş yapılıyor…') : s === 'uzakydb' || x?.later ? pill('gray', 'açınca girilir') : !x ? ''
+      : x.ok ? pill('ok', 'girildi') : x.rejected ? pill('bad', 'şifre kabul edilmedi') : pill('warn', 'girilemedi', x.error);
+  };
+  const liste = () => `<ul class="ig-res">${SITE_ORDER.map(s => `<li><b>${esc(SITE_NAMES[s])}</b>${satir(s)}</li>`).join('')}</ul>`;
+  const goster = () => { if (here()) out.innerHTML = not + liste(); };
+  const tazele = () => { if (here()) { const u = out.querySelector('.ig-res'); if (u) u.outerHTML = liste(); } };
+  const dugme = (metin = null) => { btn.disabled = !!metin; btn.innerHTML = metin ? icon('loader', 'spin') + metin : (phone ? '' : icon('login')) + 'Giriş yap'; };
+  f.dataset.hata = '1';                            // ekran yeniden çizilirse form silinmesin
+  hatalariSil(f);
+  dugme(bekle.length === 4 ? 'Bütün sitelere giriş yapılıyor…' : 'Giriş yapılıyor…');
+  goster();
+  const j = await girisIste(g, { remember: phone || g.remember, ortam: true });
+  bekle = [];
+  res = { ...res, ...j.results };
+  if (j.saved) {
+    lastLogin = { results: res };
+    loggedInNow();
+    store('ilk-giris', true);
+    store('misafir', false);
+    setTimeout(maybeAskNotif, 2500);
+  }
+  const dest = loginReturn || '#/anasayfa';
+  // Ortam yalnızca sitenin kendi giriş sayfasıyla girilir: sayfa açılır, bilgiler doldurulur (doğrulama sorusu çıkarsa sen yanıtlarsın)
+  const ortamGir = () => {
+    f._ortam = 'acik';
+    return (f._ortamIs = post('/api/login?site=ortam').catch(() => null).then(o => {
+      f._ortam = o?.ok ? 'girildi' : 'olmadi';
+      if (onScreen()) tazele();
+      // Kullanıcı beklemeden devam ettiyse: Ortam girişi bitince açık ekran yenilenir (Ana Sayfa kartları Ortam verisini alır)
+      else if (o?.ok) render(!/^#\/?(anasayfa)?$/.test(location.hash));
+    }));
+  };
+  if (j.saved && j.ortam !== false && f._ortam !== 'girildi' && f._ortam !== 'acik') ortamGir();
+  if (here()) out.innerHTML = '';
+  dugme();
+  if (!here()) return;
+  if (girisIsle(f, g, j, out)) {
+    if (j.results) out.insertAdjacentHTML('beforeend', liste());
+    out.querySelector('[data-giris-devam]')?.setAttribute('href', dest);
     return;
   }
-  lastLogin = j;
-  loggedInNow(j);
-  store('ilk-giris', true);
-  store('misafir', false);
-  setTimeout(maybeAskNotif, 2500);
-  const dest = loginReturn || '#/anasayfa';
-  loginReturn = null;
-  // Ortam yalnızca sitenin kendi giriş sayfasıyla girilir: sayfa açılır, bilgiler doldurulur (doğrulama sorusu çıkarsa sen yanıtlarsın)
-  btn.innerHTML = icon('loader', 'spin') + 'Ortam\'a giriliyor…';
-  show(s => line(s) || (s === 'ortam' ? pill('info', phone ? 'giriş sayfası açıldı' : 'giriş penceresi açıldı') : ''),
-    phone ? '' : `<p class="small muted ig-note">Ortam'ın giriş penceresi açıldı, bilgilerin dolduruluyor; doğrulama sorusu çıkarsa sen yanıtlarsın. <a href="${esc(dest)}">Beklemeden devam et</a></p>`);
-  const o = await post('/api/login?site=ortam').catch(() => null);
-  if (!o?.ok) toast('Ortam girişi tamamlanmadı. Ortam ekranlarındaki "Giriş yap" düğmesiyle yeniden deneyebilirsin.');
-  if (onScreen()) { location.hash = dest; return; }
-  // Kullanıcı beklemeden devam ettiyse: Ortam girişi bitince açık ekran yenilenir (Ana Sayfa kartları Ortam verisini alır)
-  if (o?.ok) render(!/^#\/?(anasayfa)?$/.test(location.hash));
+  const bitir = async () => {
+    if (f._ortam === 'acik') {
+      dugme('Ortam\'a giriliyor…');
+      not = phone ? '' : `<p class="small muted ig-note">Ortam'ın giriş penceresi açıldı, bilgilerin dolduruluyor; doğrulama sorusu çıkarsa sen yanıtlarsın. <a href="${esc(dest)}">Beklemeden devam et</a></p>`;
+      goster();
+      await f._ortamIs;
+      dugme();
+    }
+    if (!here()) return;
+    if (f._ortam !== 'olmadi') { loginReturn = null; location.hash = dest; return; }
+    not = `<div class="giris-not" role="alert"><p><b>Ortam girişi tamamlanmadı.</b> Şifren Ortam'da farklıysa açılan sayfaya elle yaz.</p>
+      <div class="row"><button type="button" class="btn" data-ortam-yeniden>Ortam'ı yeniden dene</button> <a class="btn" href="${esc(dest)}">Yine de devam et</a></div></div>`;
+    goster();
+    out.querySelector('[data-ortam-yeniden]').onclick = () => { ortamGir(); bitir(); };
+  };
+  return bitir();
 });
 async function firstRun() {
   const a = await fetch('/api/account?fast=1').then(r => (r.ok ? r.json() : null)).catch(() => null);
