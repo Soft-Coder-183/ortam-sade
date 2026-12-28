@@ -10,6 +10,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 ## Komutlar
 - Kurulum: `npm install` · Geliştirme: `npm run dev` (server/ değişince yeniden başlar) · `npm start`
 - **Derleme (hepsi):** `powershell -ExecutionPolicy Bypass -File .\build.ps1` → `dist\` (kurulum exe, zip, APK). Ayrıntı: `BUILD.md`
+- **Telefonda deneme:** `powershell -ExecutionPolicy Bypass -File .\telefon.ps1` (derler, kabloyla bağlı telefona kurar, açar)
 - Parça parça: `npm run paketle` (zip + exe) · Inno Setup için PowerShell'de
   `& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /Q "/DSurum=X.Y.Z" kurulum\OrtamSade.iss` ·
   `npm run mobil` + `mobile/android` içinde `gradlew :app:assembleGithubRelease` (Play paketi: `:app:bundlePlayRelease`;
@@ -39,7 +40,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
   `rezervasyon`), oturum (`session.mjs`, `autologin.mjs`, `browser.mjs`), `notify.mjs`, `update.mjs`; `server.mjs` Windows HTTP sarmalı
 - `server/ara.mjs` + `public/arama.js`: uygulama içi arama; `server/arsiv.mjs`: Ders Arşivi (HANDOVER > Arama, Ders Arşivi, Uzak). Yeni ayar ya da sayfa eklenince
   `app.js`'teki `AYARLAR` / `SAYFA_K` listesine de ekle, yoksa aramada çıkmaz
-- `public/takvim.js` + `takvim-veri.js`: deneysel gelişmiş takvim ve `.ics`
+- `public/takvim.js` + `takvim-veri.js`: deneysel gelişmiş takvim ve `.ics` · `public/piazza-yaz.js`: Piazza'ya yazma, beğeni, kendiliğinden tazeleme
 - `server/plan.mjs` + `server/dersler.mjs`: ders planı ve ders veri seti; `server/ders-gecmisi.mjs`, `ders-katki.mjs`: Ders Bilgisi
 - `public/`: tek sayfalık arayüz; `app.js` tek dosyadır (üst düzey adlar çakışabilir, yeni ad eklemeden önce arat), `style.css`
 - `mobile/`: Android (`core.mjs`, `shim/`, `metinler.mjs` = telefona özgü metin değişimleri, `android/` Kotlin projesi)
@@ -59,7 +60,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 
 ## Kurallar
 - `local.txt` asla okunmaz. Şifre hiçbir forma yazılmaz; CAPTCHA/doğrulama çözülmez ya da atlatılmaz (kodu kullanıcı yazar).
-- Testte gerçek giriş, e-posta gönderme/silme, form/başvuru, rezervasyon yok; gerekiyorsa önce sor.
+- Testte gerçek giriş, e-posta gönderme/silme, form/başvuru, rezervasyon, Piazza gönderisi/beğenisi yok; gerekiyorsa önce sor.
 - Kişisel bilgiler (TC, adres, telefon) uygulamada gösterilir; testte değerleri yazdırma, ekran görüntüsüne ve commit'e koyma.
 - UZAKYDB'ye yalnızca kullanıcı ekranını açınca girilir (`SITES.uzakydb.onDemand`; her giriş "New sign in" e-postası doğurur);
   arka plan işi ya da Ana Sayfa kartı UZAKYDB'ye giriş yaptırmamalı.

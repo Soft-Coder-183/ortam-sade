@@ -24,6 +24,7 @@ System changes, all announced and reversible: the installer installs per user (n
 optional desktop shortcuts, an optional start-at-login entry (a checkbox in the installer) and registers the `ortamsade:` link
 type under the current user. When updating from a version released under the old name "Ortam Sade" (before 1.11.0), the
 installer removes only the app's own old-named shortcuts. The uninstaller removes all of these and asks before deleting the user's saved data. The portable zip version installs
-nothing; it only registers the `ortamsade:` link type for the current user when first started. Downloaded files are written only
+nothing; it only registers the `ortamsade:` link type for the current user when first started. Piazza posts, comments and likes are sent to Piazza only when the user presses the button;
+unsent drafts stay on the device. Downloaded files are written only
 when the user asks: to the user's Downloads folder (a bulk Piazza or course archive download "to a folder" creates a new subfolder there and opens it
 in Explorer).

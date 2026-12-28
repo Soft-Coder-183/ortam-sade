@@ -24,13 +24,22 @@ async function api(method, params = {}) {
 let networks = [];                        // son user.status'taki sınıflar (kaynak sayfası adresi, klasörler, izinler için)
 let benim = null, benimOturum = null;     // kullanıcının Piazza kimliği (beğenisi var mı?) ve bilginin alındığı oturum
 
+// Piazza takvim yılını yazar: "Güz 2026" → "2026-2027 Güz", "Bahar 2026" ve "Yaz 2026" → "2025-2026 …". Tanınmayan ad olduğu gibi kalır.
+const MEVSIM = { 'güz': 'Güz', fall: 'Güz', bahar: 'Bahar', spring: 'Bahar', yaz: 'Yaz', summer: 'Yaz' };
+export const donemAdi = t => {
+  const m = /^(\S+)\s+(\d{4})$/.exec(txt(t)), ad = m && MEVSIM[m[1].toLocaleLowerCase('tr')];
+  if (!ad) return t;
+  const y = +m[2] - (ad === 'Güz' ? 0 : 1);
+  return `${y}-${y + 1} ${ad}`;
+};
+
 // Kullanıcının sınıfları ve her sınıftaki yeni gönderi sayısı (tek istek).
 export async function classes() {
   const s = await api('user.status');
   networks = s.networks ?? [];
   benim = s.id ?? null; benimOturum = cookie(SITE, 'session_id') || null;
   return networks.map(n => ({
-    id: n.id, name: n.name, code: n.course_number, term: n.term, active: n.status === 'active',
+    id: n.id, name: n.name, code: n.course_number, term: donemAdi(n.term), active: n.status === 'active',
     fresh: s.new_questions?.[n.id] ?? 0,
     sections: (n.config?.resource_sections ?? []).map(x => ({ name: x.name, title: x.title })),
   }));

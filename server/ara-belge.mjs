@@ -32,7 +32,7 @@ const moodleIcerik = (site, d, q) => {
 };
 const OKU = {
   derslerim: d => d.courses.map(c => benim(`${c.code} ${c.name}`, 'Derslerim', `#/donem/derslerim/${e(c.key)}`, { oncelik: 6 })),
-  notlar: d => d.liste.flatMap(t => t.courses.map(c => benim(`${c.code} ${c.name}`, `Not Görüntüleme · ${t.term}${c.grade ? ' · ' + c.grade : ''}`, '#/profil/notlar', { k: 'not harf notu ' + (c.grade || '') }))),
+  notlar: d => d.liste.flatMap(t => t.courses.map(c => benim(`${c.code} ${c.name}`, `Not Görüntüleme · ${String(t.term).replace(/^(\d{4}) /, (_, y) => `${y}-${+y + 1} `)}${c.grade ? ' · ' + c.grade : ''}`, '#/profil/notlar', { k: 'not harf notu ' + (c.grade || '') }))),
   mufredat: d => (d.terms ?? []).flatMap(t => t.courses.map(c => benim(`${c.code} ${c.name}`, `Müfredat · ${t.term}${c.status ? ' · ' + c.status : ''}`, '#/profil/mufredat', { k: 'mufredat', oncelik: -1 }))),
   exams: d => [...(d.exams ?? []).map(x => [d.active?.label ?? 'Sınav', x]), ...(d.gecmis ?? []).flatMap(g => g.exams.map(x => [`${g.ad} ${g.label}`, x]))].map(([ne, x]) => ({ g: 'sinav', t: `${x.code} ${x.name}`, a: [ne, x.dateText, x.start && `${x.start}–${x.end}`, x.room].filter(Boolean).join(' · '), k: 'sinav vize final takvim', h: '#/sinav', oncelik: 3 })),
   schedule: d => { const m = new Map(); for (const s of d.slots ?? []) (s.cells ?? []).forEach((c, i) => { if (c && !m.has(c.code)) m.set(c.code, benim(`${c.code} ${c.name}`, `Ders Programım · ${d.days[i]} ${s.time.split(' - ')[0]} · ${c.room} · ${c.instructor}`, '#/donem/program', { k: 'program saat derslik' })); }); return [...m.values()]; },

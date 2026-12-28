@@ -144,3 +144,9 @@ test('beğeni: gönderi ve yorumda tag_good, yanıtta tag_endorse; yazınca gön
   assert.equal(giden('content.get').length, once + 1);
   assert.equal(r.headers['X-Cached-At'], undefined);
 });
+
+test('sınıfın dönem adında öğretim yılı açık yazar', async () => {
+  const { donemAdi } = await import('../server/piazza.mjs');
+  assert.deepEqual(['Güz 2026', 'Fall 2026', 'Bahar 2026', 'Summer 2026', 'Spring 2027', 'Other', undefined].map(donemAdi),
+    ['2026-2027 Güz', '2026-2027 Güz', '2025-2026 Bahar', '2025-2026 Yaz', '2026-2027 Bahar', 'Other', undefined]);
+});
