@@ -1500,8 +1500,18 @@ table.t.sess .btn { margin: 0; min-height: 30px; padding: 3px 10px; font-size: .
 .agree-box .btn.wc-back { align-self: stretch; margin: 0; }
 .btn.sub-back { margin: 0 0 12px; min-width: 0; }
 
-/* Siteye özel şifre kayıtlıysa alan noktalarla dolu görünür */
-input.pw-set::placeholder { color: var(--ink); opacity: 1; letter-spacing: .12em; }
+/* Giriş formlarında kabul edilmeyen şifre: alanın altında kalıcı açıklama, düğmenin altında özet */
+.pw-hata { margin: -6px 0 2px; color: var(--bad); font-size: .84rem; font-weight: 600; }
+.pw-hata.uyari { color: var(--warn); }
+.acct details.site-pw .pw-hata { margin: 4px 0 8px 120px; }
+@media (max-width: 800px) { .acct details.site-pw .pw-hata { margin-left: 0; } }
+.lg-form details.site-pw .pw-hata, .acct.wc-form details.site-pw .pw-hata { margin: 4px 0 8px; }
+#acct input[aria-invalid], #ilk-giris input[aria-invalid] { border-color: var(--bad); }
+.giris-not { font-size: .9rem; }
+.giris-not p { margin: 0 0 8px; }
+.giris-not b { color: var(--bad); }
+.giris-not .btn { margin: 0 0 8px; }
+div.giris-not { margin-bottom: 10px; padding: 12px 14px 6px; border: 1px solid var(--bad); border-radius: 10px; text-align: left; }
 .site-pw > p { margin: 0; }
 .lg-form details.site-pw, .wc-form details.site-pw { display: grid; gap: 8px; }
 .lg-form details.site-pw > summary, .wc-form details.site-pw > summary { cursor: pointer; font-weight: 600; font-size: .92rem; color: var(--accent); }

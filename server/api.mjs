@@ -271,7 +271,7 @@ const CHANGES_MAIL = new Set(['mark', 'move', 'delete', 'save-draft', 'send', 's
 async function accountStatus(fast = false) {
   const sessions = Object.fromEntries(await Promise.all(Object.keys(SITES).map(async s => [s, knownAlive(s) ?? (fast ? null : await isAlive(s).catch(() => false))])));
   if (sessions.ortam && credentials.get()) settings.setSifreOk('ortam', true);        // Ortam'a pencereden, kayıtlı şifreyle girilir
-  return { email: credentials.get()?.email ?? null, remembered: await credentials.remembered(), sessions, custom: Object.keys(credentials.get()?.sites ?? {}), ...autologin.status() };
+  return { email: credentials.get()?.email ?? null, remembered: await credentials.remembered(), sessions, anaVar: !!credentials.get()?.password, custom: Object.keys(credentials.get()?.sites ?? {}), ...autologin.status() };
 }
 
 // Arşiv okulun sitesinde değil, Google Drive'dadır: ağ hatasının metni ona göre
@@ -286,8 +286,9 @@ const acilanKodlar = () => (acilanMemo ??= new Set(program.get().courses.map(c =
 export const hooks = { shutdown: () => {} };
 
 // Giriş penceresinde kullanıcı bilgilerini kendisi yazdıysa: kayıtlı bilgi yoksa bunlarla diğer bütün sitelere de girilir
-// (Hesap'taki tek girişle aynı); başka şifre yazdıysa yalnızca o siteye özel şifre olarak saklanır.
-const fillOf = (c, site) => (c ? { user: SITES[site].user === 'local' ? c.email.split('@')[0] : c.email, password: credentials.passwordFor(c, site) } : null);
+// (Hesap'taki tek girişle aynı); başka şifre yazdıysa yalnızca o siteye özel şifre olarak saklanır. Öbür sitelerde yalnızca
+// Ortam penceresine yazılan şifre denenir.
+const fillOf = (c, site) => (c && credentials.passwordFor(c, site) ? { user: SITES[site].user === 'local' ? c.email.split('@')[0] : c.email, password: credentials.passwordFor(c, site) } : null);
 // İlk girişte diğer siteler sürerken açılan Ortam penceresi: { email, at, sonuc }. Arayüzün ardından gelen /api/login isteği bunu bekler.
 let erkenOrtam = null;
 async function adoptTyped(site, r) {
@@ -296,9 +297,16 @@ async function adoptTyped(site, r) {
   if (!typed?.password || !/^[^@\s]+@etu\.edu\.tr$/i.test(email)) return;
   const saved = credentials.get();
   if (saved?.email === email) {
+    autologin.engeliKaldir(site);
     if (credentials.passwordFor(saved, site) === typed.password) return;
+    if (site === 'ortam' && !saved.password) {                  // Ortam şifresi ilk kez burada öğrenildi: öbür sitelerde de denenir
+      const r = await autologin.loginAll({ ...saved, password: typed.password }, await credentials.remembered(), null, []).catch(() => null);
+      for (const [s, x] of Object.entries(r?.results ?? {})) if (x.ok) signedIn(s);
+      if (credentials.passwordFor(credentials.get(), 'ortam') === typed.password) return;
+    }
     return credentials.save({ ...saved, sites: { ...saved.sites, [site]: typed.password } }, await credentials.remembered());
   }
+  if (site !== 'ortam') return;
   const all = await autologin.loginAll({ email, password: typed.password, sites: {} }, true).catch(() => null);
   if (all?.saved) await claimOwner(email, { ...all.results, [site]: { ok: true } });
   for (const [s, x] of Object.entries(all?.results ?? {})) if (x.ok) signedIn(s);
@@ -607,10 +615,10 @@ export async function handleApi(req) {
       // Şifre boş bırakılırsa (aynı e-posta için) kayıtlı şifre kullanılır; siteye özel şifreler yalnızca girilenlerle güncellenir.
       const saved = credentials.get()?.email === mail ? credentials.get() : null;
       const main = password || saved?.password;
-      if (!/^[^@\s]+@etu\.edu\.tr$/i.test(mail) || !main) return send(400, { error: 'E-posta (isim@etu.edu.tr) ve şifre gerekli' });
-      const merged = { ...(saved?.sites ?? {}) };
-      for (const [k, v] of Object.entries(sites || {})) if (SITES[k] && typeof v === 'string' && v) merged[k] = v;
-      const creds = { email: mail, password: main, sites: merged };
+      if (!/^[^@\s]+@etu\.edu\.tr$/i.test(mail) || !(main || saved)) return send(400, { error: 'E-posta (isim@etu.edu.tr) ve şifre gerekli' });
+      const merged = { ...(saved?.sites ?? {}) }, yazilan = [];
+      for (const [k, v] of Object.entries(sites || {})) if (SITES[k] && typeof v === 'string' && v) { merged[k] = v; yazilan.push(k); }
+      const creds = { email: mail, password: main || '', sites: merged };
       // Cihazda başka öğrencinin verisi varsa önce o temizlenir (claimOwner pencerenin çerezlerini de siler): pencere erken açılmaz
       const sahip = (await vault.read(OWNER_FILE).catch(() => null))?.email;
       erkenOrtam = null;
@@ -619,9 +627,9 @@ export async function handleApi(req) {
         sonuc.catch(() => {});
         erkenOrtam = { email: mail, at: Date.now(), sonuc };
       } : null;
-      const r = await autologin.loginAll(creds, remember !== false, ilk);
+      const r = await autologin.loginAll(creds, remember !== false, ilk, yazilan);
       if (r.saved) await claimOwner(mail, r.results);
-      if (r.saved && ortam === true && !erkenOrtam) ortamHazirla('ortam');
+      if (r.ortam && ortam === true && !erkenOrtam) ortamHazirla('ortam');
       for (const [site, x] of Object.entries(r.results)) if (x.ok) signedIn(site);
       if (r.results.webmail?.ok) notify.flushMail();          // girişten önce gönderilemeyen bildirim e-postaları
       return send(200, r);
@@ -629,7 +637,7 @@ export async function handleApi(req) {
   }
   // Ortam giriş sayfası arka planda hazırlanır (giriş formu ya da "Giriş yap" düğmesi göründüğünde)
   if (name === 'hazirla' && req.method === 'POST') { ortamHazirla('ortam'); return send(200, { ok: true }); }
-  if (name === 'account/forget' && req.method === 'POST') { await credentials.forget(); settings.set({ sifreOk: [] }); return send(200, { ok: true }); }
+  if (name === 'account/forget' && req.method === 'POST') { await credentials.forget(); settings.set({ sifreOk: [], sifreRed: [] }); return send(200, { ok: true }); }
 
   // Tek site girişi: kayıtlı bilgiyle doğrudan girilebiliyorsa pencere açılmaz; yoksa giriş penceresi açılır.
   if (name === 'login') {
@@ -645,7 +653,8 @@ export async function handleApi(req) {
     if (site === 'ortam') erkenOrtam = null;
     try {
       if (autologin.supports(site)) {
-        const r = await autologin.loginSite(site, c);
+        // Reddedilmiş kayıtlı şifre yeniden gönderilmez: kullanıcı yenisini yazar
+        const r = autologin.engelli(site, c) ? { ok: false, rejected: true } : await autologin.loginSite(site, c);
         // Site doğrulama kodu isterse kod çözülmez: okulun giriş sayfası pencerede açılır, bilgiler doldurulur, kodu kullanıcı girer.
         if (r.captcha) await adoptTyped(site, await login(site, fill));
         else if (!r.ok) return send(r.rejected ? 403 : 502, { error: r.rejected ? 'Şifre kabul edilmedi. Hesap sayfasından bilgilerinizi güncelleyin.' : r.error, rejected: !!r.rejected });

@@ -1,9 +1,11 @@
 // Tek giriş: kayıtlı e-posta/şifreyle sitelere doğrudan (HTTP formu üzerinden, pencere açmadan) giriş.
 // Her deneme geçici bir çerez kutusunda yapılır ve sitenin kendi "oturum açık mı" kontrolüyle doğrulanır;
 // yalnızca başarılıysa sitenin oturumunun yerine geçer (başarısız deneme mevcut oturumu bozmaz).
-// Hesap kilitlenmesin diye: şifresi reddedilen site, kullanıcı bilgileri yeniden girene kadar otomatik denenmez.
+// Hesap kilitlenmesin diye: şifresi reddedilen site, kullanıcı o şifreyi yeniden yazana kadar denenmez (ayarlarda sifreRed; uygulama
+// yeniden açılınca da geçerli). Reddedilen yeni şifre kaydedilmez, öncekinin kaydı bozulmaz.
 import * as cheerio from 'cheerio';
 import { SITES, rawFetch, newJar, commitJar, aliveState, markAlive, loggedIn, setRelogin } from './session.mjs';
+import { hataMetni } from './istemci.mjs';
 import * as credentials from './credentials.mjs';
 import * as settings from './settings.mjs';
 
@@ -65,7 +67,7 @@ const ADAPTERS = {
   },
 };
 
-const blocked = new Set();                // şifresi reddedilen siteler
+const blocked = site => settings.get().sifreRed.includes(site);   // şifresi reddedilen siteler
 const lastTry = new Map();                // site -> son otomatik deneme zamanı
 const pending = new Map();                // site -> devam eden giriş
 
@@ -74,13 +76,14 @@ export const supports = site => !!ADAPTERS[site];
 let afterLogin = () => {};
 export const setAfterLogin = fn => { afterLogin = fn; };
 
+const kimlik = (c, site) => [SITES[site].user === 'local' ? c.email.split('@')[0] : c.email, credentials.passwordFor(c, site)];
 // Sonuç: { ok: true } | { ok: false, rejected: true } (şifre kabul edilmedi) | { ok: false, error, captcha? }
 // Aynı siteye süren bir giriş varsa (ör. arka planda eski kayıtlı şifreyle yeniden giriş) ve bu çağrı başka bir şifre
 // taşıyorsa eskisinin sonucu kullanılmaz: o bitince yeni şifreyle denenir. Eskiden yeni şifre, eski denemenin
 // "şifre kabul edilmedi" sonucunu alıyordu.
 export function loginSite(site, creds) {
-  const user = SITES[site].user === 'local' ? creds.email.split('@')[0] : creds.email;
-  const password = credentials.passwordFor(creds, site);
+  const [user, password] = kimlik(creds, site);
+  if (!password) return Promise.resolve({ ok: false, rejected: true });
   const key = user + '\n' + password;
   const cur = pending.get(site);
   if (cur?.key === key) return cur.promise;
@@ -90,16 +93,21 @@ export function loginSite(site, creds) {
     try {
       await ADAPTERS[site](user, password, jar);
       const { state, status } = await aliveState(site, jar, { verify: true });
-      if (state === 'login') { blocked.add(site); settings.setSifreOk(site, false); return { ok: false, rejected: true }; }
+      if (state === 'login') {
+        // Reddedilen, kayıtlı şifrenin kendisiyse bir daha denenmez; yeni yazılan bir şifreyse kayıtlı olanın durumu değişmez
+        const c = credentials.get();
+        if (c && kimlik(c, site).join('\n') === key) { settings.setSifreOk(site, false); settings.setSifreRed(site, true); }
+        return { ok: false, rejected: true };
+      }
       if (state !== 'ok') return { ok: false, error: `${SITES[site].name} beklenmedik bir yanıt verdi (HTTP ${status}), sonra yeniden dene` };
       commitJar(site, jar);
       markAlive(site);                  // az önce doğrulandı: Hesap ekranı hemen "açık" gösterir
-      blocked.delete(site);
+      engeliKaldir(site);
       settings.setSifreOk(site, true);
       try { afterLogin(site); } catch {}
       return { ok: true };
     } catch (e) {
-      return { ok: false, error: e.message, ...(e.captcha ? { captcha: true } : {}) };
+      return { ok: false, error: hataMetni(e), ...(e.captcha ? { captcha: true } : {}) };
     }
   })().finally(() => { if (pending.get(site)?.promise === promise) pending.delete(site); });
   pending.set(site, { key, promise });
@@ -108,34 +116,79 @@ export function loginSite(site, creds) {
 
 const late = site => new Promise(r => setTimeout(r, LOGIN_WAIT, { ok: false, error: `${SITES[site].name} geç yanıt veriyor, açınca girilir` }).unref?.());
 
-// Giriş ekranından: doğrudan girilebilen tüm sitelere paralel giriş. Bilgiler en az bir sitede kabul edildiyse kaydedilir
-// (hiçbir siteye ulaşılamadıysa kaydedilmez: ekran "olmadı" derken uygulama kendini girilmiş sayıyordu).
+// Bir sitenin şifresi değişince (ya da pencereyle girilince) o siteye konan "deneme" engeli kalkar
+export const engeliKaldir = site => settings.setSifreRed(site, false);
+// Kayıtlı bilgiyle bu siteye girilmez: şifresi reddedildi ya da hiç şifresi yok. Kullanıcı yeni şifre yazınca açılır.
+export const engelli = (site, creds) => blocked(site) || !credentials.passwordFor(creds, site);
+
+// Giriş formundan: doğrudan girilebilen sitelere paralel giriş.
+// Ortam (ana) şifresi yalnızca özel şifresi olmayan sitelerde denenir; siteye özel şifre başka siteye gitmez.
+// yazilan: kullanıcının şu an şifresini yazdığı siteler. Kayıtlı hesapta yalnızca şifresi değişen (yoksa yazılan) sitelere girilir;
+//   hiçbir şey yazılmadıysa hepsi denenir, şifresi reddedilmiş olanlar atlanıp yine "rejected" döner. null: hepsi, atlamadan.
+// Kabul edilmeyen şifre kaydedilmez: eskisi varsa o kalır. Okula hiç ulaşılamadıysa da kaydedilmez.
 // Yalnızca kullanılınca girilen siteler (UZAKYDB) burada denenmez: sonuçta { later: true } görünür, ekranı açılınca girilir.
-// ilk: bir site şifreyi kabul edince bir kez çağrılır (Ortam penceresi yavaş siteleri beklemeden açılsın).
-export async function loginAll(creds, remember, ilk = null) {
-  blocked.clear();
-  settings.set({ sifreOk: [] });
-  const sites = Object.keys(ADAPTERS).filter(s => !SITES[s].onDemand);
-  const results = Object.fromEntries(await Promise.all(sites.map(async s => {
-    const r = await Promise.race([loginSite(s, creds), late(s)]);
-    if (r.ok && ilk) { const f = ilk; ilk = null; f(); }
-    return [s, r];
-  })));
-  const saved = sites.some(s => results[s].ok);
-  // Yalnızca açılınca girilen sitede daha önce "Oturumu sil" denmişse işaret kalkar, yoksa ekranı açılınca girilmez
-  for (const s of Object.keys(ADAPTERS)) if (SITES[s].onDemand) { results[s] = { ok: false, later: true }; if (saved) loggedIn(s); }
-  if (saved) await credentials.save(creds, remember);
-  return { saved, results };
+// ilk: Ortam'ın şifresini bir site kabul edince bir kez çağrılır (Ortam penceresi yavaş siteleri beklemeden açılsın).
+// Dönen: ana = Ortam şifresini hiçbir site kabul etmedi; ortam = Ortam'a da (penceresiyle) girilmeli.
+export async function loginAll(creds, remember, ilk = null, yazilan = null) {
+  const kayitli = credentials.get(), eski = kayitli?.email === creds.email ? kayitli : null;
+  const sifre = (c, s) => credentials.passwordFor(c, s) || '';
+  const degisen = Object.keys(SITES).filter(s => !eski || sifre(creds, s) !== sifre(eski, s));
+  const secili = !yazilan || !eski ? Object.keys(SITES) : degisen.length ? degisen : yazilan.length ? yazilan : null;
+  const siteler = secili ?? Object.keys(SITES);
+  const results = {}, dene = [];
+  for (const s of siteler) {
+    if (!ADAPTERS[s]) continue;
+    if (!sifre(creds, s) || (!secili && blocked(s))) results[s] = { ok: false, rejected: true };
+    else if (SITES[s].onDemand) results[s] = { ok: false, later: true };
+    else dene.push(s);
+  }
+  const ortamSifre = sifre(creds, 'ortam');
+  await Promise.all(dene.map(async s => {
+    const r = results[s] = await Promise.race([loginSite(s, creds), late(s)]);
+    if (r.ok && ilk && siteler.includes('ortam') && (creds.sites?.ortam || sifre(creds, s) === ortamSifre)) { const f = ilk; ilk = null; f(); }
+  }));
+  const ozel = s => !!creds.sites?.[s], anali = dene.filter(s => !ozel(s));
+  const girilen = dene.some(s => results[s].ok), anaOk = anali.some(s => results[s].ok);
+  const anaSite = siteler.filter(s => ADAPTERS[s] && !SITES[s].onDemand && !ozel(s));             // denenmeden atlananlar da içinde
+  const ana = !anaOk && (anali.some(s => results[s].rejected) || (anaSite.length > 0 && anaSite.every(s => results[s].rejected)));
+  // Denenmeyen siteye (UZAKYDB, Ortam) yazılan şifre, kayıtlı hesapta olduğu gibi saklanır: ekranı açılınca denenir.
+  // Doğrulama kodu istenen sitede de öyle: pencere açılınca şifre doldurulur
+  const saved = girilen || (!!eski && degisen.some(s => (ozel(s) || !anali.length) && (!dene.includes(s) || results[s].captcha)));
+  if (saved) {
+    const sites = {};
+    for (const s of Object.keys(creds.sites ?? {})) {
+      const r = dene.includes(s) ? results[s] : null;
+      const v = !r || r.ok || r.captcha || (!eski && !r.rejected) ? creds.sites[s] : eski?.sites?.[s];
+      if (v) sites[s] = v;
+    }
+    const password = ana || (eski && anali.length && !anaOk) ? eski?.password ?? '' : creds.password;
+    const yeni = { email: creds.email, password, sites };
+    if (!eski) settings.set({ sifreOk: [], sifreRed: [] });
+    await credentials.save(yeni, remember);
+    for (const s of Object.keys(ADAPTERS)) {
+      const r = dene.includes(s) ? results[s] : null, ok = settings.get().sifreOk.includes(s);
+      if (r?.ok) { settings.setSifreOk(s, true); engeliKaldir(s); }
+      // Kayıtta kalan şifre reddedilenin kendisiyse ya da bu sitede hiç kabul edilmemişse denenmez
+      else if (r?.rejected) { if (sifre(yeni, s) === sifre(creds, s) || !ok) { settings.setSifreOk(s, false); settings.setSifreRed(s, true); } }
+      else if (!eski || sifre(yeni, s) !== sifre(eski, s)) { settings.setSifreOk(s, false); engeliKaldir(s); }
+      // Yalnızca açılınca girilen sitede daha önce "Oturumu sil" denmişse işaret kalkar, yoksa ekranı açılınca girilmez
+      if (results[s]?.later) loggedIn(s);
+    }
+  } else if (eski) {
+    // Hiçbir şey kaydedilmedi: özel şifresi reddedilen sitede, hiç kabul edilmemiş Ortam şifresi arka planda denenmesin
+    for (const s of dene) if (results[s].rejected && ozel(s) && !settings.get().sifreOk.includes(s)) settings.setSifreRed(s, true);
+  }
+  return { saved, results, ana, ortam: !!credentials.get() && saved && siteler.includes('ortam') && !!ortamSifre && (ozel('ortam') || !ana) };
 }
 
 // Oturum düştüğünde (getPage ya da canlı tutma) kayıtlı bilgiyle sessiz yeniden giriş.
 export async function relogin(site) {
   const creds = credentials.get();
-  if (!creds || !ADAPTERS[site] || blocked.has(site)) return false;
+  if (!creds || !ADAPTERS[site] || engelli(site, creds)) return false;
   if (!pending.has(site) && Date.now() - (lastTry.get(site) ?? 0) < RETRY_GAP) return false;
   lastTry.set(site, Date.now());
   return (await loginSite(site, creds)).ok;
 }
 setRelogin(relogin);
 
-export const status = () => ({ direct: Object.keys(ADAPTERS), blocked: [...blocked], sifreOk: settings.get().sifreOk });
+export const status = () => ({ direct: Object.keys(ADAPTERS), blocked: [...settings.get().sifreRed], sifreOk: settings.get().sifreOk });
