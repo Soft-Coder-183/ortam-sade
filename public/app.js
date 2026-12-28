@@ -2095,6 +2095,11 @@ $view.addEventListener('click', e => {
 // Okulun herkese açık sitesinden (www.etu.edu.tr); giriş gerekmez, sunucuda bir gün önbellekte tutulur.
 let takvimTab = null;           // null: öğrencinin düzeyinin sekmesi
 async function viewTakvim(r, ctx) {
+  // Deneysel gelişmiş takvim (takvim.js): yalnızca açılınca yüklenir
+  if (r.param === 'gelismis') {
+    const [{ ekran }] = await Promise.all([import('./takvim.js'), levelReady]);
+    return ekran(r, ctx, { api, esc, icon, store, stored, toast, loginButton, blocks, classPeriods, termNow, holidayOf, levelTabIdx, akGun: AK_GUN, misafir: hasAccount === false });
+  }
   const [c] = await Promise.all([api('etu-takvim'), levelReady]);
   const now = Date.now();
   const tab = c.tabs[takvimTab ?? levelTabIdx(c)] ?? c.tabs[0];
@@ -2106,6 +2111,7 @@ async function viewTakvim(r, ctx) {
   const today = `<li class="tk-today" id="tk-today"><span>Bugün · ${esc(new Date(now).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }))}</span></li>`;
   if (ctx && firstOpen) ctx.after = () => document.getElementById('tk-today')?.scrollIntoView({ block: 'center' });
   return header('Akademik Takvim', tab.title) +
+    `<div class="gt-gir"><a class="btn primary" href="#/ekstra/takvim/gelismis">${icon('calendar')}Deneysel gelişmiş takvim</a></div>` +
     `<p class="pl-note">${icon('clock')}<span>Takvim güncel olmayabilir. Özellikle son günlerde ve önemli işlerde okulun kendi takvimine bak: <a href="${esc(c.source)}" target="_blank" rel="noopener">etu.edu.tr akademik takvim</a>.</span></p>` +
     `<div class="tabs">${c.tabs.map((t, i) => `<button type="button" data-takvim="${i}" class="${t === tab ? 'on' : ''}">${esc(t.title.replace(/^\d{4}\s*[–-]\s*\d{4}\s*/, ''))}</button>`).join('')}</div>` +
     (upcoming.length ? `<div class="card tk-next"><b>Sıradaki</b><ul>${upcoming.map(i => `<li class="${cls(i)}"><span class="tk-when">${esc(i.when)}</span> ${esc(i.what)}</li>`).join('')}</ul></div>` : '') +
@@ -2813,6 +2819,7 @@ function araDizin() {
     if (!n.items) { l.push({ g: 'sayfa', t: n.label, a: '', k: SAYFA_K[n.id], h: '#/' + n.id, ic: n.icon, oncelik: 6 }); continue; }
     for (const [id, label, ic] of n.items) l.push({ g: 'sayfa', t: label, a: n.label, k: SAYFA_K[`${n.id}/${id}`], h: `#/${n.id}/${id}`, ic: ic || n.icon, oncelik: 6 });
   }
+  l.push({ g: 'sayfa', t: 'Gelişmiş takvim', a: 'Akademik Takvim', k: 'deneysel ay hafta etkinlik ekle ajanda ics google takvim calendar apple outlook dışa aktar', h: '#/ekstra/takvim/gelismis', ic: 'calendar', oncelik: 4 });
   l.push({ g: 'sayfa', t: 'Ders bilgisi gönder', a: 'Ders Bilgisi', k: 'katkı veri ekle düzelt', h: '#/ekstra/ders/gonder', ic: 'send', oncelik: 2 });
   if (!g) for (const [t, a, k, id, , kosul] of AYARLAR) if (!kosul || kosul()) l.push({ g: 'ayar', t, a, k: k + ' ayar', h: '#/hesap/ayar-' + id, ic: 'settings', oncelik: 4 });
   if (!IS_PLAY) l.push({ g: 'ayar', t: 'Güncellemeleri denetle', a: 'Hakkımızda', k: 'yeni sürüm güncelle ayar', h: '#/hakkinda/hakkimizda', ic: 'download', oncelik: 2 });
