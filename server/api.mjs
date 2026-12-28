@@ -508,7 +508,8 @@ export async function handleApi(req) {
         const key = 'course?id=' + c.ortamId;
         if (!hata && !(await cached(key))) await refresh(key, 'ortam', () => ortam.course(c.ortamId)).catch(e => { hata = e; });
       }
-      const satirlar = gecmis.satirlar(await gecmisiIsle());
+      const n = await planOrtam('notlar', notlar);                                 // aldığı harfler (yalnızca forma)
+      const satirlar = gecmis.satirlar(await gecmisiIsle(), gecmis.harflerim(n));
       if (hata && !satirlar.length) throw hata;
       return send(200, { satirlar, ...(hata ? { eksik: hataMetni(hata) } : {}) });
     } catch (e) {
@@ -523,7 +524,7 @@ export async function handleApi(req) {
     try { m = katki.hazirla(b.satirlar, cihaz()); } catch (e) { return send(400, { error: e.message }); }
     if (b.onizle !== false) return send(200, { metin: m.metin, konu: m.konu });
     try {
-      const r = await webmail.dersBilgisi({ ...m, brand: notify.brand() });
+      const r = await webmail.dersBilgisi({ ...m, eposta: credentials.get()?.email, brand: notify.brand() });
       await invalidate('webmail');
       return send(200, r);
     } catch (e) {

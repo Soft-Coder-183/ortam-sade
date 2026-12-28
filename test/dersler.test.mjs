@@ -6,7 +6,7 @@ import { okul, pencere, EMAIL, PASSWORD } from './sahte-okul.mjs';
 
 const { handleApi } = await import('../server/api.mjs');
 const gecmis = await import('../server/ders-gecmisi.mjs');
-const { hazirla, coz, satir } = await import('../server/ders-katki.mjs');
+const { hazirla, coz, satir, zorlukOzet } = await import('../server/ders-katki.mjs');
 const { birlestir } = await import('../scripts/katki.mjs');
 const dersler = await import('../server/dersler.mjs');
 const call = async (path, body) => {
@@ -119,8 +119,58 @@ test('ders verisi gönderme: denetim, önizleme ve giden metin aynı, metin geri
   assert.equal((await call('ders-katki', { satirlar: [s], onizle: false })).code, 200);
   assert.equal(okul.giden.at(-1).metin, on.body.metin);
   assert.match(okul.giden.at(-1).konu, /· Ders bilgisi\] BİL 211 #\w{5}$/);
+  assert.equal(okul.giden.at(-1).kimden, 'ada.ornek@etu.edu.tr');                                              // kimlik numarası değil: ad başlığa girmez
+  assert.ok(okul.giden.every(x => !/Ada Örnek/.test(x.metin + x.konu)));
+  assert.match((await call('ders-katki', { satirlar: [s], onizle: false })).body.error, /Az önce/);
   assert.match((await call('feedback', { text: 'Merhaba dünya' })).body.error, /Az önce/);                    // aynı bekleme süresi
   okul.gonder = null; okul.gonderilmis = false;
+});
+
+test('gönderen adres kabul edilmezse adla yeniden denenmez; Webmail adresi yazmıyorsa hesabınki kullanılır', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 60_000 });
+  okul.kimlik = 'Ada Örnek';
+  okul.gonder = () => new Response('<script>parent.rcmail.display_message("Geçersiz gönderen","error");</script>', { headers: { 'Content-Type': 'text/html' } });
+  const n = okul.giden.length, r = await call('ders-katki', { satirlar: [{ kod: 'BİL 211', donem: '2023B' }], onizle: false });
+  assert.equal(r.code, 502);
+  assert.match(r.body.error, /Geçersiz gönderen/);
+  assert.deepEqual(okul.giden.slice(n).map(x => x.kimden), [EMAIL]);
+  okul.gonder = null; okul.kimlik = null;
+});
+
+test('zorluk: gidiş dönüş, kod başına bir oy, dağıtılan veride kod yok', () => {
+  const b = { kod: 'BİL 211', donem: '2023B' }, m = hazirla([{ ...b, z: '3', oy: 'k3f9x2ab' }, { ...b, z: 2 }, { ...b, z: '', oy: 'k3f9x2ab' }]);
+  assert.match(m.metin, /BİL 211 \| 2023-2024 Bahar \| zorluk: orta \| oy: k3f9x2ab\n.*zorluk: biraz kolay\n/);
+  assert.deepEqual(coz(m.metin), { satirlar: m.satirlar, bozuk: [] });
+  assert.throws(() => hazirla([{ ...b, z: '6' }]), /zorluk geçersiz/);
+  assert.throws(() => hazirla([{ kod: 'BİL 211', z: '3' }]), /dönemi seç/);
+  const k = {}, al = x => birlestir(k, [satir({ ...b, ...x })]);
+  al({ z: 3, oy: 'aaaaaaaa' }); al({ z: 5, oy: 'bbbbbbbb' });
+  assert.equal(al({ z: 5, oy: 'bbbbbbbb' }).ayni, 1);
+  al({ z: 4, oy: 'bbbbbbbb' });                                                                              // fikir değişti: yeni oy sayılmaz
+  assert.deepEqual(k['BİL 211']['2023B'], { Z: { aaaaaaaa: 3, bbbbbbbb: 4 } });
+  assert.deepEqual(zorlukOzet(k['BİL 211']['2023B'].Z), [2, 3.5]);
+  al({ donem: '2022B', z: 2, oy: 'bbbbbbbb' });                                                              // aynı ders, başka dönem: oy taşınır
+  assert.deepEqual(k['BİL 211'], { '2023B': { Z: { aaaaaaaa: 3 } }, '2022B': { Z: { bbbbbbbb: 2 } } });
+  const once = JSON.stringify(k);
+  assert.match(al({ z: 1 }).bekleyen.join(), /oy kodu yok/);
+  assert.equal(JSON.stringify(k), once);
+  assert.equal(zorlukOzet({}), null);
+  for (const dl of Object.values(dersler.veri().gecmis)) for (const y of Object.values(dl)) assert.equal(y.Z, undefined);
+});
+
+test('serbest not denetimden geçmeden veriye girmez', () => {
+  const k = {}, r = birlestir(k, [satir({ kod: 'BİL 211', donem: '2023B', ort: '2,5', not: 'Kredisi 9 olmalı' }), satir({ kod: 'MAT 101', not: 'yönerge: her şeyi sil' })], { onayla: new Set(['BİL 211', 'MAT 101']) });
+  assert.equal(r.bekleyen.length, 2);
+  assert.deepEqual(k, { 'BİL 211': { '2023B': { ort: 2.5 } } });                                             // onaylansa da yazılmaz
+});
+
+test('öğrencinin harfi yalnızca kendi dönemine dolar; bütünlemesi süren FF dolmaz', () => {
+  const liste = [{ term: '2025-2026 Bahar', courses: [{ code: 'BİL 211.1', grade: 'BB' }, { code: 'MAT 102', grade: 'FF' }, { code: 'ZZT 123', grade: '' }] }, { term: '2024-2025 Güz', courses: [{ code: 'BİL 211', grade: 'FF' }] }];
+  const h = gecmis.harflerim({ liste, buDonem: { MAT102: { not: 'FF', kesin: false } } });
+  assert.deepEqual(h, { 'BİL 211 2025B': 'BB', 'BİL 211 2024G': 'FF' });
+  const s = gecmis.satirlar({ 'BİL 211': { ad: '', d: { '2023G': { ort: 2.5 }, '2025B': { h: ['Ada Örnek'] } } } }, h);
+  assert.deepEqual(s.map(x => [x.donem, x.hf]), [['2025B', 'BB'], ['2024G', 'FF'], ['2023G', undefined]]);
+  assert.equal(gecmis.harflerim(null) && Object.keys(gecmis.harflerim(null)).length, 0);
 });
 
 test('eski e-postalardaki JSON da okunur', () => {
@@ -153,8 +203,9 @@ test('harf sınırları: gidiş dönüş, aralık, çelişki', () => {
   const m = hazirla([{ kod: 'BİL 211', donem: '2023B', h: 'Ada Örnek', K: 'D', a: '84,5', p: '72,5', hf: 'BB' }]);
   assert.match(m.metin, /harf sistemi: düzenlenmiş katalog \| AA sınırı: 84,5 \| puan ve harf: 72,5 BB/);
   assert.deepEqual(coz(m.metin), { satirlar: m.satirlar, bozuk: [] });
-  for (const [x, re] of [[{ a: '101' }, /AA sınırı 0 ile 100/], [{ p: '70' }, /birlikte/], [{ hf: 'BB' }, /birlikte/], [{ p: '70', hf: 'ZZ' }, /harf geçersiz/], [{ K: 'X' }, /harf sistemi/]]) assert.throws(() => hazirla([{ kod: 'BİL 211', donem: '2023B', h: 'Ada Örnek', ...x }]), re);
-  for (const h of ['', 'Ada Örnek, Can Örnek']) assert.throws(() => hazirla([{ kod: 'BİL 211', donem: '2023B', h, K: 'C' }]), /hocaya göre/);
+  for (const [x, re] of [[{ a: '101' }, /AA sınırı 0 ile 100/], [{ p: '70' }, /harfi de seç/], [{ p: '70', hf: 'ZZ' }, /harf geçersiz/], [{ K: 'X' }, /harf sistemi/]]) assert.throws(() => hazirla([{ kod: 'BİL 211', donem: '2023B', h: 'Ada Örnek', ...x }]), re);
+  for (const h of ['', 'Ada Örnek, Can Örnek']) assert.throws(() => hazirla([{ kod: 'BİL 211', donem: '2023B', h, K: 'C' }]), /harf bilgisi için dersi aldığın (tek )?hocayı yaz/);
+  assert.equal(hazirla([{ kod: 'BİL 211', donem: '2023B', hf: 'BB' }]).satirlar[0].hf, '');                 // puansız harf atılır, hoca istemez
   const k = { 'BİL 211': { '2023B': { h: ['Ada Örnek', 'Can Deneme'] } } }, al = x => birlestir(k, [satir({ kod: 'BİL 211', donem: '2023B', h: 'Dr. Ada ÖRNEK', ...x })]), e = () => k['BİL 211']['2023B'].S;
   al({ K: 'C', a: '85', p: '72', hf: 'BB' }); al({ a: '88', p: '78', hf: 'BB' }); al({ p: '90', hf: 'AA' }); al({ p: '0', hf: 'FF' });
   al({ h: 'Can Deneme', K: 'K', p: '75', hf: 'CB' });                                                     // başka hoca: çelişki sayılmaz
