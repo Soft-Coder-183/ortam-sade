@@ -39,6 +39,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
   `rezervasyon`), oturum (`session.mjs`, `autologin.mjs`, `browser.mjs`), `notify.mjs`, `update.mjs`; `server.mjs` Windows HTTP sarmalı
 - `server/ara.mjs` + `public/arama.js`: uygulama içi arama; `server/arsiv.mjs`: Ders Arşivi (HANDOVER > Arama, Ders Arşivi, Uzak). Yeni ayar ya da sayfa eklenince
   `app.js`'teki `AYARLAR` / `SAYFA_K` listesine de ekle, yoksa aramada çıkmaz
+- `public/takvim.js` + `takvim-veri.js`: deneysel gelişmiş takvim ve `.ics`
 - `server/plan.mjs` + `server/dersler.mjs`: ders planı ve ders veri seti; `server/ders-gecmisi.mjs`, `ders-katki.mjs`: Ders Bilgisi
 - `public/`: tek sayfalık arayüz; `app.js` tek dosyadır (üst düzey adlar çakışabilir, yeni ad eklemeden önce arat), `style.css`
 - `mobile/`: Android (`core.mjs`, `shim/`, `metinler.mjs` = telefona özgü metin değişimleri, `android/` Kotlin projesi)
