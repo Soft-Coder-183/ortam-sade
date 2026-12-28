@@ -34,7 +34,7 @@ import * as sinavArsivi from './sinav-arsivi.mjs';
 import * as katki from './ders-katki.mjs';
 
 const CACHE_DIR = '.cache/api';
-const CACHE_VER = 25;            // ayrıştırıcıların çıktısı değişince artır: eski kayıtlar açılışta silinir
+const CACHE_VER = 26;            // ayrıştırıcıların çıktısı değişince artır: eski kayıtlar açılışta silinir
 const STALE_AFTER = 20_000;      // varsayılan: kayıtlı veri hemen gösterilir, bu süreden eskiyse arka planda yenilenir
 // Seyrek değişen bilgiler okulun sunucusuna her açılışta sorulmaz (dakika cinsinden).
 const notlar = async () => planner.notDurumu(await ortam.notlar());        // + bu dönemin kesinleşen notları
@@ -435,6 +435,32 @@ export async function handleApi(req) {
       if (e instanceof LoginRequired) { needLogin.add('webmail'); return send(401, { error: e.message, site: 'webmail', siteName: 'Webmail' }); }
       console.error('webmail/' + act, e.message);
       return send(502, { error: hataMetni(e) });
+    }
+  }
+
+  // Piazza'ya yazma: gönderi, tartışma, yanıt, öğrenci yanıtı, beğeni (yalnızca kullanıcının tıklamasıyla, bir kez)
+  if (name.startsWith('piazza-yaz/') && req.method === 'POST') {
+    const act = name.slice(11);
+    if (!Object.hasOwn(piazza.YAZ, act)) return send(404, { error: 'Bilinmeyen işlem' });
+    let nid = null;
+    // Yazmadan önce başlamış bir okuma eski hâli önbelleğe koymasın: önce onlar biter, sonra kayıt silinir
+    const tazele = async () => {
+      const on = [`piazza-feed?nid=${nid}`, `piazza-post?nid=${nid}`];
+      await Promise.allSettled([...inflight].filter(([k]) => on.some(o => k.startsWith(o))).map(([, p]) => p));
+      for (const o of on) await invalidate(o);
+    };
+    try {
+      const b = await readJson(req, 200_000);
+      if (/^[a-z0-9]+$/.test(b.nid || '')) nid = b.nid;
+      const r = await piazza.YAZ[act](b);
+      if (nid) await tazele();
+      needLogin.delete('piazza');
+      return send(200, r);
+    } catch (e) {
+      if (e instanceof LoginRequired) { needLogin.add('piazza'); return send(401, { error: 'Piazza oturumu kapalı, gönderilmedi. Giriş yapıp yeniden gönder.', site: 'piazza', siteName: 'Piazza' }); }
+      if (e.belirsiz && nid) await tazele();
+      console.error(name, e.message);
+      return send(502, { error: hataMetni(e), belirsiz: !!e.belirsiz });
     }
   }
 
