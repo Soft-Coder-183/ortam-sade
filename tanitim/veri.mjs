@@ -308,7 +308,7 @@ export async function yanitla(route, d) {
   if (ad === 'duzey') return json(200, { level: 'lisans' });
   if (ad === 'ders-ara') return json(200, dersAra(q.get('q') || '', q.get('acilmayan') === '1', d));
   if (ad === 'ders') { const x = dersBilgisi(q.get('kod'), d); return x ? json(200, x) : json(404, { error: 'Bu kodla ders bulunamadı' }); }
-  if (ad === 'ders-katki') { const b = govde(); return json(200, b.onizle === false ? { ok: true } : { konu: 'Ders bilgisi', metin: `Ders bilgisi\n\n${(b.satirlar ?? []).map(s => [s.kod, s.donem && dersler.donemAdi(s.donem), s.h && `hoca: ${s.h}`, s.ort && `ortalama: ${s.ort}`, s.n && `öğrenci: ${s.n}`, s.s && `şube: ${s.s}`, s.a && `AA sınırı: ${s.a}`, s.p && s.hf && `puan ve harf: ${s.p} ${s.hf}`].filter(Boolean).join(' | ')).join('\n')}` }); }
+  if (ad === 'ders-katki') { const b = govde(); return json(200, b.onizle === false ? { ok: true } : { konu: 'Ders bilgisi', metin: `Ders bilgisi\n\n${(b.satirlar ?? []).map(s => [s.kod, s.donem && dersler.donemAdi(s.donem), s.h && `hoca: ${s.h}`, s.ort && `ortalama: ${s.ort}`, s.n && `öğrenci: ${s.n}`, s.s && `şube: ${s.s}`, s.a && `AA sınırı: ${s.a}`, s.p && s.hf && `puan ve harf: ${s.p} ${s.hf}`, s.z && `zorluk: ${['kolay', 'biraz kolay', 'orta', 'zor', 'çok zor'][s.z - 1]}`].filter(Boolean).join(' | ')).join('\n')}` }); }
   if (ad === 'security') { Object.assign(d.guvenlik, govde()); return json(200, durumu(d)); }
   if (ad === 'notifications') return json(200, bildirimler(d));
   if (ad === 'notifications/read') { const c = govde().course; if (c) d.okundu.add(c); else ['BIL214', 'MAT202'].forEach(x => d.okundu.add(x)); return json(200, bildirimler(d)); }

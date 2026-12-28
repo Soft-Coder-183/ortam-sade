@@ -1,18 +1,21 @@
 // Kullanıcının gönderdiği ders bilgileri (Ders Bilgisi > Bilgi gönder): satırlar denetlenir ve e-postaya okunur satırlar olarak yazılır:
-//   BİL 211 | 2025-2026 Bahar | hoca: Ad Soyad | ortalama: 2,1 | notlar: AA 3, BA 0… | öğrenci: 40-60 | şube: 2 | Ortam'dan
+//   BİL 211 | 2025-2026 Bahar | hoca: Ad Soyad | ortalama: 2,1 | notlar: AA 3, BA 0… | öğrenci: 40-60 | şube: 2 | zorluk: orta | oy: k3f9x2ab | Ortam'dan
 // coz() aynı metni (ve 1.16'ya kadarki JSON'lu e-postaları) satırlara geri çevirir; gelenleri scripts/katki.mjs veri setine işler.
 import * as dersler from './dersler.mjs';
 import { HARFLER } from './ders-gecmisi.mjs';
 
 export const EN_COK_SATIR = 150, EN_COK_METIN = 60_000;
 const MEVSIM = { G: 'Güz', B: 'Bahar', Y: 'Yaz' };
+export const ZORLUK = ['Kolay', 'Biraz kolay', 'Orta', 'Zor', 'Çok zor'];             // 1-5
+// Herkese dağılan veriye oy kodları değil, yalnızca [oy sayısı, ortalama] gider (scripts/dersler.mjs)
+export const zorlukOzet = Z => { const l = Object.values(Z ?? {}); return l.length ? [l.length, Math.round(l.reduce((a, b) => a + b, 0) / l.length * 10) / 10] : null; };
 export const SISTEM = { K: 'katalog', D: 'düzenlenmiş katalog', C: 'çan' };
 const temiz = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u00a0]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const hata = (i, m) => { throw new Error(`${i + 1}. satır: ${m}`); };
 const bos = x => x === null || x === undefined || String(x).trim() === '';
 
 // Dönen: { kod, donem, h: [hocalar], ort, d: [8 sayı], n: [en az, en çok], s: şube sayısı, A: asıl dönem, T: tekrar dönemi,
-//   K: harf sistemi (K/D/C), a: AA'nın tahmini alt sınırı, p: gönderenin puanı, hf: o puanla aldığı harf, not, o: Ortam'dan }
+//   K: harf sistemi (K/D/C), a: AA'nın tahmini alt sınırı, p: gönderenin puanı, hf: o puanla aldığı harf, z: zorluk (1-5), oy: rastgele oy kodu, not, o: Ortam'dan }
 export function satir(x, i = 0) {
   const yazilan = temiz(x?.kod, 20).toLocaleUpperCase('tr'), m = /^([A-ZÇĞİÖŞÜ]{2,4})\s*-?\s*([A-Z]?\d{2,3}[A-Z]{0,2})$/.exec(yazilan);
   const kod = dersler.kod(yazilan) ?? (m ? `${m[1]} ${m[2]}` : hata(i, 'ders kodunu yaz (ör. BİL 211)'));
@@ -38,21 +41,26 @@ export function satir(x, i = 0) {
   if (!bos(x.s)) s = /^\d{1,2}$/.test(String(x.s).trim()) && +x.s ? +x.s : hata(i, 'şube sayısı 1 ile 99 arasında olmalı');
   const K = bos(x.K) ? '' : SISTEM[x.K] ? x.K : hata(i, 'harf sistemi geçersiz');
   const puan = (v, ad) => { if (bos(v)) return null; const t = temiz(v, 8).replace(',', '.'); return /^\d{1,3}(\.\d{1,2})?$/.test(t) && +t <= 100 ? +t : hata(i, `${ad} 0 ile 100 arasında olmalı`); };
-  const a = puan(x.a, 'AA sınırı'), p = puan(x.p, 'puanın'), hf = temiz(x.hf, 2).toUpperCase();
+  const a = puan(x.a, 'AA sınırı'), p = puan(x.p, 'puanın');
+  let hf = temiz(x.hf, 2).toUpperCase();
   if (hf && !HARFLER.includes(hf)) hata(i, 'aldığın harf geçersiz');
-  if ((p === null) !== !hf) hata(i, 'puanını ve aldığın harfi birlikte yaz');
-  if ((K || a !== null || hf) && h.length !== 1) hata(i, h.length ? 'harf sınırları hocaya göre değişir, dersi aldığın tek hocayı yaz' : 'harf sınırları hocaya göre değişir, dersi aldığın hocayı da yaz');
+  if (p === null) hf = '';                                                     // puansız harf bir şey söylemez, atılır
+  else if (!hf) hata(i, 'puanınla aldığın harfi de seç');
+  if ((K || a !== null || hf) && h.length !== 1) hata(i, `harf bilgisi için dersi aldığın ${h.length ? 'tek ' : ''}hocayı yaz`);
+  const z = bos(x.z) ? null : /^[1-5]$/.test(String(x.z)) ? +x.z : hata(i, 'zorluk geçersiz');
+  const oy = z !== null && /^[a-z0-9]{8}$/.test(x.oy ?? '') ? x.oy : '';
   const [A, T] = [x.A, x.T].map(k => (bos(k) ? '' : MEVSIM[k] ? k : hata(i, 'asıl ya da tekrar dönemi geçersiz')));
   if (A && A === T) hata(i, 'asıl dönem ile tekrar dönemi aynı olamaz');
   const not = temiz(x.not, 500).replace(/\|/g, '/');
-  if (!donem && (h.length || ort !== null || d || n || s || K || a !== null || hf)) hata(i, 'dönemi seç');
+  if (!donem && (h.length || ort !== null || d || n || s || K || a !== null || hf || z !== null)) hata(i, 'dönemi seç');
   if (!donem && !not && !A && !T) hata(i, 'dönem seç ya da not yaz');
-  return { kod, donem, h, ort, d, n, s, A, T, K, a, p, hf, not, o: !!x.o };
+  return { kod, donem, h, ort, d, n, s, A, T, K, a, p, hf, z, oy, not, o: !!x.o };
 }
 
 const yaz = x => [x.kod, x.donem && dersler.donemAdi(x.donem), x.h.length && `hoca: ${x.h.join(', ')}`, x.ort !== null && `ortalama: ${String(x.ort).replace('.', ',')}`,
   x.d && `notlar: ${x.d.map((n, i) => `${HARFLER[i]} ${n}`).join(', ')}`, x.n && `öğrenci: ${x.n[0] === x.n[1] ? x.n[0] : x.n.join('-')}`, x.s && `şube: ${x.s}`,
   x.K && `harf sistemi: ${SISTEM[x.K]}`, x.a !== null && `AA sınırı: ${String(x.a).replace('.', ',')}`, x.hf && `puan ve harf: ${String(x.p).replace('.', ',')} ${x.hf}`,
+  x.z !== null && `zorluk: ${ZORLUK[x.z - 1].toLocaleLowerCase('tr')}`, x.oy && `oy: ${x.oy}`,
   x.A && `asıl dönemi: ${MEVSIM[x.A]}`, x.T && `tekrar dönemi: ${MEVSIM[x.T]}`, x.o && 'Ortam\'dan', x.not && `not: ${x.not}`].filter(Boolean).join(' | ');
 
 // Dönen: { metin, konu, satirlar }; geçersiz girdide hata (hangi satır olduğu yazılı)
@@ -78,6 +86,7 @@ function satirCoz(t) {
     else if (ad === 'asıl dönemi') x.A = mevsim(v); else if (ad === 'tekrar dönemi') x.T = mevsim(v);
     else if (ad === 'harf sistemi') x.K = Object.keys(SISTEM).find(k => SISTEM[k] === v) ?? v; else if (ad === 'AA sınırı') x.a = v;
     else if (ad === 'puan ve harf') [x.p, x.hf] = v.split(' ');
+    else if (ad === 'zorluk') x.z = ZORLUK.findIndex(z => z.toLocaleLowerCase('tr') === v) + 1 || v; else if (ad === 'oy') x.oy = v;
     else if (ad === 'not') x.not = v; else if (/^Ortam['’]dan$/.test(ad)) x.o = true;
     else x.donem = dersler.donemAnahtari(p) ?? p;
   }

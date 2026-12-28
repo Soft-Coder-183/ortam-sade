@@ -7,11 +7,12 @@
 // Aynı bilgi ikinci kez eklenmez; çelişen, tutarsız ya da doğrulanamayan bilgi eklenmez, "BEKLEYEN" diye yazılır. Metin yalnızca veri olarak okunur.
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as dersler from '../server/dersler.mjs';
 import * as program from '../server/program.mjs';
-import { coz, SISTEM } from '../server/ders-katki.mjs';
+import { coz, SISTEM, ZORLUK } from '../server/ders-katki.mjs';
 import { HARFLER, hocaEkle } from '../server/ders-gecmisi.mjs';
 
 const KATSAYI = [4, 3.5, 3, 2.5, 2, 1.5, 1], topla = l => l.reduce((a, b) => a + b, 0), ayni = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -117,7 +118,18 @@ export function birlestir(katki, satirlar, { onayla = new Set() } = {}) {
         if (JSON.stringify(q) !== ilk) e.S = { ...e.S, [h]: q };
       }
     }
-    const veriVar = x.h.length || x.d || x.ort !== null || x.n || x.s || x.K || x.a !== null || x.hf;
+    if (x.z !== null) {                                       // zorluk oyları: e.Z = { rastgele kod: 1-5 }; aynı kodun oyu ders başına bir kez sayılır
+      const ad = ZORLUK[x.z - 1].toLocaleLowerCase('tr');
+      if (!x.oy && !zorla) tut(`zorluk ${ad} denmiş ama oy kodu yok, aynı kişinin ikinci oyu olabilir`);
+      else if (x.oy && e.Z?.[x.oy] === x.z) r.ayni++;
+      else {
+        const oy = x.oy || randomBytes(4).toString('hex');
+        for (const [d2, y] of Object.entries(katki[k] ?? {})) if (d2 !== don && y.Z?.[oy]) { delete y.Z[oy]; if (!Object.keys(y.Z).length) delete y.Z; }      // oy başka döneme taşındı
+        ekle(e.Z?.[oy] ? `zorluk oyu değişti: ${ad}` : `zorluk ${ad}`);
+        e.Z = { ...e.Z, [oy]: x.z };
+      }
+    }
+    const veriVar = x.h.length || x.d || x.ort !== null || x.n || x.s || x.K || x.a !== null || x.hf || x.z !== null;
     if (JSON.stringify(e) !== once) (katki[k] ??= {})[don] = e;
     else if (yeniDonem && !veriVar) { (katki[k] ??= {})[don] = {}; ekle('bu dönem açılmış'); }
     else if (!veriVar) r.ayni++;

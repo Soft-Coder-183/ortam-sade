@@ -496,13 +496,18 @@ export async function feedback({ text, info = '', brand = 'ETÜ Ortam' } = {}) {
   return gelistiriciye(`[${brand} · Geri bildirim] ${body.split('\n')[0]}`, body + (info ? `\n\n----\n${info}` : ''));
 }
 // Ders bilgisi (Ders Bilgisi > Bilgi gönder): metni server/ders-katki.mjs denetleyip hazırlar
-export const dersBilgisi = ({ konu, metin, brand = 'ETÜ Ortam' }) => gelistiriciye(`[${brand} · Ders bilgisi] ${konu}`, metin);
-async function gelistiriciye(konu, text) {
-  if (Date.now() - feedbackAt < 30_000) throw new Error('Az önce gönderildi; yeniden göndermek için biraz bekle.');
+// Öğrencinin adı gitmez: gönderen olarak kimlik numarası (adı From başlığına yazılır) değil düz e-posta adresi verilir. Webmail bunu
+// kabul etmezse gönderilmez, adla yeniden denenmez.
+export const dersBilgisi = ({ konu, metin, eposta = '', brand = 'ETÜ Ortam' }) => gelistiriciye(`[${brand} · Ders bilgisi] ${konu}`, metin, { eposta, ara: 5_000 });
+const ADRES = /[^\s<>"'(),;]+@[^\s<>"'(),;]+/;
+async function gelistiriciye(konu, text, { eposta = null, ara = 30_000 } = {}) {
+  if (Date.now() - feedbackAt < ara) throw new Error('Az önce gönderildi; yeniden göndermek için biraz bekle.');
   const c = await compose({ mode: 'new' });
   const subject = `${konu.replace(/\s+/g, ' ').slice(0, 92).trim()} #${Date.now().toString(36).slice(-5)}`;      // no: Gönderilmiş'te aynı postayı tanımak için
+  const kimlik = c.from.find(f => f.selected) ?? c.from[0], from = eposta === null ? kimlik?.id : (ADRES.exec(kimlik?.label ?? '') ?? ADRES.exec(eposta))?.[0];
+  if (eposta !== null && !from) throw new Error('E-posta adresin bulunamadı, bilgi gönderilmedi.');
   try {
-    await send({ id: c.id, from: c.from.find(f => f.selected)?.id ?? c.from[0]?.id, to: FEEDBACK_TO, subject, text });
+    await send({ id: c.id, from, to: FEEDBACK_TO, subject, text });
   } catch (e) {
     // Webmail bazen gönderdiği hâlde onay yanıtı vermez: Gönderilmiş'te duruyorsa gitmiştir (yeniden gönderilmesin)
     const gitti = e.belirsiz && await (async () => {

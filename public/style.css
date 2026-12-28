@@ -1685,11 +1685,15 @@ button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
 .dg-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; }
 .dg-n { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; } .dg-n label { font-size: .84rem; font-weight: 600; text-align: center; } .dg-n input { padding: 8px 4px; text-align: center; }
 .dg-on:not(:empty) { margin-top: 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); overflow: hidden; }
-.dg-alt { align-items: center; justify-content: space-between; margin-bottom: 14px; } .dg-son .row { justify-content: flex-start; gap: 10px; }
-.dg-son h2 { margin-top: 0; }
+.dg-ust p { margin: 0; } .dg-ust p + p { margin-top: 6px; } .dg-ust { margin-bottom: 14px; }
+.dg-ekle { margin: 0 0 14px; } .dg-son .row, .dg-is { justify-content: flex-start; gap: 10px; } .dg-son p, .dg-cik p { margin: 10px 0 0; } .dg-cik .dg-pre, #dg-out .dg-pre { margin: 10px 0 0; } .dg-cik:empty { display: none; }
+.dg-ek { border: 1px solid var(--line); border-radius: 9px; } .dg-row .dg-ek > summary { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 12px; font-weight: 600; list-style: none; }
+.dg-ek > summary::-webkit-details-marker { display: none; } .dg-ek > summary .muted { font-weight: 400; } .dg-ek .chev { width: 1em; text-align: center; color: var(--muted); font-size: 1.2rem; line-height: 1; transition: transform .15s; } .dg-ek[open] .chev { transform: rotate(90deg); }
+.dg-ek .dg-g { padding: 4px 12px 12px; } .dg-ek .dg-g p { margin: 0; }
+.dg-f [aria-invalid=true] { border-color: var(--bad); } .dg-hata { margin: 5px 0 0; color: var(--bad); } .dg-hata:empty { display: none; }
 .kisa-ad { display: none; } @media (max-width: 480px) { .sess .uzun-ad { display: none; } .sess .kisa-ad { display: inline; } }
 .db-b { display: block; }
-.db-sinir h3 { margin: 14px 0 2px; font-size: 1rem; } .db-sinir h3:first-child { margin-top: 0; } .dg-ip { margin: 4px 0 -6px; }
+.db-sinir h3 { margin: 14px 0 2px; font-size: 1rem; } .db-sinir h3:first-child { margin-top: 0; }
 .db-s { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 0; }
 .dg-pre { max-height: 46vh; overflow: auto; margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); font-size: .84rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 700px) {

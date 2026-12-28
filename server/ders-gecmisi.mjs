@@ -60,13 +60,24 @@ export function birlestir(d, k, tum) {
   return out;
 }
 
-// Gönderme formunun satırları: veri setinde henüz olmayan bilgiler (yeniden eskiye)
-export function satirlar(tum) {
+// Not Görüntüleme'den öğrencinin harfleri: { "BİL 211 2025B": "BB" }. Bütünlemesi süren FF kesin değildir, alınmaz (plan.notDurumu).
+export function harflerim(notlar) {
+  const out = {}, l = (notlar?.liste ?? []).map(t => [dersler.donemAnahtari(t.term), t.courses]).filter(([d]) => d);
+  const son = l.map(([d]) => d).sort((a, b) => dersler.donemSirasi(b) - dersler.donemSirasi(a))[0], bekleyen = Object.values(notlar?.buDonem ?? {}).some(x => x.not === 'FF' && !x.kesin);
+  for (const [donem, dl] of l) for (const c of dl) {
+    const h = String(c.grade ?? '').trim().toUpperCase();
+    if (HARFLER.includes(h) && !(h === 'FF' && donem === son && bekleyen)) out[`${dersKodu(c.code)} ${donem}`] = h;
+  }
+  return out;
+}
+
+// Gönderme formunun satırları: veri setinde henüz olmayan bilgiler (yeniden eskiye) ve öğrencinin dersi aldığı, notu belli dönemler (hf)
+export function satirlar(tum, harfler = {}) {
   const v = dersler.veri(), out = [];
-  for (const [kod, x] of Object.entries(tum)) for (const [donem, y] of Object.entries(x.d)) {
-    const g = v.gecmis[kod]?.[donem], h = v.acildi[kod]?.[donem];
-    if (h && hocaEkle(h, y.h ?? []).length === h.length && (!y.ort || g?.ort) && (!y.d || g?.d)) continue;
-    out.push({ kod, donem, h: y.h ?? [], ort: y.ort ?? null, d: y.d ?? null });
+  for (const [kod, x] of Object.entries(tum)) for (const [donem, y] of Object.entries({ ...Object.fromEntries(Object.keys(harfler).filter(k => k.startsWith(kod + ' ')).map(k => [k.slice(kod.length + 1), {}])), ...x.d })) {
+    const hf = harfler[`${kod} ${donem}`], g = v.gecmis[kod]?.[donem], h = v.acildi[kod]?.[donem];
+    if (!hf && h && hocaEkle(h, y.h ?? []).length === h.length && (!y.ort || g?.ort) && (!y.d || g?.d)) continue;
+    out.push({ kod, donem, h: y.h ?? [], ort: y.ort ?? null, d: y.d ?? null, ...(hf ? { hf } : {}) });
   }
   return out.sort((a, b) => a.kod.localeCompare(b.kod, 'tr') || dersler.donemSirasi(b.donem) - dersler.donemSirasi(a.donem));
 }
