@@ -2311,10 +2311,10 @@ async function viewDersSayfa(kod) {
     d.ana && ['Ders', `<a href="${dersHref(d.ana)}">${esc(d.ana)}</a> <span class="muted">(bu, laboratuvarı)</span>`], d.asil?.A.length && ['Asıl dönemi', d.asil.A.join(', ')], d.asil?.T.length && ['Tekrar dönemi', d.asil.T.join(', ')], zor && ['Zorluk', dbZorluk(zor)], sik.length && ['Sık veren', sik.map(([h, n]) => `${esc(h)} <span class="muted">(${n} dönem)</span>`).join(', ')]].filter(Boolean);
   return geri + header(`${d.kod}${d.ad ? ' · ' + d.ad : ''}`) +
     `<div class="db-ust">${d.lisansustu ? '<span class="pill info">Lisansüstü</span>' : ''}${dbKredi(d).map(x => `<span class="pill">${esc(x)}</span>`).join('')}${d.program.acik ? `<a class="pill ok" href="#/ekstra/acilan/ara/${encodeURIComponent(d.kod)}">Bu dönem açık ›</a>` : ''}
-      ${d.arsiv ? `<a class="btn ghost" href="#/arsiv/${esc(d.arsiv.id)}">${icon('archive')}Ders Arşivi'nde aç</a>` : ''}<a class="btn ghost" href="${gonder}">${icon('pencil')}Bilgi ekle ya da düzelt</a></div>` +
+      ${d.arsiv ? `<a class="btn" href="#/arsiv/${esc(d.arsiv.id)}">${icon('archive')}Ders Arşivi'nde aç</a>` : ''}<a class="btn" href="${gonder}">${icon('send')}Bilgi gönder</a></div>` +
     (satir.length || d.icerik ? `<div class="card">${satir.length ? `<dl class="db-kv">${satir.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}${d.icerik ? `<p class="db-i">${esc(d.icerik)}</p>` : ''}</div>` : '') +
-    `<h2>Ne zaman açılır?</h2><div class="card"><dl class="db-kv">${Object.entries(DB_MEVSIM).map(([m, ad]) => { const x = d.durum[m], [l, c] = DB_DURUM[x.s]; return `<div><dt>${ad}</dt><dd><span class="pill ${c}">${l}</span>${x.s === '?' ? '' : ` <span class="muted small">${esc(x.neden)}</span>`}</dd></div>`; }).join('')}</dl></div>
-    <h2>Açıldığı dönemler</h2>${donemler.length ? `<div class="card"><ul class="db-t">${ilk.map(dbDonem).join('')}</ul>${kalan.length ? `<details data-keep="db-eski"><summary>Daha eski ${kalan.length} dönem</summary><ul class="db-t">${kalan.map(dbDonem).join('')}</ul></details>` : ''}</div>
+    `<h2>Açıldığı dönemler</h2><div class="card db-bek"><p class="db-g">Açılma beklentisi</p><dl class="db-kv">${Object.entries(DB_MEVSIM).map(([m, ad]) => { const x = d.durum[m], [l, c] = DB_DURUM[x.s]; return `<div><dt>${ad}</dt><dd><span class="pill ${c}">${l}</span>${x.s === '?' ? '' : ` <span class="muted small">${esc(x.neden)}</span>`}</dd></div>`; }).join('')}</dl></div>
+    ${donemler.length ? `<div class="card"><ul class="db-t">${ilk.map(dbDonem).join('')}</ul>${kalan.length ? `<details data-keep="db-eski"><summary>Daha eski ${kalan.length} dönem</summary><ul class="db-t">${kalan.map(dbDonem).join('')}</ul></details>` : ''}</div>
       <p class="muted small">Listede olmayan dönem, ders o dönem açılmadı demek değildir. Hocası yazmıyorsa bilinmiyordur.</p>` : `<div class="card msg">Bu dersin açıldığı dönemler henüz bilinmiyor.</div>`}` +
     dbSinirlar(donemler) + dbMufredat(d) +
     `<p class="muted small db-not">Bilgiler okulun sitesindeki müfredat ve bölüm çizelgelerinden, dönem ders programından, Ders Arşivi'nden${hasAccount ? ' ve Ortam\'da açtığın ders sayfalarından' : ''} derlendi; kesin değildir, bölüm değiştirebilir. Veri tarihi: ${fmtDay(d.guncel)}.${d.kaynak ? ` Çizelge: ${/^https:/.test(d.kaynak.adres) ? `<a href="${esc(d.kaynak.adres)}" target="_blank" rel="noopener">${esc(d.kaynak.ad)}</a>` : esc(d.kaynak.ad)} (${esc(d.kaynak.tarih)}).` : ''}</p>`;
@@ -2324,13 +2324,14 @@ async function viewDersSayfa(kod) {
 // Satırlar: { kod, yil, m: G/B/Y, h: hocalar (virgüllü), ort, d: [8 sayı], n: öğrenci ("40-60"), s: şube, A/T: asıl/tekrar dönemi, K: harf sistemi, a: AA sınırı,
 // p/hf: puanı ve harfi, z: zorluk (1-5), not, o: Ortam'dan }. Seçim kutularında '' boş, '?' "Bilmiyorum"dur; ikisi de gönderilmez.
 // Gönder düğmeleri metni sunucuya hazırlatıp okul postasından geliştiriciye yollar (POST /api/ders-katki). Yazılanlar uygulama kapanana kadar kalır.
-const dgBos = (kod = '') => ({ kod, yil: '', m: '', h: '', ort: '', d: Array(8).fill(''), n: '', s: '', A: '', T: '', K: '', a: '', p: '', hf: '', z: '', not: '' });
-let dg = { satirlar: [], acik: 0, giden: [] };
+let dgNo = 0;                                                                // no: alan kimlikleri için, sıra değişse de aynı kalır
+const dgBos = (kod = '') => ({ no: ++dgNo, kod, yil: '', m: '', h: '', ort: '', d: Array(8).fill(''), n: '', s: '', A: '', T: '', K: '', a: '', p: '', hf: '', z: '', not: '' });
+let dg = { satirlar: [], acik: 0, giden: [], geri: '', doluyor: false };     // geri: hangi dersin sayfasından gelindi
 const DG_ZORLUK = ['Kolay', 'Biraz kolay', 'Orta', 'Zor', 'Çok zor'];
 const dgV = v => (v === '?' ? '' : String(v ?? '').trim());
 const dgDolu = s => ['yil', 'm', 'h', 'ort', 'not', 'n', 's', 'A', 'T', 'K', 'a', 'p', 'hf', 'z'].some(k => dgV(s[k])) || s.d.some(Boolean);
 const dgEkstra = s => dgV(s.K) || dgV(s.a) || dgV(s.p);                       // hocasız gönderilemeyenler (puansız harf gönderilmez)
-const dgHocaEksik = s => { const n = s.h.split(/[,;]/).filter(h => h.trim()).length; return dgEkstra(s) && n !== 1 ? `Ekstra bölümünü doldurdun: dersi aldığın ${n ? 'tek ' : ''}hocayı yaz.` : ''; };
+const dgHocaEksik = s => { const n = s.h.split(/[,;]/).filter(h => h.trim()).length; return dgEkstra(s) && n !== 1 ? `Harf sistemi, AA sınırı ya da puan için dersi aldığın ${n ? 'tek ' : ''}hocayı yaz.` : ''; };
 const dgVeri = s => ({ kod: s.kod.trim(), donem: s.yil && s.m ? s.yil + s.m : '', h: s.h, ort: s.ort, d: s.d, n: s.n, s: s.s, A: dgV(s.A), T: dgV(s.T), K: dgV(s.K), a: s.a, p: s.p, hf: dgV(s.p) ? s.hf : '', z: dgV(s.z), not: s.not });
 // Zorluk oyunun kodu: ders başına rastgele, bu cihazda kalır. Aynı kişinin oyu bir kez sayılır ama kod kişiye ya da öteki derslerine bağlanamaz.
 function dgOy(kod) {
@@ -2346,18 +2347,18 @@ const dgGonderildi = s => stored('dg-giden', []).includes(dgIz(s));
 const dgGidecek = () => { const l = dg.satirlar.filter(dgDolu); return l.length ? l : dg.satirlar.filter(s => s.kod.trim()); };
 const dgHepsiAd = () => { const n = dg.satirlar.filter(dgDolu).length; return `${icon('send')}Hepsini gönder${n ? ` (${n})` : ''}`; };
 function viewDersGonder(kod) {
-  if (kod) {
+  dg.geri = kod;
+  if (kod && !(history.state?.dg && dg.satirlar.length)) {               // sayfa yenilenince ya da geri gelinince ikinci blok açılmaz
     const i = dg.satirlar.findIndex(s => !dgDolu(s));                    // ders sayfasından gelindi: boş satır o dersle açılır
     if (i >= 0) dg.satirlar[i].kod = kod; else dg.satirlar.push(dgBos(kod));
     dg.acik = i >= 0 ? i : dg.satirlar.length - 1;
-    history.replaceState(history.state, '', '#/ekstra/ders/gonder');
-    lastPage = prevHash = location.hash;
+    history.replaceState({ ...history.state, dg: 1 }, '');
   } else if (!dg.satirlar.length) Object.assign(dg, { satirlar: [dgBos()], acik: 0 });
-  return '<p><a href="#/ekstra/ders">← Ders Bilgisi</a></p>' + header('Ders bilgisi gönder') +
+  return `<p><a href="${kod ? dersHref(kod) : '#/ekstra/ders'}">← ${kod ? esc(kod) : 'Ders Bilgisi'}</a></p>` + header('Bilgi gönder') +
     `<div class="card dg-ust"><p><b>Okulumuzun ders bilgisini birlikte geliştirelim.</b> Bildiğin hoca, not ortalaması ya da zorluk, senden sonra o dersi alacaklara yol gösterir; birkaç alan bile yeter.</p>
       <p>Gönderdiğin bilgi önce denetlenir, sonra herkese açık ders verisine eklenir. Adın hiçbir yere yazılmaz.</p></div>` +
     (hasAccount ? `<div class="card db-katki"><div><b>Hızlı doldur</b><p class="muted small">Ortam'daki derslerinin geçmiş dönemleri ve aldığın harf aşağıdaki forma yazılır. Hiçbir şey gönderilmez, önce görüp düzenlersin.</p></div>
-      <button type="button" class="btn" data-dg-ortam>${icon('download')}Ortam'daki derslerimi forma doldur</button></div><div id="dg-ortam" aria-live="polite"></div>` : '') +
+      <button type="button" class="btn" data-dg-ortam${dg.doluyor ? ' disabled' : ''}>${icon('download')}Ortam'daki derslerimi forma doldur</button></div><div id="dg-ortam" aria-live="polite"></div>` : '') +
     `<div id="dg-form"><div id="dg-list">${dgListe()}</div>
       <button type="button" class="btn dg-ekle" data-dg-ekle>+ Ders ekle</button>
       <div class="card dg-son"><div class="row">${hasAccount ? `<button type="button" class="btn primary" data-dg-hepsi>${dgHepsiAd()}</button>` : ''}<button type="button" class="btn" data-dg-kopya>${icon('clipboard')}Metni kopyala</button></div>
@@ -2365,46 +2366,51 @@ function viewDersGonder(kod) {
       <p class="muted small">${hasAccount ? 'Okul e-posta adresinden kolektif veriye eklenmek üzere gider. Geliştirici yalnızca e-posta adresini görür, adını görmez; metnin sonuna uygulama sürümü ve cihaz türü eklenir. İstersen metni kopyalayıp' : 'Giriş yapmadan gönderilemez; metni kopyalayıp'} uygulamanın geliştirildiği ${DG_GITHUB} herkese açık olarak da paylaşabilirsin.</p></div></div>`;
 }
 const DG_GITHUB = `<a href="https://github.com/Soft-Coder-183/ortam-sade/issues/new" target="_blank" rel="noopener">GitHub'da</a>`;
-const dgGidenler = () => (dg.giden.length ? `<p class="fb-ok">Teşekkürler! Gönderildi: ${esc([...new Set(dg.giden)].join(', '))}. Kopyası Webmail'de Gönderilmiş kutusunda.</p>` : '');
+const dgGidenler = () => (dg.giden.length ? `<p class="fb-ok">Teşekkürler! Gönderildi: ${esc([...new Set(dg.giden)].join(', '))}. Kopyası Webmail'de Gönderilmiş kutusunda.${dg.geri ? ` <a href="${dersHref(dg.geri)}">${esc(dg.geri)} sayfasına dön</a>` : ''}</p>` : '');
 const dgDonem = s => (s.yil && s.m ? `${s.yil}-${+s.yil + 1} ${DB_MEVSIM[s.m]}` : '');
 const dgOzet = s => [dgDonem(s) || (!dgV(s.A) && !dgV(s.T) && 'dönem seçilmedi'), s.h, s.ort && `ort. ${String(s.ort).replace('.', ',')}`, s.d.some(Boolean) && 'not dağılımı', s.n && `${s.n} öğrenci`, s.s && `${s.s} şube`, dgV(s.A) && `asıl ${DB_MEVSIM[s.A]}`, dgV(s.T) && `tekrar ${DB_MEVSIM[s.T]}`,
-  s.z && `zorluk: ${DG_ZORLUK[s.z - 1].toLocaleLowerCase('tr')}`, dgV(s.K) && DB_SISTEM[s.K].toLocaleLowerCase('tr'), s.a && `AA sınırı ${s.a}`, s.p && s.hf && `${s.p} ile ${s.hf}`, s.not && 'not'].filter(Boolean).join(' · ');
-function dgListe() {
+  s.z && `zorluk: ${DG_ZORLUK[s.z - 1].toLocaleLowerCase('tr')}`, dgV(s.K) && DB_SISTEM[s.K].toLocaleLowerCase('tr'), s.a && `AA sınırı ${s.a}`, s.p && s.hf && `${s.p} ile ${s.hf}`, s.not && 'ek bilgi'].filter(Boolean).join(' · ');
+// Ekstra hiçbir zaman kendiliğinden açılmaz; içinde ne olduğu özet satırında yazar
+const dgEkOzet = s => { const l = [dgV(s.K) && 'harf sistemi', dgV(s.a) && 'AA sınırı', dgV(s.p) && 'puanın', dgV(s.hf) && 'harfin', dgV(s.n) && 'öğrenci sayısı', dgV(s.s) && 'şube sayısı'].filter(Boolean);
+  return `· ${l.length ? l.join(', ') + ' dolduruldu' : 'harf sistemi, AA sınırı, puanın, öğrenci ve şube sayısı'}`; };
+function dgBlok(s, i, acik) {
   const yil = new Date().getFullYear(), sec = (v, l) => l.map(([k, t]) => `<option value="${k}"${String(v) === String(k) ? ' selected' : ''}>${t}</option>`).join('');
   const BILMEM = [['', ''], ['?', 'Bilmiyorum']];
-  return dg.satirlar.map((s, i) => `<div class="card dg-row" data-dg="${i}"><details${i === dg.acik ? ' open' : ''}><summary><b>${esc(s.kod || 'Yeni ders')}</b> <span class="muted small">${esc(dgOzet(s))}</span></summary>
+  return `<div class="card dg-row" data-dg="${i}"><details${acik ? ' open' : ''}><summary><b>${esc(s.kod || 'Yeni ders')}</b> <span class="muted small">${esc(dgOzet(s))}</span></summary>
     <div class="dg-g">
-      <div class="dg-f"><label for="dg-k${i}">Ders kodu</label><input id="dg-k${i}" data-dg-kod data-dg-a="kod" value="${esc(s.kod)}" placeholder="BİL 211" autocomplete="off" maxlength="20"><div class="dg-on"></div></div>
-      <div class="dg-f"><label for="dg-y${i}">Dönem</label><div class="dg-2"><select id="dg-y${i}" data-dg-a="yil">${sec(s.yil, [['', 'Yıl'], ...Array.from({ length: yil - 2005 }, (_, k) => [yil - k, `${yil - k}-${yil - k + 1}`])])}</select>
+      <div class="dg-f"><label for="dg-k${s.no}">Ders kodu</label><input id="dg-k${s.no}" data-dg-kod data-dg-a="kod" value="${esc(s.kod)}" placeholder="BİL 211" autocomplete="off" maxlength="20"><div class="dg-on"></div></div>
+      <div class="dg-f"><label for="dg-y${s.no}">Dönem</label><div class="dg-2"><select id="dg-y${s.no}" data-dg-a="yil">${sec(s.yil, [['', 'Yıl'], ...Array.from({ length: yil - 2005 }, (_, k) => [yil - k, `${yil - k}-${yil - k + 1}`])])}</select>
         <select data-dg-a="m" aria-label="Güz, Bahar ya da Yaz">${sec(s.m, [['', 'Dönem'], ...Object.entries(DB_MEVSIM)])}</select></div></div>
-      <div class="dg-f"><label for="dg-h${i}">Ders hocası <span class="muted">(birden çoksa virgülle)</span></label><input id="dg-h${i}" data-dg-a="h" value="${esc(s.h)}" autocomplete="off" maxlength="400" aria-describedby="dg-he${i}"><p class="dg-hata small" id="dg-he${i}" role="alert"></p></div>
-      <div class="dg-f"><label for="dg-o${i}">Geçme ortalaması</label><input id="dg-o${i}" data-dg-a="ort" value="${esc(s.ort)}" inputmode="decimal" placeholder="2,45" autocomplete="off" maxlength="6"></div>
-      <div class="dg-f"><label for="dg-s${i}">Dersi alan öğrenci sayısı <span class="muted">(aralık da olur)</span></label><input id="dg-s${i}" data-dg-a="n" value="${esc(s.n)}" placeholder="45 ya da 40-60" autocomplete="off" maxlength="11"></div>
-      <div class="dg-f"><label for="dg-u${i}">Şube sayısı</label><input id="dg-u${i}" data-dg-a="s" value="${esc(s.s)}" inputmode="numeric" placeholder="2" autocomplete="off" maxlength="2"></div>
-      <div class="dg-f"><label for="dg-a${i}">Asıl dönemi</label><select id="dg-a${i}" data-dg-a="A">${sec(s.A, [...BILMEM, ...Object.entries(DB_MEVSIM)])}</select></div>
-      <div class="dg-f"><label for="dg-t${i}">Tekrar dönemi</label><select id="dg-t${i}" data-dg-a="T">${sec(s.T, [...BILMEM, ...Object.entries(DB_MEVSIM)])}</select></div>
+      <div class="dg-f"><label for="dg-h${s.no}">Ders hocası <span class="muted">(birden çoksa virgülle)</span></label><input id="dg-h${s.no}" data-dg-a="h" value="${esc(s.h)}" autocomplete="off" maxlength="400" aria-describedby="dg-he${s.no}"><p class="dg-hata small" id="dg-he${s.no}" role="alert"></p></div>
+      <div class="dg-f"><label for="dg-o${s.no}">Geçme ortalaması</label><input id="dg-o${s.no}" data-dg-a="ort" value="${esc(s.ort)}" inputmode="decimal" placeholder="2,45" autocomplete="off" maxlength="6"></div>
+      <div class="dg-f"><label for="dg-a${s.no}">Asıl dönemi</label><select id="dg-a${s.no}" data-dg-a="A">${sec(s.A, [...BILMEM, ...Object.entries(DB_MEVSIM)])}</select></div>
+      <div class="dg-f"><label for="dg-t${s.no}">Tekrar dönemi</label><select id="dg-t${s.no}" data-dg-a="T">${sec(s.T, [...BILMEM, ...Object.entries(DB_MEVSIM)])}</select></div>
       <fieldset class="dg-f dg-tam"><legend>Not dağılımı <span class="muted">(öğrenci sayısı)</span></legend><div class="dg-n">${DB_HARF.map((h, k) => `<label>${h}<input data-dg-d="${k}" value="${esc(s.d[k])}" inputmode="numeric" maxlength="4" autocomplete="off"></label>`).join('')}</div></fieldset>
-      <div class="dg-f"><label for="dg-z${i}">Zorluk</label><select id="dg-z${i}" data-dg-a="z">${sec(s.z, [['', ''], ...DG_ZORLUK.map((z, k) => [k + 1, z])])}</select></div>
-      <div class="dg-f"><label for="dg-n${i}">Not</label><textarea id="dg-n${i}" data-dg-a="not" rows="1" maxlength="500">${esc(s.not)}</textarea></div>
-      <details class="dg-tam dg-ek"${dgEkstra(s) || s.hf ? ' open' : ''}><summary><span class="chev">›</span>Ekstra <span class="muted small">harf sistemi, AA sınırı, puanın</span></summary><div class="dg-g">
-        <div class="dg-f"><label for="dg-c${i}">Harf sistemi</label><select id="dg-c${i}" data-dg-a="K">${sec(s.K, [...BILMEM, ...Object.entries(DB_SISTEM)])}</select></div>
-        <div class="dg-f"><label for="dg-b${i}">AA sınırı <span class="muted">(tahmini, 100 üzerinden)</span></label><input id="dg-b${i}" data-dg-a="a" value="${esc(s.a)}" inputmode="decimal" placeholder="85" autocomplete="off" maxlength="6"></div>
-        <div class="dg-f"><label for="dg-p${i}">Puanın <span class="muted">(100 üzerinden)</span></label><input id="dg-p${i}" data-dg-a="p" value="${esc(s.p)}" inputmode="decimal" placeholder="72,5" autocomplete="off" maxlength="6"></div>
-        <div class="dg-f"><label for="dg-f${i}">Aldığın harf</label><select id="dg-f${i}" data-dg-a="hf">${sec(s.hf, [['', ''], ...DB_HARF.map(h => [h, h])])}</select></div>
-        <p class="muted small dg-tam">Puan yazmazsan harfin gönderilmez. Herkese açık veride yalnızca harflerin puan aralığı görünür.</p></div></details>
+      <div class="dg-f"><label for="dg-z${s.no}">Zorluk</label><select id="dg-z${s.no}" data-dg-a="z">${sec(s.z, [['', ''], ...DG_ZORLUK.map((z, k) => [k + 1, z])])}</select></div>
+      <details class="dg-tam dg-ek"><summary><span class="chev">›</span>Ekstra <span class="muted small dg-eko">${dgEkOzet(s)}</span></summary><div class="dg-g">
+        <div class="dg-f"><label for="dg-c${s.no}">Harf sistemi</label><select id="dg-c${s.no}" data-dg-a="K">${sec(s.K, [...BILMEM, ...Object.entries(DB_SISTEM)])}</select></div>
+        <div class="dg-f"><label for="dg-b${s.no}">AA sınırı <span class="muted">(tahmini, 100 üzerinden)</span></label><input id="dg-b${s.no}" data-dg-a="a" value="${esc(s.a)}" inputmode="decimal" placeholder="85" autocomplete="off" maxlength="6"></div>
+        <div class="dg-f"><label for="dg-p${s.no}">Puanın <span class="muted">(100 üzerinden)</span></label><input id="dg-p${s.no}" data-dg-a="p" value="${esc(s.p)}" inputmode="decimal" placeholder="72,5" autocomplete="off" maxlength="6"></div>
+        <div class="dg-f"><label for="dg-f${s.no}">Aldığın harf</label><select id="dg-f${s.no}" data-dg-a="hf">${sec(s.hf, [['', ''], ...DB_HARF.map(h => [h, h])])}</select></div>
+        <p class="muted small dg-tam">Puan yazmazsan harfin gönderilmez. Herkese açık veride yalnızca harflerin puan aralığı görünür.</p>
+        <div class="dg-f"><label for="dg-s${s.no}">Dersi alan öğrenci sayısı <span class="muted">(aralık da olur)</span></label><input id="dg-s${s.no}" data-dg-a="n" value="${esc(s.n)}" placeholder="45 ya da 40-60" autocomplete="off" maxlength="11"></div>
+        <div class="dg-f"><label for="dg-u${s.no}">Şube sayısı</label><input id="dg-u${s.no}" data-dg-a="s" value="${esc(s.s)}" inputmode="numeric" placeholder="2" autocomplete="off" maxlength="2"></div></div></details>
+      <div class="dg-f dg-tam"><label for="dg-n${s.no}">Eklemek istediğin bir şey</label><textarea id="dg-n${s.no}" data-dg-a="not" rows="2" maxlength="500">${esc(s.not)}</textarea></div>
       <div class="row dg-tam dg-is"><button type="button" class="btn" data-dg-onizle>${icon('eye')}Önizle</button>${hasAccount ? `<button type="button" class="btn" data-dg-tek>${icon('send')}Yalnızca bunu gönder</button>` : ''}</div>
       <div class="dg-tam dg-cik" aria-live="polite"></div>
-    </div></details><button type="button" class="dg-x" data-dg-sil aria-label="${esc(s.kod || 'Bu')} dersini listeden sil" title="Listeden sil">×</button></div>`).join('');
+    </div></details><button type="button" class="dg-x" data-dg-sil aria-label="${esc(s.kod || 'Bu')} dersini listeden sil" title="Listeden sil">×</button></div>`;
 }
+const dgListe = () => dg.satirlar.map((s, i) => dgBlok(s, i, i === dg.acik)).join('');
 const dgSayac = () => { const b = $view.querySelector('[data-dg-hepsi]'), o = document.getElementById('dg-out'); if (b) b.innerHTML = dgHepsiAd(); if (o) o.innerHTML = dgGidenler(); };       // eski hata da silinir
 const dgCiz = () => { const l = document.getElementById('dg-list'); if (l) l.innerHTML = dgListe(); dgSayac(); };
 const dgKutu = s => $view.querySelector(`[data-dg="${dg.satirlar.indexOf(s)}"]`);
 const dgIste = async (l, onizle) => { const r = await post('/api/ders-katki', dgGovde(l, onizle)).catch(() => null); return { ok: !!r?.ok, durum: r?.status, j: r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' } }; };
-// Hata o dersin bloğunda gösterilir; eksik olan hocaysa alan işaretlenir
-function dgHata(s, metin, hoca = false) {
+// Hata o dersin bloğunda gösterilir; eksik olan hocaysa alan işaretlenir. Ekstra'yla ilgiliyse orası açılır ve özet satırında da yazar.
+function dgHata(s, metin, hoca = false, ek = hoca) {
   const k = dgKutu(s);
   if (!k) return;
   k.querySelector('details').open = true;
+  if (ek) { const o = k.querySelector('.dg-eko'); o.textContent = '· ' + metin; o.classList.replace('muted', 'dg-kotu'); k.querySelector('.dg-ek').open = true; }
   const h = k.querySelector('[data-dg-a=h]');
   if (hoca) { h.setAttribute('aria-invalid', 'true'); k.querySelector('.dg-hata').textContent = metin; h.focus({ preventScroll: true }); h.closest('.dg-f').scrollIntoView({ block: 'center' }); return; }
   const c = k.querySelector('.dg-cik');
@@ -2415,7 +2421,7 @@ const dgDenetle = l => { const s = l.find(dgHocaEksik); if (s) dgHata(s, dgHocaE
 // Sunucunun "3. satır: …" hatası ilgili bloğa yazılır; satırı belli olmayan hata çıkış yerine
 function dgSunucuHata(l, error, out) {
   const [, no, metin] = /^(\d+)\. satır: (.*)$/s.exec(error ?? '') ?? [], s = l[no - 1];
-  if (s) { dgHata(s, metin[0].toLocaleUpperCase('tr') + metin.slice(1) + '.'); if (out.id === 'dg-out') out.innerHTML = `<p class="fb-err">Gönderilmedi. ${esc(s.kod || 'Yeni ders')}: ${esc(metin)}.</p>`; return true; }
+  if (s) { dgHata(s, metin[0].toLocaleUpperCase('tr') + metin.slice(1) + '.', false, /öğrenci sayısı|şube|harf|puan|AA sınırı/.test(metin)); if (out.id === 'dg-out') out.innerHTML = `<p class="fb-err">Gönderilmedi. ${esc(s.kod || 'Yeni ders')}: ${esc(metin)}.</p>`; return true; }
   return false;
 }
 async function dgGonder(l, out) {
@@ -2442,6 +2448,56 @@ async function dgGonder(l, out) {
   out.innerHTML = '';
   if (!dgSunucuHata(yeni, j.error, out)) out.innerHTML = `<p class="fb-err">${esc(j.error || 'Gönderilemedi.')}${/^Az önce/.test(j.error) ? '' : `<br>"Metni kopyala" ile alıp ${DG_GITHUB} paylaşabilirsin.`}</p>`;
 }
+const dgEkCiz = (kutu, s) => { const o = kutu.querySelector('.dg-eko'); o.textContent = dgEkOzet(s); o.classList.replace('dg-kotu', 'muted'); };
+// Ortam'dan gelen dönemler forma eklenir. Liste yeniden çizilmez: açık blok ve yazılan alan olduğu gibi kalır.
+// gelen: bu doldurmada bir kez eklenenler (kullanıcı sildiyse sonraki parçada geri gelmesin)
+function dgEkle(l, gelen) {
+  const mevcut = new Map(dg.satirlar.map(x => [dgAd(x), x])), giden = new Set(stored('dg-giden', []).map(x => x.split('.')[0])), yeni = [], liste = document.getElementById('dg-list');
+  for (const x of l) {
+    const y = { ...dgBos(x.kod), yil: x.donem.slice(0, 4), m: x.donem[4], h: x.h.join(', '), ort: x.ort == null ? '' : String(x.ort).replace('.', ','), d: x.d ? x.d.map(String) : Array(8).fill(''), hf: x.hf ?? '', o: true }, ad = dgAd(y), var_ = mevcut.get(ad);
+    if (var_ && !var_.hf && y.hf) { var_.hf = y.hf; const k = dgKutu(var_); if (k) { k.querySelector('[data-dg-a=hf]').value = y.hf; dgEkCiz(k, var_); } }
+    if (!var_ && !giden.has(ad) && !gelen.has(ad)) yeni.push(y);
+    gelen.add(ad);
+  }
+  if (!yeni.length) return 0;
+  const kutular = new Map(dg.satirlar.map(s => [s, dgKutu(s)]));
+  dg.satirlar = dg.satirlar.filter(s => { const k = kutular.get(s), kal = dgDolu(s) || k?.contains(document.activeElement); if (!kal) k?.remove(); return kal; });
+  const n = dg.satirlar.length;
+  dg.satirlar.push(...yeni);
+  dg.acik = -1;
+  if (liste) {
+    liste.insertAdjacentHTML('beforeend', yeni.map((s, k) => dgBlok(s, n + k, false)).join(''));
+    [...liste.children].forEach((k, i) => { k.dataset.dg = i; if (k.firstElementChild.open) dg.acik = i; });
+  }
+  dgSayac();
+  return yeni.length;
+}
+// "Ortam'daki derslerimi forma doldur": iş sürerken gelen dersler yarım saniyede bir forma eklenir. Bu arada sayfadan çıkılabilir.
+async function dgDoldur() {
+  if (dg.doluyor) return;
+  const yaz = h => { const o = document.getElementById('dg-ortam'); if (o) o.innerHTML = h; }, dugme = () => { const b = $view.querySelector('[data-dg-ortam]'); if (b) b.disabled = dg.doluyor; };
+  const gelen = new Set();
+  let n = 0, bitti = false;
+  dg.doluyor = true;
+  dugme();
+  yaz(`<p class="muted small">${icon('loader', 'spin')} <span data-dg-ilerle>Ders sayfaların okunuyor…</span></p>`);
+  const is = post('/api/ders-gecmisim').catch(() => null).finally(() => { bitti = true; });
+  while (!bitti) {
+    await Promise.race([is, new Promise(r => setTimeout(r, 500))]);
+    const j = bitti ? null : await fetch('/api/ders-gecmisim').then(r => (r.ok ? r.json() : null)).catch(() => null);
+    if (bitti || !j) continue;
+    n += dgEkle(j.satirlar, gelen);
+    const o = $view.querySelector('[data-dg-ilerle]');
+    if (o && j.toplam) o.textContent = `Ders sayfaların okunuyor: ${j.biten}/${j.toplam} ders`;
+  }
+  const r = await is, j = r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' };
+  dg.doluyor = false;
+  dugme();
+  if (!r?.ok) return yaz(r?.status === 401 ? loginGate(j.site, j.siteName, true) : `<p class="fb-err">${esc(j.error || 'Alınamadı')}</p>`);
+  n += dgEkle(j.satirlar, gelen);
+  if (n && dg.satirlar.length === 1) { dg.acik = 0; const k = dgKutu(dg.satirlar[0]); if (k) k.firstElementChild.open = true; }
+  yaz(`<p class="fb-ok">${n ? `${n} dönem forma yazıldı, hiçbir şey gönderilmedi. Aşağıda görüp düzenle, istemediğini sil, sonra gönder.` : 'Forma yazılacak yeni bilgi yok.'}${j.eksik ? ` Bazı dersler alınamadı: ${esc(j.eksik)}` : ''}</p>`);
+}
 let dgTimer = null;
 $view.addEventListener('input', e => {
   const satir = e.target.closest('[data-dg]'), s = satir && dg.satirlar[satir.dataset.dg], alan = e.target.dataset.dgA;
@@ -2450,6 +2506,7 @@ $view.addEventListener('input', e => {
   if (!['z', 'A', 'T', 'K', 'a', 'p', 'hf', 'not'].includes(alan)) delete s.o;       // ders, dönem, hoca ya da sayılar elle değişti: artık Ortam'daki hâli değil
   satir.querySelector('summary').innerHTML = `<b>${esc(s.kod || 'Yeni ders')}</b> <span class="muted small">${esc(dgOzet(s))}</span>`;
   satir.querySelector('.dg-cik').innerHTML = '';                             // gösterilen metin ya da hata eskidi
+  if (!dgHocaEksik(s) || !satir.querySelector('.dg-hata').textContent) dgEkCiz(satir, s);
   if (!dgHocaEksik(s)) { satir.querySelector('.dg-hata').textContent = ''; satir.querySelector('[data-dg-a=h]').removeAttribute('aria-invalid'); }
   dgSayac();
   if (!e.target.matches('[data-dg-kod]')) return;
@@ -2483,7 +2540,7 @@ $view.addEventListener('click', async e => {
     dg.acik = dg.satirlar.length - 1;                                        // yalnızca yeni ders açık kalır
     dgCiz();
     document.querySelector(`[data-dg="${dg.acik}"]`).scrollIntoView({ block: 'start' });
-    return document.getElementById(`dg-k${dg.acik}`).focus({ preventScroll: true });
+    return document.querySelector(`[data-dg="${dg.acik}"] [data-dg-kod]`).focus({ preventScroll: true });
   }
   if (e.target.closest('[data-dg-onizle]')) {
     if (!dgDenetle([s])) return;
@@ -2495,26 +2552,7 @@ $view.addEventListener('click', async e => {
   }
   if (e.target.closest('[data-dg-tek]')) return dgGonder([s], satir.querySelector('.dg-cik'));
   if (e.target.closest('[data-dg-hepsi]')) return dgGonder(dgGidecek(), document.getElementById('dg-out'));
-  const ortamdan = e.target.closest('[data-dg-ortam]');
-  if (ortamdan) {
-    const out = document.getElementById('dg-ortam');
-    ortamdan.disabled = true;
-    out.innerHTML = `<p class="muted small">${icon('loader', 'spin')} Ders sayfaların okunuyor…</p>`;
-    const r = await post('/api/ders-gecmisim').catch(() => null), j = r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' };
-    ortamdan.disabled = false;
-    if (!r?.ok) { out.innerHTML = r?.status === 401 ? loginGate(j.site, j.siteName, true) : `<p class="fb-err">${esc(j.error || 'Alınamadı')}</p>`; return; }
-    const mevcut = new Map(dg.satirlar.map(x => [dgAd(x), x])), giden = new Set(stored('dg-giden', []).map(x => x.split('.')[0])), yeni = [];
-    for (const x of j.satirlar) {
-      const y = { ...dgBos(x.kod), yil: x.donem.slice(0, 4), m: x.donem[4], h: x.h.join(', '), ort: x.ort == null ? '' : String(x.ort).replace('.', ','), d: x.d ? x.d.map(String) : Array(8).fill(''), hf: x.hf ?? '', o: true }, var_ = mevcut.get(dgAd(y));
-      if (var_) var_.hf ||= y.hf; else if (!giden.has(dgAd(y))) yeni.push(y);
-    }
-    dg.satirlar = [...dg.satirlar.filter(dgDolu), ...yeni];
-    if (!dg.satirlar.length) dg.satirlar.push(dgBos());
-    dg.acik = dg.satirlar.length === 1 ? 0 : -1;
-    dgCiz();
-    out.innerHTML = `<p class="fb-ok">${yeni.length ? `${yeni.length} dönem forma yazıldı, hiçbir şey gönderilmedi. Aşağıda görüp düzenle, istemediğini sil, sonra gönder.` : 'Forma yazılacak yeni bilgi yok.'}${j.eksik ? ` Bazı dersler alınamadı: ${esc(j.eksik)}` : ''}</p>`;
-    return;
-  }
+  if (e.target.closest('[data-dg-ortam]')) return dgDoldur();
   if (e.target.closest('[data-dg-kopya]')) {
     const l = dgGidecek(), out = document.getElementById('dg-out');
     if (!l.length) { out.innerHTML = '<p class="fb-err">Önce en az bir dersi doldur.</p>'; return; }
@@ -2615,6 +2653,7 @@ async function viewArsiv(r, ctx) {
   const kirinti = d.kok ? '' : `<nav class="ar-yol" aria-label="Klasör yolu">${arsivYol(d)}</nav>`;
   const geri = arsivGeri ? `<p><a href="${esc(arsivGeri)}">← Ders Bilgisi: ${esc(decodeURIComponent(arsivGeri.split('/').pop()).replace(/^(\D+)(\d)/, '$1 $2'))}</a></p>` : '';
   return geri + kirinti + header(d.kok ? 'Ders Arşivi' : son.ad, d.kok ? `Çıkmış sınavlar, notlar, ödevler · ${sayi(d.toplam)} dosya` : (d.agac ? son.ders : BOLUM[son.ad]) || '') +
+    (d.bilgi?.length ? `<div class="db-ust">${d.bilgi.map(k => `<a class="btn" href="${dersHref(k)}">${icon('info')}Ders bilgisi${d.bilgi.length > 1 ? `: ${esc(k)}` : ''}</a>`).join('')}</div>` : '') +
     (d.kok ? '<div class="banner ar-uyari"><span><b>Resmî arşiv değildir.</b> TOBB ETÜ ile bağlantısı yoktur. Arşivi hazırlayan: Barbaros Köş (MTBBK), TOBB ETÜ Bilgisayar Topluluğu.</span></div>' : '') +
     `<label class="ara-kutu">${icon('search')}<input type="search" data-ar-q="${esc(d.agac?.id ?? id)}" placeholder="${d.kok ? 'Arşivde ara (ör. BİL 212 final)' : d.agac ? 'Bu derste ara' : 'Bu bölümde ara'}" aria-label="Arşivde ara" value="${esc(arsivQ)}" autocomplete="off" enterkeyhint="search"></label>
     <div id="ar-sonuc" aria-live="polite" hidden></div><div id="ar-ic"${arsivQ ? ' hidden' : ''}>` +
@@ -2803,7 +2842,7 @@ function araDizin() {
     for (const [id, label, ic] of n.items) l.push({ g: 'sayfa', t: label, a: n.label, k: SAYFA_K[`${n.id}/${id}`], h: `#/${n.id}/${id}`, ic: ic || n.icon, oncelik: 6 });
   }
   l.push({ g: 'sayfa', t: 'Gelişmiş takvim', a: 'Akademik Takvim', k: 'deneysel ay hafta etkinlik ekle ajanda ics google takvim calendar apple outlook dışa aktar', h: '#/ekstra/takvim/gelismis', ic: 'calendar', oncelik: 4 });
-  l.push({ g: 'sayfa', t: 'Ders bilgisi gönder', a: 'Ders Bilgisi', k: 'katkı veri ekle düzelt', h: '#/ekstra/ders/gonder', ic: 'send', oncelik: 2 });
+  l.push({ g: 'sayfa', t: 'Bilgi gönder', a: 'Ders Bilgisi', k: 'katkı veri ekle düzelt', h: '#/ekstra/ders/gonder', ic: 'send', oncelik: 2 });
   if (!g) for (const [t, a, k, id, , kosul] of AYARLAR) if (!kosul || kosul()) l.push({ g: 'ayar', t, a, k: k + ' ayar', h: '#/hesap/ayar-' + id, ic: 'settings', oncelik: 4 });
   if (!IS_PLAY) l.push({ g: 'ayar', t: 'Güncellemeleri denetle', a: 'Hakkımızda', k: 'yeni sürüm güncelle ayar', h: '#/hakkinda/hakkimizda', ic: 'download', oncelik: 2 });
   SSS.forEach(([q, a], i) => l.push({ g: 'sss', t: q, a, h: '#/hakkinda/sss/' + i, ic: 'help' }));

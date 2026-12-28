@@ -178,10 +178,15 @@ async function planOrtam(key, fn) {
 }
 
 // Ortam'da açılmış ders sayfalarındaki önceki dönemler Ders Bilgisi'nin kaydına işlenir (server/ders-gecmisi.mjs). Yalnızca önbellek okunur.
-const ortamDersleri = async () => (((await cached('derslerim').catch(() => null))?.data?.courses) ?? []).filter(c => c.ortamId);
+// Derslerim hiç açılmadıysa yalnızca Ortam'ın kendi ders listesi (courses) kullanılır.
+const ortamDersleri = async () => {
+  const l = (((await cached('derslerim').catch(() => null))?.data?.courses) ?? []).filter(c => c.ortamId);
+  return l.length ? l : ((await cached('courses').catch(() => null))?.data?.courses ?? []).map(c => ({ code: c.code, name: c.name, ortamId: c.id }));
+};
+let gecmisIs = null;          // süren "forma doldur" işi: { biten, toplam } (ders sayısı)
 async function gecmisiIsle() {
   const l = await ortamDersleri(), sayfalar = [];
-  for (const c of l) { const e = await cached('course?id=' + c.ortamId).catch(() => null); if (e?.data) sayfalar.push({ kod: c.code, ad: c.name, veri: e.data }); }
+  for (const c of l) { const e = await cached('course?id=' + c.ortamId).catch(() => null); if (e?.data) sayfalar.push({ kod: c.code, ad: c.name, id: c.ortamId, veri: e.data }); }
   // Derslerin dönemi: Not Görüntüleme'de bu derslerin çoğunun birlikte bulunduğu en yeni dönem; bulunamazsa hoca hiçbir döneme yazılmaz
   const kodlar = new Set(l.map(c => gecmis.dersKodu(c.code)));
   const t = (await cached('notlar').catch(() => null))?.data?.liste?.map(x => ({ donem: dersler.donemAnahtari(x.term), n: x.courses.filter(c => kodlar.has(gecmis.dersKodu(c.code))).length }))
@@ -463,6 +468,8 @@ export async function handleApi(req) {
         const hepsi = arsiv.dersler(), l = (await cached('derslerim').catch(() => null))?.data?.courses ?? [];
         d.benim = l.filter(c => hepsi[c.key]).map(c => ({ kod: c.code.replace(/\.\d+$/, ''), ad: c.name, id: hepsi[c.key].id, dosya: hepsi[c.key].dosya }));
       }
+      // Ders klasöründe Ders Bilgisi düğmesi: yalnızca veri setinde olan kodlar
+      if (d.agac) d.bilgi = [...new Set(arsiv.kodlar(d.yol.at(-1).ad).map(k => dersler.kod(k)).filter(Boolean))];
       return send(200, d);
     } catch (e) { return send(502, { error: 'Arşiv açılamadı: ' + arsivHata(e) }); }
   }
@@ -496,27 +503,34 @@ export async function handleApi(req) {
     const benim = !q && credentials.get() ? (await ortamDersleri()).map(c => ({ kod: gecmis.dersKodu(c.code), ad: c.name })) : [];
     return send(200, { sonuc: dersler.ara(q).map(x => ({ ...x, acik: acik.has(x.kod) })), benim });
   }
-  // Gönderme formunu kullanıcının derslerinin geçmişiyle doldurur: açılmamış ders sayfaları yalnızca bu düğmeyle, sırayla istenir
+  // Gönderme formunu kullanıcının derslerinin geçmişiyle doldurur: okunmamış ders sayfaları yalnızca bu düğmeyle, en çok dördü aynı anda istenir.
+  // GET: iş sürerken kaç dersin okunduğu ve o ana kadar gelen satırlar (harfler belli olmadan satır verilmez)
+  if (name === 'ders-gecmisim' && req.method === 'GET') {
+    const n = (await cached('notlar').catch(() => null))?.data;
+    return send(200, { ...(gecmisIs ?? { biten: 0, toplam: 0 }), satirlar: gecmisIs && n ? gecmis.satirlar(await gecmisiIsle(), gecmis.harflerim(n)) : [] });
+  }
   if (name === 'ders-gecmisim' && req.method === 'POST') {
+    const is = gecmisIs = { biten: 0, toplam: 0 };
     try {
-      if (!(await ortamDersleri()).length) {
-        const d = (await refresh('derslerim', 'ortam', courses.derslerim)).data;
-        if (d.sources.ortam === 'login') throw new LoginRequired('ortam');
-        if (d.sources.ortam !== 'ok') throw new Error(d.errors.ortam);
+      if (!(((await cached('derslerim'))?.data?.courses) ?? []).some(c => c.ortamId)) {
+        const e = await cached('courses');
+        if (!e || Date.now() - e.t > staleAfter('courses')) await refresh('courses', 'ortam', ortam.courses);
       }
-      let hata = null;
-      for (const c of await ortamDersleri()) {
-        const key = 'course?id=' + c.ortamId;
-        if (!hata && !(await cached(key))) await refresh(key, 'ortam', () => ortam.course(c.ortamId)).catch(e => { hata = e; });
-      }
-      const n = await planOrtam('notlar', notlar);                                 // aldığı harfler (yalnızca forma)
+      const l = await ortamDersleri(), kayit = await gecmisiIsle(), eksik = [];
+      for (const c of l) if (!gecmis.okundu(kayit, c.code, c.ortamId) && !(await cached('course?id=' + c.ortamId))) eksik.push(c);
+      Object.assign(is, { biten: l.length - eksik.length, toplam: l.length });
+      let hata = null, n = null;
+      const isler = [async () => { n = await planOrtam('notlar', notlar); },               // aldığı harfler (yalnızca forma)
+        ...eksik.map(c => async () => { await refresh('course?id=' + c.ortamId, 'ortam', () => ortam.course(c.ortamId)); is.biten++; })];
+      // İlk hatadan sonra yeni sayfa istenmez
+      await Promise.all(Array.from({ length: 4 }, async () => { while (isler.length && !hata) await isler.shift()().catch(e => { hata ??= e; }); }));
       const satirlar = gecmis.satirlar(await gecmisiIsle(), gecmis.harflerim(n));
       if (hata && !satirlar.length) throw hata;
       return send(200, { satirlar, ...(hata ? { eksik: hataMetni(hata) } : {}) });
     } catch (e) {
       if (e instanceof LoginRequired) return send(401, { error: e.message, site: 'ortam', siteName: 'Ortam' });
       return send(502, { error: hataMetni(e) });
-    }
+    } finally { if (gecmisIs === is) gecmisIs = null; }
   }
   // Ders bilgisi gönderme: onizle ise yalnızca gidecek metin döner; gönderim aynı metni okul postasından yollar
   if (name === 'ders-katki' && req.method === 'POST') {
