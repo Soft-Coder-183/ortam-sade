@@ -96,7 +96,7 @@ test('ders arşivi: canlı liste, çevrimdışı liste, toplu ve açılmış zip
     const acik = await z({ id: F, ayikla: true });
     assert.equal(acik['Sınavlar/lab/src/Main.java'], 'class Main{}');
     assert.ok(Object.keys(acik).every(k => !k.includes('..') && !k.includes('MACOSX')));
-    assert.ok((await z({ id: id('zip'), dosya: true, ad: 'lab.zip' }))['src/Main.java']);
+    assert.ok((await z({ id: id('zip'), dosya: true, ad: 'lab.zip' }))['lab/src/Main.java']);
     await assert.rejects(arsiv.indir({ id: BOS }), /dosya yok/);
     const p = arsiv.indir({ id: F });
     await assert.rejects(arsiv.indir({ id: F }), /sürüyor/);
