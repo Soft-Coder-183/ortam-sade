@@ -2394,7 +2394,7 @@ function viewDersGonder(kod) {
       <button type="button" class="btn dg-ekle" data-dg-ekle>+ Ders ekle</button>
       <div class="card dg-son"><div class="row">${hasAccount ? `<button type="button" class="btn primary" data-dg-hepsi>${dgHepsiAd()}</button>` : ''}<button type="button" class="btn" data-dg-kopya>${icon('clipboard')}Metni kopyala</button></div>
       <div id="dg-out" aria-live="polite">${dgGidenler()}</div>
-      <p class="muted small">${hasAccount ? 'Okul e-posta adresinden kolektif veriye eklenmek üzere gider. Geliştirici yalnızca e-posta adresini görür, adını görmez; metnin sonuna uygulama sürümü ve cihaz türü eklenir. İstersen metni kopyalayıp' : 'Giriş yapmadan gönderilemez; metni kopyalayıp'} uygulamanın geliştirildiği ${DG_GITHUB} herkese açık olarak da paylaşabilirsin.</p></div></div>`;
+      <p class="muted small">${hasAccount ? 'Okul e-posta adresinden kolektif veriye eklenmek üzere gider. Geliştirici yalnızca e-posta adresini görür, adını görmez; metnin sonuna uygulama sürümü ve cihaz türü eklenir. İleti en geç 6 ayda silinir. İstersen metni kopyalayıp' : 'Giriş yapmadan gönderilemez; metni kopyalayıp'} uygulamanın geliştirildiği ${DG_GITHUB} herkese açık olarak da paylaşabilirsin.</p></div></div>`;
 }
 const DG_GITHUB = `<a href="https://github.com/Soft-Coder-183/ortam-sade/issues/new" target="_blank" rel="noopener">GitHub'da</a>`;
 const dgGidenler = () => (dg.giden.length ? `<p class="fb-ok">Teşekkürler! Gönderildi: ${esc([...new Set(dg.giden)].join(', '))}. Kopyası Webmail'de Gönderilmiş kutusunda.${dg.geri ? ` <a href="${dersHref(dg.geri)}">${esc(dg.geri)} sayfasına dön</a>` : ''}</p>` : '');
@@ -4291,7 +4291,7 @@ const geriBildirimHtml = () => `<div class="card about hk-fb"><p><b>Hata mı gö
       placeholder="Hata mı aldın? Eklenmesini ya da değiştirilmesini istediğin bir özellik var mı?"></textarea>
     <label class="fb-c"><input type="checkbox" name="info" checked> Sürüm ve cihaz türünü ekle</label>
     <div class="row"><button type="submit" class="btn primary">${icon('send')}Gönder</button></div>
-    <p class="muted small">Mesaj okul e-posta adresinden gönderilir, yanıt da oraya gelir.</p>
+    <p class="muted small">Mesaj okul e-posta adresinden gider. Geliştirici adresini görür, adını görmez. Adresin yalnızca yanıt için kullanılır, mesaj en geç 6 ayda silinir.</p>
     <div id="fb-out" aria-live="polite"></div>
   </form>`}<p class="muted small">Bir dersin açıldığı dönemleri, dersi veren hocaları veya dersin ortalamasını biliyorsan <a href="#/ekstra/ders/gonder">ders bilgisi gönder</a>.</p></div>`;
 $view.addEventListener('submit', async e => {

@@ -489,23 +489,23 @@ export async function syncWrite(text, replaceUid = null) {
 // kutusunda kalır. Alıcı adresi arayüzde gösterilmez; kodda da düz metin olarak durmaz (tersine çevrilmiş, base64).
 const FEEDBACK_TO = atob('bW9jLmxpYW1nQHgyMDIzbmlzdG9t').split('').reverse().join('');
 let feedbackAt = 0;
-export async function feedback({ text, info = '', brand = 'ETÜ Ortam' } = {}) {
+export async function feedback({ text, info = '', eposta = '', brand = 'ETÜ Ortam' } = {}) {
   const body = String(text ?? '').replace(/\r\n/g, '\n').trim();
   if (body.length < 5) throw new Error('Mesaj çok kısa.');
   if (body.length > 5000) throw new Error('Mesaj en fazla 5000 karakter olabilir.');
-  return gelistiriciye(`[${brand} · Geri bildirim] ${body.split('\n')[0]}`, body + (info ? `\n\n----\n${info}` : ''));
+  return gelistiriciye(`[${brand} · Geri bildirim] ${body.split('\n')[0]}`, body + (info ? `\n\n----\n${info}` : ''), { eposta });
 }
 // Ders bilgisi (Ders Bilgisi > Bilgi gönder): metni server/ders-katki.mjs denetleyip hazırlar
-// Öğrencinin adı gitmez: gönderen olarak kimlik numarası (adı From başlığına yazılır) değil düz e-posta adresi verilir. Webmail bunu
+// İkisinde de öğrencinin adı gitmez: gönderen olarak kimlik numarası (adı From başlığına yazılır) değil düz e-posta adresi verilir. Webmail bunu
 // kabul etmezse gönderilmez, adla yeniden denenmez.
 export const dersBilgisi = ({ konu, metin, eposta = '', brand = 'ETÜ Ortam' }) => gelistiriciye(`[${brand} · Ders bilgisi] ${konu}`, metin, { eposta, ara: 5_000 });
 const ADRES = /[^\s<>"'(),;]+@[^\s<>"'(),;]+/;
-async function gelistiriciye(konu, text, { eposta = null, ara = 30_000 } = {}) {
+async function gelistiriciye(konu, text, { eposta, ara = 30_000 } = {}) {
   if (Date.now() - feedbackAt < ara) throw new Error('Az önce gönderildi; yeniden göndermek için biraz bekle.');
   const c = await compose({ mode: 'new' });
   const subject = `${konu.replace(/\s+/g, ' ').slice(0, 92).trim()} #${Date.now().toString(36).slice(-5)}`;      // no: Gönderilmiş'te aynı postayı tanımak için
-  const kimlik = c.from.find(f => f.selected) ?? c.from[0], from = eposta === null ? kimlik?.id : (ADRES.exec(kimlik?.label ?? '') ?? ADRES.exec(eposta))?.[0];
-  if (eposta !== null && !from) throw new Error('E-posta adresin bulunamadı, bilgi gönderilmedi.');
+  const kimlik = c.from.find(f => f.selected) ?? c.from[0], from = (ADRES.exec(kimlik?.label ?? '') ?? ADRES.exec(eposta))?.[0];
+  if (!from) throw new Error('E-posta adresin bulunamadı, gönderilmedi.');
   try {
     await send({ id: c.id, from, to: FEEDBACK_TO, subject, text });
   } catch (e) {

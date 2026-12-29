@@ -22,6 +22,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - **Dönem programı (Açılan Dersler):** `node scripts/program.mjs` → `data/ders-programi.json` (`ders-verisi/donemler`'in en yeni dosyasından; derslik yok, istek yok). Dönem başında önce bu, sonra `dersler.mjs`. İkisi `data/veri-surum.json`'u yazar: `main`'e gönderilen ders verisi sürüm çıkmadan kullanıcılara sorulur (`server/veri.mjs`), bu yüzden göndermeden önce `npm test`.
 - **Ders veri seti:** `node scripts/dersler.mjs` → `data/dersler.json` (bütün bölümlerin dersleri, müfredatları, açılma dönemleri; okulun açık sayfaları, ~1 dakika).
   Gelen kullanıcı e-postaları: kopyala, `node scripts/katki.mjs --pano` (denetler, `data/ders-katki.json`'a işler, veri setini yeniler) (HANDOVER > Ders planı, Ders Bilgisi ve veri seti)
+- **Posta arşivi:** `.\posta-arsiv.ps1` (`-Deneme`, `-HerHafta`): geri bildirim ve ders bilgisi postalarını Gmail'den kullanıcının diskine kaydedip çöpe taşır. Kullanıcı kendi çalıştırır; kayıtların içeriği okunmaz (kullanıcı istedi, 29.12.2026).
 - **Lisanslar:** bağımlılık değişince `node scripts/lisanslar.mjs` → `public/lisanslar.txt` (test eksik kalanı yakalar)
 - **Tanıtım videosu:** `npm run tanitim` → `dist\tanitim\OrtamSade-tanitim.mp4` (sahte veri, 3100 portu; ffmpeg ve uv gerekir).
   Tek sahne: `node tanitim/yap.mjs kayit 04-dersler`, sonra `node tanitim/yap.mjs birlestir`

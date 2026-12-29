@@ -269,3 +269,12 @@ test('lisansüstü ders aranır ve işaretlidir, planda önerilmez', async () =>
   for (const b of d.veri().bolumler) for (const tip of ['BSD', 'FSD', 'ÜSD', 'SSD']) for (const l of d.adaylar({ ...b, donemler: b.surumler[0]?.donemler ?? [], havuz: [] }, tip)) for (const k of l.dersler)
     assert.ok(!d.veri().dersler[k].l || liste.has(k), `${b.ad} ${tip} ${k}`);
 });
+
+test('geri bildirim de adsız gider', async () => {
+  await call('account/login', { email: EMAIL, password: PASSWORD, remember: false });
+  const simdi = Date.now;
+  Date.now = () => simdi() + 600_000;                                                                           // öncekilerin bekleme süresi geçti
+  try { assert.equal((await call('feedback', { text: 'Merhaba dünya' })).code, 200); } finally { Date.now = simdi; }
+  assert.equal(okul.giden.at(-1).kimden, 'ada.ornek@etu.edu.tr');                                              // geri bildirim de adsız
+  assert.match(okul.giden.at(-1).konu, /· Geri bildirim\] Merhaba dünya/);
+});

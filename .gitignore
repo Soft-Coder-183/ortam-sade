@@ -31,6 +31,9 @@ Claude_okumas*.txt
 # Yerel arşiv: önceki dönem verileri yalnızca bu bilgisayarda kalır (yayımlanmaz)
 arsiv/
 
+# Posta arşivi depo içine kaydedilirse (posta-arsiv.ps1; kişisel bilgi)
+*.eml
+
 # Gelen ders bilgisi e-postaları (scripts/katki.mjs okur)
 katki/
 

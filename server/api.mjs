@@ -588,7 +588,7 @@ export async function handleApi(req) {
     try {
       const b = await readJson(req, 40_000);
       const info = b.info ? cihaz() : '';
-      const r = await webmail.feedback({ text: b.text, info, brand: notify.brand() });
+      const r = await webmail.feedback({ text: b.text, info, eposta: credentials.get()?.email, brand: notify.brand() });
       await invalidate('webmail');
       return send(200, r);
     } catch (e) {
