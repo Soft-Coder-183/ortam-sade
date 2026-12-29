@@ -306,6 +306,7 @@ Uygulama açıkken (penceresi kapalı olsa da tepside) çalışır; tepsideki "K
 
 - Sunucu yalnızca `127.0.0.1` dinler. `Host` başlığı denetlenir. POST isteklerinde `Origin` ve içerik türü doğrulanır.
 - Şifre yalnızca "Beni hatırla" seçiliyse `.cache/credentials.dpapi` içinde DPAPI ile saklanır. Seçili değilse bellekte kalır ve yeniden başlatınca kaybolur.
+- Kullanım koşulları onayı (sürüm, zaman, metnin özeti) yalnızca kullanıcının cihazında kalır, geliştiriciye gönderilmez (kullanıcı kararı, 29.12.2026): "geliştiricide bilgi saklanmaz" sözü böyle geçerli kalır.
 - Siteye özel şifre başka siteye gönderilmez; penceredeki elle girişte yalnızca Ortam'a yazılan şifre öbür sitelerde denenir. Kayıtlı şifre arayüze gönderilmez.
 - Çerezler (`.cache/jars.enc`), kişisel önbellek (`.cache/api`) ve `.cache/notify.json` AES-256-GCM ile şifrelidir. Anahtar `.cache/key.dpapi` içinde DPAPI ile korunur.
 - Bu şifreleme, aynı Windows hesabında çalışan başka bir programa karşı koruma sağlamaz. Bunu kullanıcıya söylerken abartma.
