@@ -1787,3 +1787,5 @@ button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
   .gt-suz { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px 2px; scrollbar-width: none; } .gt-suz > * { flex: none; }
   .gt-yakin .gt-zaman { flex: 1 0 100%; padding-top: 0; }
 }
+
+.lisans { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; max-height: 60vh; overflow: auto; }

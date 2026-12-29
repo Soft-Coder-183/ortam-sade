@@ -51,6 +51,7 @@ copy('node_modules', 'node_modules', src => {
 
 fs.mkdirSync(path.join(OUT, 'runtime'));
 fs.copyFileSync(process.execPath, path.join(OUT, 'runtime', 'node.exe'));
+copy('kurulum/node-LICENSE.txt', 'runtime/node-LICENSE.txt');
 
 // Masaüstü penceresi: yalnızca çalışması için gereken dosyalar, uygulama klasörünün köküne (güncelleme her dosyayı tek tek
 // yeniden adlandırarak değiştirir; çalışan exe ve DLL'ler yeniden adlandırılabilir, alt klasördekiler taşınamaz).

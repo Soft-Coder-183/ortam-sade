@@ -480,8 +480,8 @@ const pzSatir = (nid, p) => lazy(`ppost:${nid}:${p.id}`, `<span class="pz-bas"><
       <span class="muted small">@${p.nr}${p.updated ? ' · ' + whenTR(p.updated) : ''}${p.role ? ` · ${pzAd(p)}` : ''}${p.isNew ? ' · <b class="pz-yeni">yeni</b>' : ''}</span></span>`,
 'card post' + (p.isNew ? ' unread' : ''), p.snippet ? `<p class="muted snip">${esc(p.snippet)}</p>` : '');
 
-// Yazan: "Ad Soyad - Ders hocası", "Ad Soyad - Asistan", öğrencide yalnızca adı, anonimde "Anonim"; adı bilinmiyorsa rolü.
-const pzAdDuz = y => { const rol = y.role === 'Ders asistanı' ? 'Asistan' : y.role; return y.role === 'Öğrenci' ? y.who || rol : y.who ? `${y.who} - ${rol}` : rol; };
+// Yazan: hocada ve öğrencide yalnızca adı (hoca renkli), asistanda "Ad Soyad - Asistan", anonimde "Anonim"; adı bilinmiyorsa rolü.
+const pzAdDuz = y => (y.role === 'Ders asistanı' ? (y.who ? `${y.who} - Asistan` : 'Asistan') : y.who || y.role);
 const pzAd = y => (y.role && y.role !== 'Öğrenci' ? `<span class="pz-hoca">${esc(pzAdDuz(y))}</span>` : esc(pzAdDuz(y)));
 // Gönderinin içi. Her yanıt ve tartışma ayrı blok: üstte yazan ve tarih, altında metin; tartışmanın yanıtları tek çizgiyle bağlı.
 // Yazma düğmeleri, beğeni ve kendiliğinden tazeleme piazza-yaz.js'tedir; formlar .pz-yuva içine açılır.
@@ -2862,7 +2862,7 @@ const SAYFA_K = { anasayfa: 'başlangıç özet home', sinav: 'vize final bütü
   'profil/ortak': 'staj oeg işyeri', 'profil/yabanci-dil': 'iyd almanca fransızca ispanyolca', 'profil/odeme': 'harç ücret burs taksit borç', 'donem/derslerim': 'aldığım dersler', 'donem/program': 'haftalık ders programı saat derslik bugün',
   'ekstra/ders': 'ders içeriği önkoşul kredi akts açıldığı dönemler hoca ortalama katalog', 'ekstra/acilan': 'şube ders programı oluştur kombinasyon çakışma plan kayıt hoca', 'ekstra/rezervasyon': 'kütüphane grup çalışma odası müzik stüdyosu', 'ekstra/takvim': 'kayıt haftası ekle sil son gün tatil dönem başlangıcı', 'ekstra/kadro': 'öğretim üyesi profesör ofis e-posta hoca',
   'ekstra/yabanci-diller': 'hazırlık muafiyet almanca', 'ekstra/mevzuat': 'yönetmelik yönerge kural madde kanun', 'ekstra/duyurular': 'öğrenci işleri haber', 'ekstra/cap': 'çift anadal yandal staj öğrenim hareketliliği erasmus başvuru mezun', arsiv: 'çıkmış sorular sınavlar notlar ödev lab kitap tobbetu bilgisayar topluluğu drive',
-  'hakkinda/hakkimizda': 'sürüm güncelleme denetle açık kaynak github', 'hakkinda/sss': 'yardım soru', 'geri-bildirim': 'öneri hata bildir iletişim şikayet', 'hakkinda/siteler': 'bağlantılar adres', 'hakkinda/sorumluluk': 'koşullar gizlilik' };
+  'hakkinda/hakkimizda': 'sürüm güncelleme denetle açık kaynak github', 'hakkinda/sss': 'yardım soru', 'geri-bildirim': 'öneri hata bildir iletişim şikayet', 'hakkinda/siteler': 'bağlantılar adres', 'hakkinda/sorumluluk': 'lisans kütüphane koşullar gizlilik' };
 let araYerel = null;                       // { misafir, dizin }
 function araDizin() {
   const g = isGuest();
@@ -4125,7 +4125,14 @@ function viewSss(r, ctx) {
   return header('Sık Sorulan Sorular') + `<div class="hk">${sssHtml()}</div>`;
 }
 const viewSiteler = () => header('Okulun Siteleri', 'Her zaman doğrudan okulun sitesine gidebilirsin') + `<div class="hk">${sitelerHtml()}</div>`;
-const viewSorumluluk = (r, ctx) => { ctx.after = kabulYaz; return header('Sorumluluk Reddi') + `<div class="hk">${sorumlulukHtml()}</div>`; };
+const viewSorumluluk = (r, ctx) => { ctx.after = kabulYaz; return header('Sorumluluk Reddi') + `<div class="hk">${sorumlulukHtml()}<details class="card about" data-lisans><summary>Açık kaynak lisansları</summary><pre class="lisans">Yükleniyor…</pre></details></div>`; };
+document.addEventListener('toggle', async e => {
+  const d = e.target;
+  if (!d.matches?.('[data-lisans]') || !d.open || d.dataset.tamam) return;
+  const m = await fetch('lisanslar.txt').then(r => (r.ok ? r.text() : ''), () => '');
+  if (m) d.dataset.tamam = '1';
+  d.querySelector('pre').textContent = m || 'Açılamadı, kapatıp yeniden aç.';
+}, true);
 const viewGeriBildirim = (r, ctx) => { ctx.after = surumYaz; return header('Geri Bildirim') + `<div class="hk">${geriBildirimHtml()}<div id="surum-b" class="hk-surum"></div></div>`; };
 const viewHakkimizda = (r, ctx) => { ctx.after = surumYaz; return header('Hakkımızda') + `<div class="hk">${hakkimizdaHtml()}${isGuest() ? '<p class="muted small"><a href="#/geri-bildirim">Geri Bildirim</a></p>' : ''}<div id="surum-b" class="hk-surum"></div></div>`; };
 const hakkimizdaHtml = () => `<div class="hk-kart">` +

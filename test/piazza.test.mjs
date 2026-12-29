@@ -145,6 +145,16 @@ test('beğeni: gönderi ve yorumda tag_good, yanıtta tag_endorse; yazınca gön
   assert.equal(r.headers['X-Cached-At'], undefined);
 });
 
+test('hocaya asistan denmez: Piazza "ta" dese de ders programındaki hoca hoca sayılır', async () => {
+  const { hocaMi } = await import('../server/dersler.mjs');
+  const { get } = await import('../server/program.mjs');
+  const hoca = get().courses.flatMap(c => c.s).map(s => s.h).find(h => h && !h.includes(','));
+  assert.equal(hocaMi(hoca), true);
+  assert.equal(hocaMi('Dr. ' + hoca.toLocaleUpperCase('tr')), true);
+  assert.equal(hocaMi('Asistan Örnek'), false);
+  assert.equal(hocaMi(''), false);
+});
+
 test('sınıfın dönem adında öğretim yılı açık yazar', async () => {
   const { donemAdi } = await import('../server/piazza.mjs');
   assert.deepEqual(['Güz 2026', 'Fall 2026', 'Bahar 2026', 'Summer 2026', 'Spring 2027', 'Other', undefined].map(donemAdi),

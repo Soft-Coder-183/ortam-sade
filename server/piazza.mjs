@@ -2,6 +2,7 @@
 // tek gönderi; ders kaynakları (Resources) sınıf profil sayfasındaki RESOURCES listesinden gelir. Yazma (gönderi, tartışma, yanıt, beğeni)
 // yalnızca kullanıcının tıklamasıyla çağrılır (api.mjs piazza-yaz/…).
 import * as cheerio from 'cheerio';
+import { hocaMi } from './dersler.mjs';
 import { getPage, getFile, fileName, cookie, ExternalRedirect, LoginRequired } from './session.mjs';
 
 const SITE = 'piazza';
@@ -66,16 +67,18 @@ const yazma = n => {
 // Hoca ve asistanlar sınıf kaydında adlarıyla gelir; öğrencilerin adı Piazza'nın kullanıcı kaydından toplu istenir ve saklanır.
 // Anonim yazılanda kimlik hiç kullanılmaz: ad sorulmaz, "Anonim" yazar. Adı alınamayanda ad boş kalır, ekranda rolü görünür.
 const ROLE = { professor: 'Ders hocası', instructor: 'Ders hocası', ta: 'Ders asistanı' };
+// "Asistan" yalnızca Piazza açıkça asistan (ta) derse ve ad ders programında hoca olarak geçmiyorsa yazılır: hocaya asistan denmez
+const rolu = (role, name, yoksa) => (role === 'ta' && hocaMi(name) ? 'Ders hocası' : ROLE[role] || yoksa);
 const people = new Map();                                  // kullanıcı kimliği -> { name, role } (uygulama açık kaldıkça)
 let adHata = 0;                                            // son başarısız ad isteği: beş dakika yeniden sorulmaz
 const anonimMi = a => a === 'stud' || a === 'full' || a === 'yes';
 async function kisiler(nid, ids) {
-  const staff = new Map(((await sinif(nid))?.profs ?? []).map(p => [p.id, { role: ROLE[p.role] || 'Ders hocası', name: plain(p.name) }]));
+  const staff = new Map(((await sinif(nid))?.profs ?? []).map(p => [p.id, { role: rolu(p.role, plain(p.name), 'Ders hocası'), name: plain(p.name) }]));
   const eksik = [...new Set(ids)].filter(x => x && !staff.has(x) && !people.has(x));
   if (Date.now() - adHata > 300_000) try {
     for (let i = 0; i < eksik.length; i += 50) {
       const grup = eksik.slice(i, i + 50), r = await api('network.get_users', { ids: grup, nid });
-      for (const u of Array.isArray(r) ? r : []) if (u?.id) people.set(u.id, { name: plain(u.name), role: ROLE[u.role] || 'Öğrenci' });
+      for (const u of Array.isArray(r) ? r : []) if (u?.id) people.set(u.id, { name: plain(u.name), role: rolu(u.role, plain(u.name), 'Öğrenci') });
       for (const x of grup) if (!people.has(x)) people.set(x, { name: '', role: 'Öğrenci' });
     }
   } catch (e) { if (e instanceof LoginRequired) throw e; adHata = Date.now(); }

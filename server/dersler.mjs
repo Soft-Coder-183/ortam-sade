@@ -78,6 +78,16 @@ export function beklenen(k, simdi) {
 
 // Laboratuvarı ayrı kodla açılan ders ("BİL 362" + "BİL 362L"): seçmeli olarak tek seçimle, toplam krediyle alınır
 export const lab = k => (veri().dersler[k + 'L'] ? k + 'L' : null);
+// Ders programında ders hocası olarak geçen ad mı (unvan, büyük/küçük harf ve Türkçe harf farkı önemsiz)
+const adOz = s => String(s ?? '').toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/\b(prof|doc|dr|ogr|uyesi|gor|ars)\b\.?/g, ' ').replace(/[^a-z]+/g, ' ').trim();
+let hocaOz = null, hocaKaynak = null;
+export function hocaMi(ad) {
+  const { acildi } = veri();
+  if (hocaKaynak !== acildi) { hocaKaynak = acildi; hocaOz = new Set(Object.values(acildi).flatMap(d => Object.values(d).flat()).map(adOz)); }
+  const a = adOz(ad);
+  return !!a && hocaOz.has(a);
+}
 export const hocalari = k => { const l = new Map(); for (const [d, hl] of Object.entries(veri().acildi[k] ?? {}).sort(([a], [b]) => donemSirasi(b) - donemSirasi(a))) for (const h of hl) if (!l.has(h)) l.set(h, d); return [...l].map(([ad, son]) => ({ ad, son })); };
 
 // Planlayıcı ve listeler için kısa bilgi
