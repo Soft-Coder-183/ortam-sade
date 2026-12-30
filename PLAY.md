@@ -51,7 +51,10 @@ Play sürümü GitHub APK'sıyla aynı koddan, aynı paket adıyla (`io.github.s
   - Paylaşılıyor mu: **Hayır** (yalnızca kullanıcının kendi isteğiyle okulun hizmetlerine gönderilir; üçüncü tarafa aktarım yok).
   - Türler: Kişisel bilgiler > **E-posta adresi**, **Kullanıcı kimlikleri**; Mesajlar > **E-postalar**, **Diğer uygulama içi mesajlar** (Piazza).
     Amaç: **Uygulama işlevi**, **Hesap yönetimi**. İsteğe bağlı değil (giriş için gerekli).
-  - Aktarımda şifreli: **Evet** (HTTPS). Silme isteği: **Evet**, uygulamada "Kayıtlı bilgileri sil" ve kaldırma; geliştiricide veri yok.
+  - Aktarımda şifreli: **Evet** (HTTPS). Silme isteği: **Evet**, uygulamada "Kayıtlı bilgileri sil" ve kaldırma;
+    geliştiriciye gönderilen iletiler istenince, en geç 6 ayda silinir (gizlilik sayfası).
+  - Geri Bildirim ve ders bilgisi formları: Uygulama etkinliği > **Kullanıcı tarafından oluşturulan diğer içerikler**, amaç **Uygulama işlevi**, **isteğe bağlı**.
+  - Hesap oluşturma: **"Uygulamam kullanıcıların hesap oluşturmasına izin vermiyor"**, dışarıda oluşan hesapla giriş **Evet**, **İş yerinden alınan veya kurumsal**.
 - **İzin bildirimleri:** Play sürümünde `REQUEST_INSTALL_PACKAGES` ve `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` yok, beyan gerekmez.
 
 ## Mağaza metinleri
