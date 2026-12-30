@@ -23,7 +23,7 @@ Ayrıntılar uygulamada **Hakkında ve SSS**'de ve [gizlilik politikasında](htt
 - **Bildirimler:** Piazza'ya ve Uzak'a yeni içerik eklenince, sınav ve kayıt tarihleri yaklaşınca haber verir.
 - **Açılan Dersler ve haftalık plan:** çakışmayan programları kendisi bulur.
 - **Arama:** dersler, notlar, e-postalar, ayarlar ve mevzuat tek kutuda.
-- **Ders Arşivi:** [tobbetu.org/arsiv](https://tobbetu.org/arsiv/)'deki çıkmış sınavlar ve notlar, toplu indirmeyle. Arşivi Barbaros Köş (MTBBK) ve
+- **Ders Arşivi:** [tobbetu.org/arsiv](https://tobbetu.org/arsiv/)'deki çıkmış sınavlar ve notlar, toplu indirmeyle. Arşivi Barbaros Köş ve
   TOBB ETÜ Bilgisayar Topluluğu hazırlar; resmî arşiv değildir.
 
 <a id="indir"></a>

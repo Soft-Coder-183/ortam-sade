@@ -40,7 +40,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 ## Düzen
 - `server/`: çekirdek (`api.mjs` = bütün `/api/*`), site modülleri (`ortam`, `ubs`, `moodle`, `webmail`, `piazza`, `etu`, `mevzuat`,
   `rezervasyon`), oturum (`session.mjs`, `autologin.mjs`, `browser.mjs`), `notify.mjs`, `update.mjs`; `server.mjs` Windows HTTP sarmalı
-- `server/ara.mjs` + `public/arama.js`: uygulama içi arama; `server/arsiv.mjs`: Ders Arşivi (HANDOVER > Arama, Ders Arşivi, Uzak). Yeni ayar ya da sayfa eklenince
+- `server/ara.mjs` + `public/arama.js`: uygulama içi arama; `server/arsiv.mjs`: Ders Arşivi (HANDOVER > Arama, Ders Arşivi, Uzak). Arama kutusu üstteki `#ust` çubuğundadır, her sayfada durur. Yeni bölüme `style.css` sonundaki "Bölüm renkleri"nde renk ver. Yeni ayar ya da sayfa eklenince
   `app.js`'teki `AYARLAR` / `SAYFA_K` listesine de ekle, yoksa aramada çıkmaz
 - `public/takvim.js` + `takvim-veri.js`: deneysel gelişmiş takvim ve `.ics` · `public/piazza-yaz.js`: Piazza'ya yazma, beğeni, kendiliğinden tazeleme
 - `server/plan.mjs` + `server/dersler.mjs`: ders planı ve ders veri seti; `server/ders-gecmisi.mjs`, `ders-katki.mjs`: Ders Bilgisi

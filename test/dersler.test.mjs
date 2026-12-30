@@ -27,7 +27,7 @@ test('ders arama ve ders sayfası girişsiz çalışır, okula istek gitmez', as
   assert.equal(y.toplam, 1);
   assert.deepEqual(y.sonuc[0].beklenen, { mevsim: 'Bahar', s: 'b' });
   assert.equal((await call('ders-ara?acilmayan=1&q=mat101')).body.toplam, 0);
-  assert.ok((await call('ara?q=' + e('bil 211'))).body.sonuc.some(x => x.g === 'dersbilgi' && x.h === '#/ekstra/ders/' + e('BİL 211')));
+  assert.ok((await call('ara?q=' + e('bil 211'))).body.sonuc.some(x => x.g === 'dersbilgi' && x.h === '#/arsiv/ders/' + e('BİL 211')));
   assert.equal(okul.log.length, 0);
 });
 
