@@ -13,7 +13,7 @@ Bilgisayarda **ETÜ Ortam** (Windows), telefonda **ETÜ Cep'te** (Android). Ücr
 - **Dosyaları GitHub üretir, geliştirici değil.** Her sürüm bu depodaki açık koddan [GitHub Actions](https://github.com/Soft-Coder-183/ortam-sade/actions/workflows/surum.yml)'ta derlenir ve [kaynak kanıtı](https://github.com/Soft-Coder-183/ortam-sade/attestations) alır.
   Yalnızca bu depodaki [Releases](https://github.com/Soft-Coder-183/ortam-sade/releases) sayfasından indir.
 - **Kendin doğrula:** `gh attestation verify OrtamSade-kurulum.exe --repo Soft-Coder-183/ortam-sade`
-- **Sormadan güncellenmez,** CAPTCHA'yı aşmaz, okulun sunucularını yormaz.
+- **Sormadan güncellenmez;** her güncellemeyi sen onaylarsın.
 
 Ayrıntılar uygulamada **Hakkında ve SSS**'de ve [gizlilik politikasında](https://soft-coder-183.github.io/ortam-sade/gizlilik.html).
 
