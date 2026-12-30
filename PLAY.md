@@ -73,7 +73,7 @@ Neler var?
 • Dersler: her dersin Ortam, Uzak ve Piazza içeriği bir arada; haftalık ders programı
 • Sınav takvimi: ara sınav, final ve bütünleme; kaç gün kaldığı
 • Webmail: okul e-postanı oku, yaz, yanıtla
-• Piazza: derslerinin gönderileri ve kaynakları
+• Piazza: derslerinin gönderilerini ve kaynaklarını oku, soru sor, yanıtla
 • Bildirimler: yeni Piazza gönderisi, Uzak'a eklenen içerik, yaklaşan sınav
 • Arama: dersler, notlar, e-postalar, ayarlar ve mevzuat tek kutudan
 • Ders Arşivi: tobbetu.org/arsiv'deki herkese açık ders dosyaları (resmî site değildir)
@@ -83,7 +83,7 @@ Neler var?
 Gizlilik
 • Uygulamanın kendi sunucusu yoktur; doğrudan okulun sitelerine bağlanır.
 • Şifren yalnızca okulun giriş sayfalarına gönderilir, "Beni hatırla" seçiliyse telefonunda şifreli saklanır.
-• Reklam, analiz ya da izleme yok. Bilgilerin geliştiriciye gönderilmez.
+• Reklam, analiz ya da izleme yok. Geliştiriciye yalnızca Geri Bildirim'den ya da ders bilgisi formundan kendin gönderdiğin mesaj gider.
 • Doğrulama (CAPTCHA) isteyen işlemler okulun kendi sayfasında yapılır.
 
 Açık kaynak
@@ -95,7 +95,7 @@ Beta sürümdür; hata ve eksik olabilir. Önemli işlemlerde okulun kendi sites
 
 - **Kategori:** Eğitim. **Etiketler:** öğrenci, üniversite.
 - **Görseller:** `play/` klasöründe (`node tanitim/magaza.mjs` ile sahte veriden üretilir; arayüz değişince yenile):
-  `simge-512.png` (uygulama simgesi), `tanitim-1024x500.png` (öne çıkan görsel), `ekran-1…6-*.png` (telefon ekran görüntüleri, 1080x1920).
+  `simge-512.png` (uygulama simgesi), `tanitim-1024x500.png` (öne çıkan görsel), `ekran-1…6-*.png` (telefon ekran görüntüleri, 1080x1920), `tablet-1…4-*.png` (7 ve 10 inç tablet için aynı dosyalar, 1080x1920).
   Okulun logosu kullanılmaz.
 
 ## Ret riskleri

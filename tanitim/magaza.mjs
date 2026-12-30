@@ -40,8 +40,8 @@ await html(1024, 500, `<div style="width:1024px;height:500px;background:#f4f5f7;
     <div style="font-size:21px;color:#5b6270">Bağımsız öğrenci projesi · resmî değildir · açık kaynak</div></div></div>`, 'tanitim-1024x500.png');
 
 // 3) Telefon ekranları
-async function telefon(hash, dosya, { bekle = null, sonra = null } = {}) {
-  const ctx = await b.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', colorScheme: 'light' });
+async function telefon(hash, dosya, { bekle = null, sonra = null, tablet = false } = {}) {
+  const ctx = await b.newContext({ viewport: tablet ? { width: 720, height: 1280 } : { width: 360, height: 640 }, deviceScaleFactor: tablet ? 1.5 : 3, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', colorScheme: 'light' });
   await ctx.addInitScript(SAAT);
   const d = yeniDurum({ email: 'ada.ornek@etu.edu.tr', ortam: true, gecikme: 0 });
   await ctx.route('http://t.local/**', async r => {
@@ -67,11 +67,13 @@ async function telefon(hash, dosya, { bekle = null, sonra = null } = {}) {
   await p.screenshot({ path: path.join(OUT, dosya) });
   await ctx.close();
 }
-await telefon('#/anasayfa', 'ekran-1-anasayfa.png', { bekle: '[data-card="piazza"] .hm' });
-await telefon('#/donem/program', 'ekran-2-program.png');
-await telefon('#/donem/derslerim', 'ekran-3-dersler.png');
-await telefon('#/piazza', 'ekran-4-piazza.png');
-await telefon('#/webmail', 'ekran-5-webmail.png', { bekle: 'details.mail' });
-await telefon('#/sinav', 'ekran-6-sinavlar.png');
+const ANA = { bekle: '[data-card="piazza"] .hm' }, POSTA = { bekle: 'details.mail' };
+await Promise.all([
+  telefon('#/anasayfa', 'ekran-1-anasayfa.png', ANA), telefon('#/donem/program', 'ekran-2-program.png'), telefon('#/donem/derslerim', 'ekran-3-dersler.png'),
+  telefon('#/piazza', 'ekran-4-piazza.png'), telefon('#/webmail', 'ekran-5-webmail.png', POSTA), telefon('#/sinav', 'ekran-6-sinavlar.png'),
+]);
+// Tablet (7 ve 10 inç için aynı dosyalar)
+await Promise.all([telefon('#/anasayfa', 'tablet-1-anasayfa.png', { ...ANA, tablet: true }), telefon('#/donem/program', 'tablet-2-program.png', { tablet: true }),
+  telefon('#/sinav', 'tablet-3-sinavlar.png', { tablet: true }), telefon('#/webmail', 'tablet-4-webmail.png', { ...POSTA, tablet: true })]);
 await b.close();
 console.log('tamam', fs.readdirSync(OUT));
