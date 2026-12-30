@@ -2852,7 +2852,7 @@ const AYARLAR = [
   ['Gereksiz e-postaları anında sil', 'Yabancı Diller giriş uyarıları', 'new sign in otomatik silme webmail', 'wm-anlik', '[data-wm-instant]'],
   ['Piazza e-postalarını anında sil', 'Yeni gönderi e-postaları', 'otomatik silme webmail', 'wm-piazza', '[data-wm-instant-pz]'],
   ['Çöp kutusunu boşalt', 'Süresi dolanlar kalıcı silinsin', 'otomatik silme webmail', 'wm-cop', '[data-wm-purge]'],
-  ['Görünüm', 'Aydınlık, karanlık ya da sistem', 'tema karanlık mod koyu gece renk', 'gorunum', '.theme-pick'],
+  ['Görünüm', 'Temalar: Normal, Kampüs, Sabah, Sahne, Komuta', 'tema karanlık aydınlık mod koyu gece renk arayüz yazı tipi düzen', 'gorunum', '.arayuz-sec'],
   ['Ana Sayfa\'da son kullanılanlar', 'Son açtığın sayfaların kısayolları', 'göster gizle kaldır kısayol geçmiş', 'son-kullanilan', '[data-son-goster]'],
 ];
 // Sayfaların başka adları (aranınca bulunsun)
@@ -3512,7 +3512,7 @@ function homeToday(res) {
   const now = new Date().getHours() * 60 + new Date().getMinutes();
   // Satırlar nötr; yalnızca şu anki ders öne çıkar (mavi kenar + "Şimdi"), biten dersler soluk, sıradaki ders etiketli.
   const row = (b, cls = '', tag = '') => `<div class="hl ${cls}"><span class="hl-t">${b.start}<span class="muted">–${b.end}</span></span>
-    <span class="hl-c"><b>${esc(b.code)}</b><span class="muted">${esc(b.room)}${b.inPerson ? '' : ' · çevrimiçi'}</span></span>${tag}</div>`;
+    <span class="hl-c"><b>${esc(b.code)}</b><span class="muted ad">${esc(b.name)}</span><span class="muted yer">${esc(b.room)}${b.inPerson ? '' : ' · çevrimiçi'}</span></span>${tag}</div>`;
   const exams = (e?.active ? e.exams : []).filter(x => !x.gecti && x.dateText === todayTR() && minutes(x.end || x.start) > now);
   const examRow = x => `<a class="hl exam-today" href="#/sinav"><span class="hl-t">${esc(x.start)}<span class="muted">–${esc(x.end)}</span></span>
     <span class="hl-c"><b>${esc(x.code)}</b><span>${icon('pin')}${esc(x.room || 'derslik belli değil')}</span></span><span class="tag exam">Sınav</span></a>`;
@@ -3539,7 +3539,7 @@ function homeExams(e) {
   const up = e.exams.filter(x => !x.gecti && examAt(x, x.end) > now).slice(0, 3);
   if (!up.length) return `<p class="muted">${e.exams.some(x => x.gecti && examAt(x, x.end) > now) ? 'Bekleyen bütünleme sınavın yok.' : `${esc(e.active.label)} sınavların bitti.`}</p>`;
   return `<p class="muted">${e.active.kind === 'butunleme' ? 'Bütünleme (kaldığın dersler için)' : `${esc(e.active.label)} dönemi`}</p>` + up.map(x => `<div class="exam mini">${examDate(x)}
-    <div style="flex:1"><b>${esc(x.code)}</b> · ${esc(x.start)}<br><span class="muted">${esc(x.room || '—')}</span></div><span class="pill ${examUrgency(x, now)}">${examRel(x, now)}</span></div>`).join('');
+    <div class="ex-c"><b>${esc(x.code)}</b> <span class="saat">${esc(x.start)}</span><br><span class="muted">${esc(x.room || '—')}</span></div><span class="pill ${examUrgency(x, now)}">${examRel(x, now).replace(/^\d+/, '<b>$&</b>')}</span></div>`).join('');
 }
 
 function homeMail(m) {
@@ -3559,10 +3559,10 @@ function homePiazza(list) {
 }
 
 const HOME_CARDS = [
-  { id: 'today', title: 'Bugünkü dersler', link: '#/donem/program', api: ['schedule', 'exams', 'etu-takvim'], body: homeToday },
-  { id: 'exams', title: 'Sınav Takvimi', link: '#/sinav', api: 'exams', body: homeExams },
-  { id: 'mail', title: 'Posta', link: '#/webmail', api: 'webmail?mbox=INBOX', body: homeMail },
-  { id: 'piazza', title: 'Piazza', link: '#/donem/derslerim', api: 'piazza', body: homePiazza },
+  { id: 'today', ic: 'calendar', title: 'Bugünkü dersler', link: '#/donem/program', api: ['schedule', 'exams', 'etu-takvim'], body: homeToday },
+  { id: 'exams', ic: 'clipboard', title: 'Sınav Takvimi', link: '#/sinav', api: 'exams', body: homeExams },
+  { id: 'mail', ic: 'mail', title: 'Posta', link: '#/webmail', api: 'webmail?mbox=INBOX', body: homeMail },
+  { id: 'piazza', ic: 'message', title: 'Piazza', link: '#/donem/derslerim', api: 'piazza', body: homePiazza },
 ];
 const SHORTCUTS = [['#/profil/notlar', 'Not Görüntüleme'], ['#/donem/derslerim', 'Derslerim'],
   ['#/ubs/' + encodeURIComponent('/Ogrenci/Ogr0204/Default.aspx?lang=tr-TR'), 'Transkript'], ['#/ekstra/cap', 'ÇAP/YAP - Başvurular'],
@@ -3587,7 +3587,8 @@ function shortcuts() {
 }
 // Bölüm başlığına basınca açılıp kapanır, çarpıyla (ya da Hesap ve Ayarlar'dan) kaldırılır; ikisi de bu cihazda saklanır.
 const sonKullanilanlar = () => stored('son-gizli', false) ? '' : `<div class="son-k"><details id="son-k"${stored('son-kapali', false) ? '' : ' open'}><summary><span class="chev" aria-hidden="true">›</span><h2>Son kullanılanlar</h2></summary>
-  <div class="chips">${shortcuts().map(([href, label]) => `<a class="chip" href="${esc(href)}">${esc(label)}</a>`).join('')}</div></details>
+  <div class="chips">${shortcuts().map(([href, label]) => { const n = NAV.find(x => x.id === href.split('/')[1]);
+    return `<a class="chip" href="${esc(href)}"${n ? ` data-b="${n.id}"` : ''}>${icon(n?.items?.find(i => i[0] === href.split('/')[2])?.[2] || n?.icon || 'star', 'sm')}<span>${esc(label)}</span></a>`; }).join('')}</div></details>
   <button type="button" class="son-x" data-son-kaldir title="Kaldır" aria-label="Son kullanılanları kaldır">×</button></div>`;
 $view.addEventListener('toggle', e => { if (e.target.id === 'son-k') store('son-kapali', !e.target.open); }, true);
 $view.addEventListener('click', e => {
@@ -3648,13 +3649,48 @@ async function viewHome(r, ctx) {
   const now = new Date();
   const h = now.getHours();
   const greet = h < 5 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar';
-  ctx.after = () => { HOME_CARDS.forEach(c => loadCard(c)); loadHomeNotices(); };
-  return header(greet, now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })) + '<div id="home-notices"></div>' +
+  ctx.after = () => { simdiCiz(); HOME_CARDS.forEach(c => loadCard(c)); loadHomeNotices(); };
+  const bas = header(greet, now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })), ar = getArayuz();
+  // Sahne: son kullanılanlar selamlamayla aynı panelde, üstte. Komuta: sağda şu anki dersin ayrıntısı.
+  return (ar === 'sahne' ? `<div class="ana-ust">${bas}${sonKullanilanlar()}</div>` : bas) + (ar === 'komuta' ? '<aside id="ayrinti" hidden></aside>' : '') + '<div id="home-notices"></div>' +
     `<div class="home">${HOME_CARDS.map(c => `<section class="card hc" data-card="${c.id}">
-      <div class="hc-h"><a href="${c.link}">${esc(c.title)}</a><a class="muted" href="${c.link}">Tümü →</a></div>
+      <div class="hc-h"><a href="${c.link}">${icon(c.ic)}<span>${esc(c.title)}</span></a><a class="muted" href="${c.link}">Tümü →</a></div>
       <div class="hc-b">${homeData[c.id] ? c.body(homeData[c.id]) : '<p class="muted">Yükleniyor…</p>'}</div></section>`).join('')}</div>` +
-    sonKullanilanlar();
+    (ar === 'sahne' ? '' : sonKullanilanlar());
 }
+
+// ---------- Şu anki ders (Sahne'de alttaki çubuk, Komuta'da Ana Sayfa'nın sağı) ----------
+// Yalnızca Ana Sayfa kartlarının getirdiği veriyi kullanır, kendisi istek atmaz.
+function simdiDers() {
+  const al = ad => (Array.isArray(homeData.today) ? homeData.today : []).find(x => x.site === ad)?.data, s = al('schedule');
+  if (!s) return null;
+  const list = classWeek(blocks(s), classPeriods(al('etu-takvim')), 0)[todayIdx()] || [], d = new Date(), now = d.getHours() * 60 + d.getMinutes();
+  const cur = list.find(b => minutes(b.start) <= now && minutes(b.end) > now), sonraki = list.find(b => minutes(b.start) > now), b = cur || sonraki;
+  return b ? { b, cur: !!cur, sonraki: cur ? sonraki : null, oran: cur ? Math.round((now - minutes(b.start)) / (minutes(b.end) - minutes(b.start)) * 100) : 0, sinavlar: al('exams') } : null;
+}
+function simdiCiz() {
+  const ar = getArayuz(), d = hasAccount && (ar === 'sahne' || ar === 'komuta') ? simdiDers() : null;
+  let bar = document.getElementById('simdi');
+  document.body.classList.toggle('simdi-var', !!d && ar === 'sahne');
+  if (!d || ar !== 'sahne') bar?.remove();
+  else {
+    if (!bar) { bar = document.createElement('a'); bar.id = 'simdi'; bar.href = '#/donem/program'; document.body.append(bar); }
+    const html = `<span class="sm-k">${icon('calendar')}</span><span class="sm-a"><b>${esc(d.b.code)} · ${esc(d.b.name)}</b><span>${d.cur ? 'Şimdi' : 'Sıradaki'} · ${esc(d.b.room)}</span></span>
+      <span class="sm-c" style="--o:${d.oran}%"><span>${esc(d.b.start)}</span><i></i><span>${esc(d.b.end)}</span></span>${d.sonraki ? `<span class="sm-s"><span>Sıradaki</span><b>${esc(d.sonraki.start)} ${esc(d.sonraki.code)}</b></span>` : ''}`;
+    if (bar.dataset.h !== html) { bar.innerHTML = html; bar.dataset.h = html; }
+  }
+  const yan = document.getElementById('ayrinti');
+  if (!yan) return;
+  yan.hidden = !d;
+  document.body.classList.toggle('ayrinti-var', !!d);
+  if (!d) return;
+  const key = courseKey(d.b.code), simdi = Date.now(), x = d.sinavlar?.active && d.sinavlar.exams.find(e => courseKey(e.code) === key && !e.gecti && examAt(e, e.end) > simdi);
+  const pz = (Array.isArray(homeData.piazza) ? homeData.piazza : []).find(n => n.active && courseKey(n.code) === key), yol = '#/donem/derslerim/' + encodeURIComponent(key);
+  yan.innerHTML = `<div class="ay-u"><span class="tag${d.cur ? ' now' : ''}">${d.cur ? 'Şimdi' : 'Sıradaki'}</span><span>${esc(d.b.start)}–${esc(d.b.end)}</span></div><h2>${esc(d.b.code)}</h2><p>${esc(d.b.name)}</p>
+    <i class="ay-c" style="--o:${d.oran}%"></i><dl><dt>Yer</dt><dd>${esc(d.b.room || '—')}</dd>${x ? `<dt>Sınav</dt><dd>${esc(x.dateText)} ${esc(x.start)}</dd><dt>Sınav yeri</dt><dd>${esc(x.room || '—')}</dd>` : ''}${pz ? `<dt>Piazza</dt><dd>${pz.fresh ? pz.fresh + ' yeni gönderi' : 'Yeni gönderi yok'}</dd>` : ''}</dl>
+    <div class="ay-l"><a href="${yol}" data-b="donem">${icon('calendar')}Ders sayfası<span class="chev">›</span></a>${pz ? `<a href="${yol}/piazza" data-b="piazza">${icon('message')}Piazza<span class="chev">›</span></a>` : ''}<a href="${dersHref(d.b.code)}" data-b="arsiv">${icon('info')}Ders Bilgisi<span class="chev">›</span></a></div>`;
+}
+setInterval(simdiCiz, 30_000);
 
 function viewGuestHome() {
   const links = [['#/ekstra/acilan', 'Açılan Dersler', 'book'], ['#/arsiv/ders', 'Ders Bilgisi', 'info'], ['#/arsiv/topluluk', 'Topluluk Arşivi', 'archive'], ['#/ekstra/takvim', 'Akademik Takvim', 'calendar'], ['#/ekstra/kadro', 'Akademik Kadro', 'users'],
@@ -3683,6 +3719,7 @@ async function loadCard(c, tries = 0) {
     }
     const data = multi ? res.map(({ name, r, j }) => (r.ok ? { site: name, data: j } : { site: name, login: j.site, siteName: j.siteName, error: j.error })) : res[0].j;
     homeData[c.id] = data;
+    simdiCiz();
     const stale = res.map(x => x.r.headers.get('X-Login-Required')).find(Boolean);
     box().innerHTML = c.body(data) + (stale ? `<p class="muted small stale-note">Oturum kapalı, son kaydedilen veri. ${loginButton('Giriş yap', stale, true)}</p>` : '');
     if (res.some(x => x.r.headers.get('X-Refreshing')) && tries < 7) setTimeout(() => box() && loadCard(c, tries + 1), TAZE_BEKLE(tries));
@@ -3938,7 +3975,7 @@ async function viewHesap(r, ctx) {
       <div class="row"><button type="submit">Giriş yap</button>${a.email ? '<button type="button" class="ghost" data-forget>Kayıtlı bilgileri sil</button>' : ''}</div>
     </form></div>` +
     sessionsSection(a, st) + securitySection(st) + notifSection() + webmailSettingsSection() +
-    `<h2>Görünüm</h2><div class="card sec">${themePicker()}
+    `<h2>Görünüm</h2><div class="card sec">${arayuzPicker()}<div class="tema-mod"${getArayuz() ? ' hidden' : ''}>${themePicker()}</div>
       <label class="check"><input type="checkbox" data-son-goster${stored('son-gizli', false) ? '' : ' checked'}><span>Ana Sayfa'da son kullanılanlar</span></label></div>`;
 }
 
@@ -4844,6 +4881,7 @@ const GLOW_DEFS = '<svg class="glow-defs" aria-hidden="true" width="0" height="0
 function renderNav({ group, sub }) {
   const secili = group.id === 'geri-bildirim' && isGuest() ? 'hakkinda' : group.id;
   const NV = navNow().filter(n => !n.gizli);
+  document.body.classList.remove('ayrinti-var');
   document.body.dataset.bolum = group.id;          // bölümün rengi (style.css: --k)
   ustGuncelle(group.id === 'ara');
   const firstBottom = NV.find(n => n.bottom);
@@ -4883,6 +4921,13 @@ window.addEventListener('hashchange', closeDrawer);
 // ---------- Tema ----------
 // Görünüm tercihi bu cihazda saklanır: 'auto' (cihazın ayarı), 'light', 'dark'. index.html tercihi ilk çizimden önce
 // <html data-theme> olarak uygular; burada Hesap'taki seçici ve tarayıcı çubuğu rengi güncellenir.
+// Tema (ARAYUZLER): renk, yazı tipi, köşe ve düzen birlikte (temalar.css). Yalnızca Normal'de aydınlık/karanlık seçilir; öbürlerinin zemini bellidir (index.html'deki liste de buna uyar).
+const ARAYUZLER = [['', 'Normal', 'Sade, tek renk'], ['kampus', 'Kampüs', 'Açık, bölümler renkli', 'light'], ['sabah', 'Sabah', 'Yumuşak, yüzen paneller', 'light'], ['sahne', 'Sahne', 'Koyu, altta şu anki ders', 'dark'], ['komuta', 'Komuta', 'Koyu, sıkı liste', 'dark']];
+function getArayuz() {
+  try { const a = localStorage.getItem('arayuz'); return ARAYUZLER.some(x => x[0] && x[0] === a) ? a : ''; } catch { return ''; }
+}
+const arayuzPicker = () => `<div class="arayuz-sec" role="radiogroup" aria-label="Tema">${ARAYUZLER.map(([id, ad, not]) =>
+  `<button type="button" role="radio" aria-checked="${id === getArayuz()}" data-arayuz-set="${id}"><span class="ay-on ay-${id || 'normal'}" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${ad}</b><span class="muted small">${not}</span></button>`).join('')}</div>`;
 const THEMES = [['auto', 'Sistem', 'contrast'], ['light', 'Aydınlık', 'sun'], ['dark', 'Karanlık', 'moon']];
 function getTheme() {
   try { const t = localStorage.getItem('tema'); return t === 'light' || t === 'dark' ? t : 'auto'; } catch { return 'auto'; }
@@ -4892,19 +4937,29 @@ function setTheme(t) {
   applyTheme(t);
 }
 function applyTheme(t = getTheme()) {
-  const root = document.documentElement;
-  if (t === 'auto') delete root.dataset.theme; else root.dataset.theme = t;
+  const root = document.documentElement, ar = ARAYUZLER.find(x => x[0] === getArayuz());
+  if (ar[0]) root.dataset.arayuz = ar[0]; else delete root.dataset.arayuz;
+  const mod = ar[3] || t;
+  if (mod === 'auto') delete root.dataset.theme; else root.dataset.theme = mod;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = getComputedStyle(root).getPropertyValue('--bg').trim() || '#ffffff';
   bdUygula();
   document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.themeSet === t)));
-  window.Native?.setBars(t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches));
+  document.querySelectorAll('[data-arayuz-set]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.arayuzSet === ar[0])));
+  document.querySelectorAll('.tema-mod').forEach(x => { x.hidden = !!ar[0]; });
+  const koyu = mod === 'dark' || (mod === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  if (window.Native?.setBarsColor) window.Native.setBarsColor(koyu, meta?.content || ''); else window.Native?.setBars(koyu);
 }
 const themePicker = () => `<div class="theme-pick" role="radiogroup" aria-label="Görünüm">${THEMES.map(([id, label, ic]) =>
   `<button type="button" role="radio" aria-checked="${id === getTheme()}" data-theme-set="${id}">${icon(ic)}${label}</button>`).join('')}</div>`;
 document.addEventListener('click', e => {
   const set = e.target.closest('[data-theme-set]');
   if (set) setTheme(set.dataset.themeSet);
+  const ar = e.target.closest('[data-arayuz-set]');
+  if (!ar) return;
+  try { if (ar.dataset.arayuzSet) localStorage.setItem('arayuz', ar.dataset.arayuzSet); else localStorage.removeItem('arayuz'); } catch {}
+  applyTheme();
+  simdiCiz();
 });
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme()); } catch {}
 applyTheme();

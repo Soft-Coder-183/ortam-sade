@@ -40,11 +40,11 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 ## Düzen
 - `server/`: çekirdek (`api.mjs` = bütün `/api/*`), site modülleri (`ortam`, `ubs`, `moodle`, `webmail`, `piazza`, `etu`, `mevzuat`,
   `rezervasyon`), oturum (`session.mjs`, `autologin.mjs`, `browser.mjs`), `notify.mjs`, `update.mjs`; `server.mjs` Windows HTTP sarmalı
-- `server/ara.mjs` + `public/arama.js`: uygulama içi arama; `server/arsiv.mjs`: Ders Arşivi (HANDOVER > Arama, Ders Arşivi, Uzak). Arama kutusu üstteki `#ust` çubuğundadır, her sayfada durur. Yeni bölüme `style.css` sonundaki "Bölüm renkleri"nde renk ver. Yeni ayar ya da sayfa eklenince
+- `server/ara.mjs` + `public/arama.js`: uygulama içi arama; `server/arsiv.mjs`: Ders Arşivi (HANDOVER > Arama, Ders Arşivi, Uzak). Arama kutusu üstteki `#ust` çubuğundadır, her sayfada durur. Yeni bölümü `public/temalar.css` başındaki bölüm rengi eşlemesine ekle. Yeni ayar ya da sayfa eklenince
   `app.js`'teki `AYARLAR` / `SAYFA_K` listesine de ekle, yoksa aramada çıkmaz
 - `public/takvim.js` + `takvim-veri.js`: deneysel gelişmiş takvim ve `.ics` · `public/piazza-yaz.js`: Piazza'ya yazma, beğeni, kendiliğinden tazeleme
 - `server/plan.mjs` + `server/dersler.mjs`: ders planı ve ders veri seti; `server/ders-gecmisi.mjs`, `ders-katki.mjs`: Ders Bilgisi
-- `public/`: tek sayfalık arayüz; `app.js` tek dosyadır (üst düzey adlar çakışabilir, yeni ad eklemeden önce arat), `style.css`
+- `public/`: tek sayfalık arayüz; `app.js` tek dosyadır (üst düzey adlar çakışabilir, yeni ad eklemeden önce arat), `style.css`, `temalar.css` (seçilebilir temalar), `yazi/` (temaların yazı tipleri)
 - `mobile/`: Android (`core.mjs`, `shim/`, `metinler.mjs` = telefona özgü metin değişimleri, `android/` Kotlin projesi)
 - `masaustu/`: `OrtamSade.exe` (C#, .NET Framework 4.8, WinForms + WebView2) · `kurulum/`: Inno Setup betiği ve simge
 - `notlar/vX.Y.Z.md`: sürüm notları · `data/`: uygulamayla gelen veri · `.github/workflows/surum.yml`: yayın

@@ -6,14 +6,19 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff">
   <script>
-    // Tema: kayıtlı tercih (aydınlık/karanlık) ilk çizimden önce uygulanır; yoksa cihazın ayarı geçerli (otomatik).
-    try { var t = localStorage.getItem('tema'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    // Görünüm ilk çizimden önce uygulanır. Kampüs ve Sabah hep açık, Sahne ve Komuta hep koyudur; Normal'de kayıtlı tercih, yoksa cihazın ayarı geçerlidir (app.js ARAYUZLER ile aynı liste).
+    try {
+      var k = document.documentElement.dataset, a = localStorage.getItem('arayuz'), t = localStorage.getItem('tema');
+      var m = { kampus: 'light', sabah: 'light', sahne: 'dark', komuta: 'dark' }[a];
+      if (m) { k.arayuz = a; k.theme = m; } else if (t === 'light' || t === 'dark') k.theme = t;
+    } catch (e) {}
   </script>
   <title>ETÜ Ortam</title>
   <!-- Simge: TOBB ETÜ logosunun üç rengi (mavi, kırmızı, turuncu). Yazı tipi sistemin kendi yazı tipi: uygulama çevrimdışı da aynı görünür. -->
   <link rel="icon" type="image/png" sizes="256x256" href="simge.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffffff'/%3E%3Crect x='7' y='7' width='5' height='18' rx='2' fill='%231b449c'/%3E%3Crect x='13.5' y='7' width='5' height='18' rx='2' fill='%23b21f28'/%3E%3Crect x='20' y='7' width='5' height='18' rx='2' fill='%23f08921'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="temalar.css">
 </head>
 <body>
   <button type="button" class="skip" data-skip>İçeriğe geç</button>

@@ -288,7 +288,7 @@ a.chip { text-decoration: none; }
 .res-name { font-size: .93rem; font-weight: 550; line-height: 1.35; overflow-wrap: anywhere; word-break: break-word; }
 .res-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .74rem; color: var(--muted); }
 .res-ext { padding: 1px 6px; border-radius: 5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
-  background: color-mix(in srgb, var(--k) 12%, transparent); color: var(--k); }
+  background: color-mix(in srgb, var(--k) 12%, transparent); color: color-mix(in srgb, var(--k) 80%, var(--ink)); }
 .res-item.k-pdf { --k: #b03a0a; --kc: #c2410c; }
 .res-item.k-slayt { --k: #9a5200; --kc: #d97706; }
 .res-item.k-belge { --k: #1d50c4; --kc: #2563eb; }
@@ -476,6 +476,18 @@ a.mlink { color: var(--accent); }
 }
 
 /* Görünüm seçici (Hesap) ve menüdeki hızlı düğme (yalnızca masaüstü) */
+.arayuz-sec { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.arayuz-sec button { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 8px 8px 10px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--alan); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.arayuz-sec button:hover { border-color: var(--accent); } .arayuz-sec button[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.arayuz-sec b { margin-top: 7px; padding: 0 3px; } .arayuz-sec button > .small { padding: 0 3px; line-height: 1.35; }
+.tema-mod { margin-top: 12px; } .tema-mod[hidden] { display: none; }
+/* Seçicideki küçük önizleme: menü + üç blok, temanın kendi renkleriyle */
+.ay-on { display: grid; grid-template: 1fr 1fr / 24% 1fr 1fr; gap: 4px; height: 74px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: #f5f7fb; }
+.ay-on i { border-radius: 4px; background: #dfe6f3; } .ay-on i:first-child { grid-row: 1 / 3; } .ay-on i:nth-child(2) { grid-column: 2 / 4; }
+.ay-kampus { background: #eaeff9; } .ay-kampus i { background: #1b449c; } .ay-kampus i:first-child { background: #cdd9f0; } .ay-kampus i:nth-child(3) { background: #fde2c3; } .ay-kampus i:nth-child(4) { background: #cfe8dc; }
+.ay-sabah { background: linear-gradient(160deg, #cfe3f3, #e4e9ee 45%, #fbe3cf); } .ay-sabah i { border-radius: 9px; background: #1d4f79; } .ay-sabah i:first-child { background: #f3f8fc; } .ay-sabah i:nth-child(3) { background: #ffdcc0; } .ay-sabah i:nth-child(4) { background: #d2ebe4; }
+.ay-sahne { background: #08090a; } .ay-sahne i { background: #6b3322; } .ay-sahne i:first-child { background: #1c1d20; } .ay-sahne i:nth-child(3) { background: #e56a83; } .ay-sahne i:nth-child(4) { background: #26392b; }
+.ay-komuta { gap: 2px; background: #0d1113; } .ay-komuta i { border-radius: 2px; background: #7fdcd6; } .ay-komuta i:first-child { background: #1d2629; } .ay-komuta i:nth-child(3) { background: #3a2d1c; } .ay-komuta i:nth-child(4) { background: #203247; }
 .theme-pick { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 11px; background: var(--card-2); border: 1px solid var(--line); }
 .theme-pick button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 14px; border: 0; border-radius: 8px; background: none;
   color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
@@ -1800,32 +1812,25 @@ html { scroll-padding-top: calc(var(--ust-h) + 10px); }
 }
 @media print { #ust { display: none; } }
 
-/* ===== Bölüm renkleri: her bölümün, menü seçeneğinin ve bloğun kendi açık tonu var (1.27.0) =====
-   --k bölümün rengi; yüzeyler ondan üretilir. Sayfanın blokları açık bölümün, Ana Sayfa kartları kendi bölümünün rengindedir. */
-:root { --k: #1b449c; --k-mavi: #2456c4; --k-camgobegi: #0b7f9c; --k-mor: #6a4bc4; --k-kirmizi: #c2303a; --k-turuncu: #d97410; --k-sari: #d29500; --k-yesil: #2c8552; --k-pembe: #b8437f; --k-toprak: #8f6440; --k-gri: #4a67a8; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --k: #93acec; --k-mavi: #93acec; --k-camgobegi: #6fc3d6; --k-mor: #b3a0f0; --k-kirmizi: #f08389; --k-turuncu: #f2a65e; --k-sari: #e6c25a; --k-yesil: #8cc59a; --k-pembe: #e79abf; --k-toprak: #cfa884; --k-gri: #a9b6cc; } }
-:root[data-theme="dark"] { --k: #93acec; --k-mavi: #93acec; --k-camgobegi: #6fc3d6; --k-mor: #b3a0f0; --k-kirmizi: #f08389; --k-turuncu: #f2a65e; --k-sari: #e6c25a; --k-yesil: #8cc59a; --k-pembe: #e79abf; --k-toprak: #cfa884; --k-gri: #a9b6cc; }
-[data-bolum="anasayfa"] #view, [data-bolum="ara"] #view, [data-b="anasayfa"] { --k: var(--k-mavi); }
-[data-bolum="profil"] #view, [data-b="profil"] { --k: var(--k-mor); }
-[data-bolum="donem"] #view, [data-b="donem"], .hc[data-card="today"] { --k: var(--k-mavi); }
-[data-bolum="sinav"] #view, [data-b="sinav"], .hc[data-card="exams"] { --k: var(--k-kirmizi); }
-[data-bolum="webmail"] #view, [data-b="webmail"], .hc[data-card="mail"] { --k: var(--k-sari); }
-[data-bolum="piazza"] #view, [data-b="piazza"], .hc[data-card="piazza"] { --k: var(--k-camgobegi); }
-[data-bolum="uzak"] #view, [data-b="uzak"] { --k: var(--k-turuncu); }
-[data-bolum="ekstra"] #view, [data-b="ekstra"] { --k: var(--k-pembe); }
-[data-bolum="ubs"] #view, [data-b="ubs"] { --k: var(--k-yesil); }
-[data-bolum="uzakydb"] #view, [data-b="uzakydb"] { --k: var(--k-camgobegi); }
-[data-bolum="arsiv"] #view, [data-b="arsiv"] { --k: var(--k-toprak); }
-[data-bolum="geri-bildirim"] #view, [data-b="geri-bildirim"] { --k: var(--k-yesil); }
-[data-bolum="hakkinda"] #view, [data-b="hakkinda"], [data-bolum="hesap"] #view, [data-b="hesap"] { --k: var(--k-gri); }
-#view, .home > .hc { --card: color-mix(in srgb, var(--k) 9%, var(--yuz)); --card-2: color-mix(in srgb, var(--k) 15%, var(--yuz)); --line: color-mix(in srgb, var(--k) 20%, var(--yuz)); --line-2: color-mix(in srgb, var(--k) 32%, var(--yuz)); }
-.home > .hc { border-top-color: var(--k); }
+/* ===== Blok ve menü rengi (Normal tema) =====
+   Bütün bloklar ve menü seçenekleri tek, sakin bir mavi-gri tonda (bölüm başına ayrı renk denendi, gözü yoruyordu). Kırmızı, turuncu, yeşil yalnızca anlam taşıyan
+   küçük etiketlerdedir. Bölümlere göre renk, seçilebilir temalardadır (temalar.css). */
+:root { --k: #3f63b0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --k: #9db0d6; } }
+:root[data-theme="dark"] { --k: #9db0d6; }
+#view, .home > .hc { --card: color-mix(in srgb, var(--k) 11%, var(--yuz)); --card-2: color-mix(in srgb, var(--k) 17%, var(--yuz)); --line: color-mix(in srgb, var(--k) 20%, var(--yuz)); --line-2: color-mix(in srgb, var(--k) 30%, var(--yuz));
+  --accent-soft: color-mix(in srgb, var(--k) 21%, var(--yuz)); --gray-soft: color-mix(in srgb, var(--k) 17%, var(--yuz)); --info-soft: color-mix(in srgb, var(--k) 21%, var(--yuz)); }
+.home > .hc { border-top: 1px solid var(--line); }
+.hc-h a:first-child { display: inline-flex; align-items: center; gap: 8px; } .hc-h a:first-child .ic { color: var(--k); }
+.chip .ic.sm { margin: 0; color: var(--k); opacity: 1; } .chip:is(.on, :hover) .ic.sm { color: inherit; }
+.hl-c .ad { display: none; }
+.exam.mini > .ex-c { flex: 1; min-width: 0; } .exam.mini .pill b { font-weight: inherit; }
 /* Yazı alanları blokların içinde ayırt edilsin */
 #view :is(textarea, select, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range])) { background-color: var(--alan); }
 #view .ara-kutu { background: var(--alan); } #view .ara-kutu input { background: none; }
-/* Menü: her seçenek kendi renginde */
+/* Menü */
 #nav { background: var(--bg); gap: 4px; }
-#nav a.grp { color: var(--ink); background: color-mix(in srgb, var(--k) 8%, var(--yuz)); }
+#nav a.grp { color: var(--ink); background: color-mix(in srgb, var(--k) 10%, var(--yuz)); }
 #nav a.grp .ic, #drawer [data-b] > .ic, #drawer [data-b] > .dr-grp > .ic { color: var(--k); }
 #nav a.grp:hover { background: color-mix(in srgb, var(--k) 15%, var(--yuz)); }
 #nav a.grp.on { background: color-mix(in srgb, var(--k) 20%, var(--yuz)); color: var(--ink); }

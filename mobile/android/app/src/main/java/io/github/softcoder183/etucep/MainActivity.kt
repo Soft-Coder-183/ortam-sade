@@ -110,8 +110,8 @@ class MainActivity : Activity() {
     }
 
     /** Durum çubuğu ve alt çubuk uygulamanın temasına uyar (Hesap'taki Görünüm ayarı dahil). */
-    fun setBars(dark: Boolean) = runOnUiThread {
-        root.setBackgroundColor(if (dark) 0xFF121418.toInt() else 0xFFF4F5F7.toInt())
+    fun setBars(dark: Boolean, color: Int? = null) = runOnUiThread {
+        root.setBackgroundColor(color ?: if (dark) 0xFF121418.toInt() else 0xFFF4F5F7.toInt())
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = !dark
             isAppearanceLightNavigationBars = !dark

@@ -32,7 +32,8 @@ try {
   });
 } finally { fs.rmSync(giris, { force: true }); }
 
-for (const f of ['style.css', 'simge.png', 'lisanslar.txt']) fs.copyFileSync(path.join(ROOT, 'public', f), path.join(OUT, f));
+fs.cpSync(path.join(ROOT, 'public/yazi'), path.join(OUT, 'yazi'), { recursive: true });
+for (const f of ['style.css', 'temalar.css', 'simge.png', 'lisanslar.txt']) fs.copyFileSync(path.join(ROOT, 'public', f), path.join(OUT, f));
 const SERIT = `<div class="demo-serit" role="note"><span>Tanıtım sürümü<span class="uzun">: öğrenci ve bütün veriler uydurmadır, okul sitelerine bağlanılmaz</span><span class="kisa"> · veriler uydurma</span></span>
   <a href="../">İndir</a><button type="button" aria-label="Kapat" onclick="this.parentNode.remove()">×</button></div>
   <style>.demo-serit{position:fixed;z-index:9999;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;white-space:nowrap;

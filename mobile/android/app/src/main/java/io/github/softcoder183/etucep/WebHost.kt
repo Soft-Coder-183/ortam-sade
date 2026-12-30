@@ -12,7 +12,7 @@ import android.webkit.WebViewClient
 object WebHost {
     const val ORIGIN = "https://uygulama.etucep.invalid"
     private val TYPES = mapOf("html" to "text/html", "js" to "text/javascript", "mjs" to "text/javascript", "css" to "text/css", "json" to "application/json",
-        "svg" to "image/svg+xml", "wasm" to "application/wasm", "png" to "image/png", "bcmap" to "application/octet-stream", "pfb" to "application/octet-stream", "ttf" to "font/ttf")
+        "svg" to "image/svg+xml", "wasm" to "application/wasm", "png" to "image/png", "bcmap" to "application/octet-stream", "pfb" to "application/octet-stream", "ttf" to "font/ttf", "woff2" to "font/woff2")
 
     fun serve(context: Context, path: String): WebResourceResponse {
         val p = if (path == "/" || path.isEmpty()) "/index.html" else path

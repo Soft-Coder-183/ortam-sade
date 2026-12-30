@@ -124,6 +124,8 @@ class Native(private val context: Context, private val onBackgroundDone: () -> U
     }
     @JavascriptInterface fun showToast(text: String) = main.post { Toast.makeText(context, text, Toast.LENGTH_LONG).show() }.let { }
     @JavascriptInterface fun setBars(dark: Boolean) { (context as? MainActivity)?.setBars(dark) }
+    // Durum çubuğunun zemini temanın rengindedir ("#rrggbb")
+    @JavascriptInterface fun setBarsColor(dark: Boolean, color: String) { (context as? MainActivity)?.setBars(dark, runCatching { android.graphics.Color.parseColor(color) }.getOrNull()) }
 
     // ---------- dosya kaydetme ve PDF ----------
     @JavascriptInterface fun saveFile(name: String, type: String, b64: String) = pool.execute {
