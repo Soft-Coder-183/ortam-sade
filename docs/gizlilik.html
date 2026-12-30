@@ -24,7 +24,7 @@
 <body>
 <main class="wrap">
 <h1>Gizlilik politikası</h1>
-<p class="meta">ETÜ Ortam (Windows) ve ETÜ Cep'te (Android) · Son güncelleme: 29 Aralık 2026 · <a href="#english">English</a></p>
+<p class="meta">ETÜ Ortam (Windows) ve ETÜ Cep'te (Android) · Son güncelleme: 29 Aralık 2026 · <a href="#silme">Bilgilerini silmek</a> · <a href="#english">English</a></p>
 
 <p>ETÜ Ortam ve telefon sürümü ETÜ Cep'te, TOBB ETÜ öğrencileri için bağımsız, açık kaynaklı bir öğrenci projesidir. TOBB ETÜ'nün resmî
 uygulaması değildir. Kodun tamamı herkese açıktır: <a href="https://github.com/Soft-Coder-183/ortam-sade">github.com/Soft-Coder-183/ortam-sade</a>.</p>
@@ -94,12 +94,21 @@ uygulaması değildir. Kodun tamamı herkese açıktır: <a href="https://github
   <li><b>Açılışta çalışma:</b> telefon yeniden başlayınca bildirim kontrollerinin sürmesi için.</li>
 </ul>
 
-<h2>Bilgilerini silmek</h2>
-<ul>
-  <li>Uygulamada Hesap ve Ayarlar &gt; "Kayıtlı bilgileri sil" bütün kayıtlı bilgileri siler.</li>
-  <li>Uygulamayı kaldırmak da cihazdaki bütün bilgilerini siler. Geliştiricide yalnızca senin gönderdiğin iletiler bulunabilir; onlar da
-    en geç 6 ayda silinir.</li>
-</ul>
+<h2 id="silme">Bilgilerini silmek</h2>
+<p>ETÜ Cep'te ve ETÜ Ortam kendi hesabını açtırmaz; okul hesabın okula aittir ve buradan silinmez.</p>
+<p><b>Cihazındaki bilgiler</b> (e-posta adresi, şifre, notlar, ders programı, e-postalar, ayarlar):</p>
+<ol>
+  <li>Uygulamada <b>Hesap ve Ayarlar</b>'ı aç.</li>
+  <li><b>Tüm oturumları sil</b>'e bas: oturumların ve sitelerden alınmış kayıtlar silinir.</li>
+  <li><b>Kayıtlı bilgileri sil</b>'e bas: e-posta adresin ve şifren hemen silinir.</li>
+  <li>Hepsini, ayarlarınla birlikte silmek için uygulamayı kaldır.</li>
+</ol>
+<p><b>Geliştiriciye gönderdiğin iletiler</b> (okul e-posta adresin ve yazdığın metin):</p>
+<ol>
+  <li>Uygulamada <b>Geri Bildirim</b>'i aç, "iletilerimi sil" yaz ve gönder. İletiyi hangi adresten gönderdiysen o adresten yaz.</li>
+  <li>İletilerin silinir. İstemesen de en geç 6 ayda silinirler.</li>
+</ol>
+<p><b>Silinmeyenler:</b> okulun sitelerindeki ve Piazza'daki kayıtların (orada silinir) ile adın olmadan herkese açık ders verisine girmiş ders bilgisi.</p>
 
 <h2>Çocuklar</h2>
 <p>Uygulama üniversite öğrencileri içindir ve 13 yaşından küçüklere yönelik değildir.</p>
@@ -133,8 +142,9 @@ app of TOBB ETÜ. The full source code is public: <a href="https://github.com/So
     which is downloaded only when the user taps "Update". No personal data is sent.</li>
   <li><b>E-mail:</b> optional notification summaries are sent from the user's own school address to the same address. To keep notifications read
     across devices, one unsent draft holding only short hashes of read notifications is kept in the user's own Drafts folder.</li>
-  <li><b>Deletion:</b> "Kayıtlı bilgileri sil" in the app's settings, or uninstalling the app, deletes all data. The developer holds only the messages
-    users chose to send (see below).</li>
+  <li><b>Deletion:</b> on the device, open Hesap ve Ayarlar and tap "Tüm oturumları sil" (sessions and data fetched from the sites), then "Kayıtlı bilgileri
+    sil" (e-mail address and password); uninstalling the app deletes everything. To have messages you sent to the developer deleted, write "delete my
+    messages" in Geri Bildirim from the same address. School and Piazza accounts belong to those services and are not deleted here.</li>
   <li><b>Messages sent to the developer</b> (feedback and course information forms): contain the user's school e-mail address, the text and, optionally,
     the app version and device type; the app does not add the user's name. They are used only to fix the reported problem, to reply and to check course
     information, are kept in the developer's Gmail account and computer, and are deleted within 6 months. Course information messages are checked with
