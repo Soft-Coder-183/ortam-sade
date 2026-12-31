@@ -2361,7 +2361,7 @@ async function viewDersSayfa(kod) {
 // Gönder düğmeleri metni sunucuya hazırlatıp okul postasından geliştiriciye yollar (POST /api/ders-katki). Yazılanlar uygulama kapanana kadar kalır.
 let dgNo = 0;                                                                // no: alan kimlikleri için, sıra değişse de aynı kalır
 const dgBos = (kod = '') => ({ no: ++dgNo, kod, yil: '', m: '', h: '', ort: '', d: Array(8).fill(''), n: '', s: '', A: '', T: '', K: '', a: '', p: '', hf: '', z: '', not: '' });
-let dg = { satirlar: [], acik: 0, giden: [], geri: '', doluyor: false };     // geri: hangi dersin sayfasından gelindi
+let dg = { satirlar: [], acik: 0, giden: [], geri: '', doluyor: false, grupAcik: new Set() };     // geri: hangi dersin sayfasından gelindi
 const DG_ZORLUK = ['Kolay', 'Biraz kolay', 'Orta', 'Zor', 'Çok zor'];
 const dgV = v => (v === '?' ? '' : String(v ?? '').trim());
 const dgDolu = s => ['yil', 'm', 'h', 'ort', 'not', 'n', 's', 'A', 'T', 'K', 'a', 'p', 'hf', 'z'].some(k => dgV(s[k])) || s.d.some(Boolean);
@@ -2398,7 +2398,7 @@ function viewDersGonder(kod) {
       <button type="button" class="btn dg-ekle" data-dg-ekle>+ Ders ekle</button>
       <div class="card dg-son"><div class="row">${hasAccount ? `<button type="button" class="btn primary" data-dg-hepsi>${dgHepsiAd()}</button>` : ''}<button type="button" class="btn" data-dg-kopya>${icon('clipboard')}Metni kopyala</button></div>
       <div id="dg-out" aria-live="polite">${dgGidenler()}</div>
-      <p class="muted small">${hasAccount ? 'Okul e-posta adresinden kolektif veriye eklenmek üzere gider. Geliştirici yalnızca e-posta adresini görür, adını görmez; metnin sonuna uygulama sürümü ve cihaz türü eklenir. İleti en geç 6 ayda silinir. İstersen metni kopyalayıp' : 'Giriş yapmadan gönderilemez; metni kopyalayıp'} uygulamanın geliştirildiği ${DG_GITHUB} herkese açık olarak da paylaşabilirsin.</p></div></div>`;
+      <p class="muted small">${hasAccount ? 'Okul e-posta adresinden kolektif veriye eklenmek üzere gider. Geliştirici yalnızca e-posta adresini görür, adını görmez; metnin sonuna uygulama sürümü eklenir. İleti en geç 6 ayda silinir. İstersen metni kopyalayıp' : 'Giriş yapmadan gönderilemez; metni kopyalayıp'} uygulamanın geliştirildiği ${DG_GITHUB} herkese açık olarak da paylaşabilirsin.</p></div></div>`;
 }
 const DG_GITHUB = `<a href="https://github.com/Soft-Coder-183/ortam-sade/issues/new" target="_blank" rel="noopener">GitHub'da</a>`;
 const dgGidenler = () => (dg.giden.length ? `<p class="fb-ok">Teşekkürler! Gönderildi: ${esc([...new Set(dg.giden)].join(', '))}. Kopyası Webmail'de Gönderilmiş kutusunda.${dg.geri ? ` <a href="${dersHref(dg.geri)}">${esc(dg.geri)} sayfasına dön</a>` : ''}</p>` : '');
@@ -2435,7 +2435,19 @@ function dgBlok(s, i, acik) {
       <div class="dg-tam dg-cik" aria-live="polite"></div>
     </div></details><button type="button" class="dg-x" data-dg-sil aria-label="${esc(s.kod || 'Bu')} dersini listeden sil" title="Listeden sil">×</button></div>`;
 }
-const dgListe = () => dg.satirlar.map((s, i) => dgBlok(s, i, i === dg.acik)).join('');
+// Ortam'dan birden çok dönemi gelen ders tek başlıkta toplanır (s.grup: o dersin kodu); elle eklenen satır ayrı durur
+const dgGrupOzet = (ad, l) => `<b>${esc(ad)}</b> <span class="muted small">${l.length} dönem${dgDonem(l[0]) ? ` · en yenisi ${dgDonem(l.reduce((a, b) => (b.yil + 'GBY'.indexOf(b.m) > a.yil + 'GBY'.indexOf(a.m) ? b : a)))}` : ''}</span>`;
+const dgGrup = (ad, l, ic, acik) => `<div class="card dg-grup" data-dg-grup="${esc(ad)}"><details${acik ? ' open' : ''}><summary>${dgGrupOzet(ad, l)}</summary><div class="dg-ic">${ic}</div></details><button type="button" class="dg-x" data-dg-grupsil aria-label="${esc(ad)} dersinin bütün dönemlerini listeden sil" title="Bütün dönemlerini listeden sil">×</button></div>`;
+const dgListe = () => {
+  const blok = s => { const i = dg.satirlar.indexOf(s); return dgBlok(s, i, i === dg.acik); }, cizilen = new Set();
+  return dg.satirlar.map(s => {
+    const l = s.grup ? dg.satirlar.filter(x => x.grup === s.grup) : [];
+    if (l.length < 2) return blok(s);
+    if (cizilen.has(s.grup)) return '';
+    cizilen.add(s.grup);
+    return dgGrup(s.grup, l, l.map(blok).join(''), dg.grupAcik.has(s.grup) || l.includes(dg.satirlar[dg.acik]));
+  }).join('');
+};
 const dgSayac = () => { const b = $view.querySelector('[data-dg-hepsi]'), o = document.getElementById('dg-out'); if (b) b.innerHTML = dgHepsiAd(); if (o) o.innerHTML = dgGidenler(); };       // eski hata da silinir
 const dgCiz = () => { const l = document.getElementById('dg-list'); if (l) l.innerHTML = dgListe(); dgSayac(); };
 const dgKutu = s => $view.querySelector(`[data-dg="${dg.satirlar.indexOf(s)}"]`);
@@ -2445,6 +2457,8 @@ function dgHata(s, metin, hoca = false, ek = hoca) {
   const k = dgKutu(s);
   if (!k) return;
   k.querySelector('details').open = true;
+  const g = k.closest('.dg-grup');
+  if (g) g.firstElementChild.open = true;
   if (ek) { const o = k.querySelector('.dg-eko'); o.textContent = '· ' + metin; o.classList.replace('muted', 'dg-kotu'); k.querySelector('.dg-ek').open = true; }
   const h = k.querySelector('[data-dg-a=h]');
   if (hoca) { h.setAttribute('aria-invalid', 'true'); k.querySelector('.dg-hata').textContent = metin; h.focus({ preventScroll: true }); h.closest('.dg-f').scrollIntoView({ block: 'center' }); return; }
@@ -2495,14 +2509,19 @@ function dgEkle(l, gelen) {
     gelen.add(ad);
   }
   if (!yeni.length) return 0;
+  const grupKutu = ad => [...(liste?.children ?? [])].find(k => k.dataset.dgGrup === ad), ders = Map.groupBy ? Map.groupBy(yeni, y => y.kod) : yeni.reduce((m, y) => m.set(y.kod, [...(m.get(y.kod) ?? []), y]), new Map());
+  for (const [ad, l] of ders) if (l.length > 1 || dg.satirlar.some(s => s.grup === ad)) for (const y of l) y.grup = ad;
   const kutular = new Map(dg.satirlar.map(s => [s, dgKutu(s)]));
   dg.satirlar = dg.satirlar.filter(s => { const k = kutular.get(s), kal = dgDolu(s) || k?.contains(document.activeElement); if (!kal) k?.remove(); return kal; });
-  const n = dg.satirlar.length;
   dg.satirlar.push(...yeni);
   dg.acik = -1;
   if (liste) {
-    liste.insertAdjacentHTML('beforeend', yeni.map((s, k) => dgBlok(s, n + k, false)).join(''));
-    [...liste.children].forEach((k, i) => { k.dataset.dg = i; if (k.firstElementChild.open) dg.acik = i; });
+    for (const [s, k] of kutular) if (k?.isConnected) { k.dataset.dg = dg.satirlar.indexOf(s); if (k.firstElementChild.open) dg.acik = +k.dataset.dg; }
+    for (const [ad, l] of ders) {
+      const ic = l.map(s => dgBlok(s, dg.satirlar.indexOf(s), false)).join(''), g = l[0].grup && grupKutu(ad);
+      if (g) { g.querySelector('.dg-ic').insertAdjacentHTML('beforeend', ic); g.querySelector('summary').innerHTML = dgGrupOzet(ad, dg.satirlar.filter(s => s.grup === ad)); }
+      else liste.insertAdjacentHTML('beforeend', l.length > 1 ? dgGrup(ad, l, ic, false) : ic);
+    }
   }
   dgSayac();
   return yeni.length;
@@ -2534,6 +2553,8 @@ async function dgDoldur() {
   yaz(`<p class="fb-ok">${n ? `${n} dönem forma yazıldı, hiçbir şey gönderilmedi. Aşağıda görüp düzenle, istemediğini sil, sonra gönder.` : 'Forma yazılacak yeni bilgi yok.'}${j.eksik ? ` Bazı dersler alınamadı: ${esc(j.eksik)}` : ''}</p>`);
 }
 let dgTimer = null;
+$view.addEventListener('toggle', e => { const g = e.target.parentElement?.dataset?.dgGrup; if (g) dg.grupAcik[e.target.open ? 'add' : 'delete'](g); }, true);
+const dgOdak = i => { const k = document.querySelector(`[data-dg="${Math.min(i, dg.satirlar.length - 1)}"]`), g = k?.closest('.dg-grup'); (g && !g.firstElementChild.open ? g.querySelector('summary') : k?.querySelector('[data-dg-sil]'))?.focus(); };
 $view.addEventListener('input', e => {
   const satir = e.target.closest('[data-dg]'), s = satir && dg.satirlar[satir.dataset.dg], alan = e.target.dataset.dgA;
   if (!s) return;
@@ -2568,7 +2589,16 @@ $view.addEventListener('click', async e => {
     if (!dg.satirlar.length) dg.satirlar.push(dgBos());
     dg.acik = dg.satirlar.length === 1 ? 0 : -1;
     dgCiz();
-    return document.querySelector(`[data-dg="${Math.min(i, dg.satirlar.length - 1)}"] [data-dg-sil]`)?.focus();
+    return dgOdak(i);
+  }
+  const grupSil = e.target.closest('[data-dg-grupsil]')?.parentElement.dataset.dgGrup;
+  if (grupSil) {
+    const i = dg.satirlar.findIndex(x => x.grup === grupSil);
+    dg.satirlar = dg.satirlar.filter(x => x.grup !== grupSil);
+    if (!dg.satirlar.length) dg.satirlar.push(dgBos());
+    dg.acik = dg.satirlar.length === 1 ? 0 : -1;
+    dgCiz();
+    return dgOdak(i);
   }
   if (e.target.closest('[data-dg-ekle]')) {
     dg.satirlar.push(dgBos());
@@ -4378,9 +4408,8 @@ const geriBildirimHtml = () => `<div class="card about hk-fb"><p><b>Hata mı gö
     <label class="fb-l" for="fb-text">Mesajın</label>
     <textarea id="fb-text" name="text" rows="4" maxlength="5000" required minlength="5"
       placeholder="Hata mı aldın? Eklenmesini ya da değiştirilmesini istediğin bir özellik var mı?"></textarea>
-    <label class="fb-c"><input type="checkbox" name="info" checked> Sürüm ve cihaz türünü ekle</label>
     <div class="row"><button type="submit" class="btn primary">${icon('send')}Gönder</button></div>
-    <p class="muted small">Mesaj okul e-posta adresinden gider. Geliştirici adresini görür, adını görmez. Adresin yalnızca yanıt için kullanılır, mesaj en geç 6 ayda silinir.</p>
+    <p class="muted small">Mesaj okul e-posta adresinden gider. Geliştirici adresini görür, adını görmez. Adresin yalnızca yanıt için kullanılır, mesaj en geç 6 ayda silinir. Uygulama sürümü mesaja eklenir.</p>
     <div id="fb-out" aria-live="polite"></div>
   </form>`}<p class="muted small">Bir dersin açıldığı dönemleri, dersi veren hocaları veya dersin ortalamasını biliyorsan <a href="#/arsiv/ders/gonder">ders bilgisi gönder</a>.</p></div>`;
 $view.addEventListener('submit', async e => {
@@ -4389,7 +4418,7 @@ $view.addEventListener('submit', async e => {
   const f = e.target, btn = f.querySelector('button[type=submit]'), out = document.getElementById('fb-out'), d = new FormData(f);
   btn.disabled = true;
   out.innerHTML = `<p class="muted small">${icon('loader', 'spin')} Gönderiliyor…</p>`;
-  const r = await post('/api/feedback', { text: d.get('text'), info: d.get('info') === 'on' }).catch(() => null);
+  const r = await post('/api/feedback', { text: d.get('text') }).catch(() => null);
   const j = r ? await r.json().catch(() => ({})) : { error: 'Uygulamaya ulaşılamadı' };
   btn.disabled = false;
   if (r?.status === 401) { out.innerHTML = loginGate(j.site, j.siteName, true); return; }

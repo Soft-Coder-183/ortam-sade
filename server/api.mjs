@@ -283,7 +283,7 @@ async function accountStatus(fast = false) {
 // Arşiv okulun sitesinde değil, Google Drive'dadır: ağ hatasının metni ona göre
 const arsivHata = e => hataMetni(e).replace('Okulun sitesine ulaşılamadı (internet bağlantısı ya da okulun sitesi)', 'Google Drive\'a ulaşılamadı (internet bağlantını denetle)').replace('Okulun sitesi geç', 'Google Drive geç');
 
-const cihaz = () => `${notify.brand()} ${update.current} · ${globalThis.Native ? 'Android' : process.platform === 'win32' ? 'Windows' : process.platform}`;
+const surumAdi = () => `${notify.brand()} ${update.current}`;
 // Bu dönemin programındaki derslerin kodları, ders veri setindeki yazımlarıyla
 let acilanMemo = null;
 veri.degisince(() => { acilanMemo = null; onbellekSurum++; });
@@ -570,7 +570,7 @@ export async function handleApi(req) {
   if (name === 'ders-katki' && req.method === 'POST') {
     let m;
     const b = await readJson(req, 200_000).catch(() => ({}));
-    try { m = katki.hazirla(b.satirlar, cihaz()); } catch (e) { return send(400, { error: e.message }); }
+    try { m = katki.hazirla(b.satirlar, surumAdi()); } catch (e) { return send(400, { error: e.message }); }
     if (b.onizle !== false) return send(200, { metin: m.metin, konu: m.konu });
     try {
       const r = await webmail.dersBilgisi({ ...m, eposta: credentials.get()?.email, brand: notify.brand() });
@@ -587,8 +587,7 @@ export async function handleApi(req) {
   if (name === 'feedback' && req.method === 'POST') {
     try {
       const b = await readJson(req, 40_000);
-      const info = b.info ? cihaz() : '';
-      const r = await webmail.feedback({ text: b.text, info, eposta: credentials.get()?.email, brand: notify.brand() });
+      const r = await webmail.feedback({ text: b.text, info: surumAdi(), eposta: credentials.get()?.email, brand: notify.brand() });
       await invalidate('webmail');
       return send(200, r);
     } catch (e) {

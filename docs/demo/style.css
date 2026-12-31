@@ -1688,6 +1688,8 @@ button.chip { font: inherit; font-size: .9rem; cursor: pointer; }
 .ac-row.db-yok { grid-template-columns: 1fr auto; } .ac-yok { border-top: 1px solid var(--line); }
 .dg-row { position: relative; padding: 0; margin-bottom: 10px; }
 .dg-row summary { padding: 13px 52px 13px 16px; cursor: pointer; overflow-wrap: anywhere; }
+.dg-grup { position: relative; padding: 0; margin-bottom: 10px; } .dg-grup > details > summary { padding: 13px 52px 13px 16px; cursor: pointer; }
+.dg-ic { padding: 0 0 4px; } .dg-ic > .dg-row { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
 .dg-x { position: absolute; top: 5px; right: 6px; width: 40px; height: 40px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; }
 .dg-x:hover { background: var(--bad-soft); color: var(--bad); }
 .dg-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; padding: 4px 16px 16px; }
