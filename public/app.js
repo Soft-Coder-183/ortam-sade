@@ -2301,18 +2301,22 @@ function dbDagilim(d) {
     `<span title="${DB_HARF[i]}: ${n} öğrenci"><small>${n}</small><i style="height:${n ? Math.max(3, Math.round(n / en * 34)) : 1}px"></i><small class="muted">${DB_HARF[i]}</small></span>`).join('')}</div>`;
 }
 const DB_SISTEM = { K: 'Katalog', D: 'Düzenlenmiş katalog', C: 'Çan' }, dbSayi = n => String(n).replace('.', ','), dbAralik = l => [...new Set(l)].map(dbSayi).join('–');
+// Tek kişinin elle yazdığı bilgi: ikinci kişi aynısını gönderince işareti kalkar (scripts/katki.mjs)
+const DB_ALAN = { ort: 'ortalama', d: 'not dağılımı', n: 'öğrenci sayısı', s: 'şube sayısı', K: 'harf sistemi', a: 'AA sınırı' };
+const dbKesin = y => (y?.length ? `<span class="muted small" title="Henüz ikinci bir kişi aynısını bildirmedi">Doğrulanmadı: ${y.map(k => (k.startsWith('h:') ? esc(k.slice(2)) : DB_ALAN[k] ?? '')).filter(Boolean).join(', ')}</span>` : '');
 // Harf sınırları hocaya göre değişir, onlar için ayrı tutulur; öğrencilerin bildirdiğidir, kesin değildir
-const dbHarf = t => (!t.K && !t.a && !t.p ? '' : `<p class="db-s small">${[t.K && `<b>${DB_SISTEM[t.K]}</b>`, t.a && `AA sınırı yaklaşık ${dbAralik(t.a)}`, ...Object.entries(t.p ?? {}).map(([h, l]) => `${esc(h)}: ${dbAralik(l)}`)].filter(Boolean).map(x => `<span>${x}</span>`).join('')}</p>`);
+const dbHarf = t => (!t.K && !t.a ? '' : `<p class="db-s small">${[t.K && `<b>${DB_SISTEM[t.K]}</b>`, t.a && `AA sınırı yaklaşık ${dbAralik(t.a)}`, dbKesin(t.y)].filter(Boolean).map(x => `<span>${x}</span>`).join('')}</p>`);
 function dbSinirlar(donemler) {
   const m = new Map();
-  for (const t of donemler) for (const [h, s] of Object.entries(t.S ?? {})) m.set(h, [...(m.get(h) ?? []), [t.ad, s]]);
+  for (const t of donemler) for (const [h, s] of Object.entries(t.S ?? {})) if (s.K || s.a) m.set(h, [...(m.get(h) ?? []), [t.ad, s]]);
   return !m.size ? '' : `<h2>Hocaya göre harf sınırları</h2><div class="card db-sinir">${[...m].map(([h, l]) => `<h3>${esc(h)}</h3><ul class="db-t">${l.map(([ad, s]) => `<li><b>${esc(ad)}</b>${dbHarf(s)}</li>`).join('')}</ul>`).join('')}</div>
     <p class="muted small">Öğrencilerin bildirdiği puanlardır, kesin değildir; hoca her dönem değiştirebilir.</p>`;
 }
 // Öğrencilerin zorluk oyları: z = [oy sayısı, ortalama 1-5]
 const dbZorluk = z => `${DG_ZORLUK[Math.round(z[1]) - 1]} (${z[0]} oy)`;
 const dbZorlukTum = l => { const z = l.map(t => t.z).filter(Boolean), n = z.reduce((a, x) => a + x[0], 0); return n ? [n, z.reduce((a, x) => a + x[0] * x[1], 0) / n] : null; };
-const dbDonem = t => `<li><div class="db-d"><b>${esc(t.ad)}</b>${t.hocalar.length ? `<span class="db-hoca">${esc(t.hocalar.join(', '))}</span>` : ''}${t.ort ? `<span class="pill gray" title="Geçme ortalaması">Ort. ${esc(dbOrt(t.ort))}</span>` : ''}${t.n ? `<span class="muted small">${t.n[0] === t.n[1] ? t.n[0] : t.n.join('–')} öğrenci</span>` : ''}${t.s ? `<span class="muted small">${t.s} şube</span>` : ''}${t.z ? `<span class="muted small">Zorluk: ${dbZorluk(t.z)}</span>` : ''}</div>${t.d ? dbDagilim(t.d) : ''}</li>`;
+const dbAsilY = (d, t) => (d.asilY?.includes(t) ? ' <span class="muted small">(doğrulanmadı)</span>' : '');
+const dbDonem = t => `<li><div class="db-d"><b>${esc(t.ad)}</b>${t.hocalar.length ? `<span class="db-hoca">${esc(t.hocalar.join(', '))}</span>` : ''}${t.ort ? `<span class="pill gray" title="Geçme ortalaması">Ort. ${esc(dbOrt(t.ort))}</span>` : ''}${t.n ? `<span class="muted small">${t.n[0] === t.n[1] ? t.n[0] : t.n.join('–')} öğrenci</span>` : ''}${t.s ? `<span class="muted small">${t.s} şube</span>` : ''}${t.z ? `<span class="muted small">Zorluk: ${dbZorluk(t.z)}</span>` : ''}${dbKesin(t.y)}</div>${t.d ? dbDagilim(t.d) : ''}</li>`;
 // Dönem aynı olan bölümler bir satırda; dönemi farklı olan bölüm ayrı satırda ve üstünde uyarı durur
 function dbMufredat(d) {
   const z = new Map(), s = new Map(), ekle = (m, k, v) => m.set(k, [...new Set([...(m.get(k) ?? []), v])]);
@@ -2339,7 +2343,7 @@ async function viewDersSayfa(kod) {
   const sik = [...say].filter(x => x[1] > 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const zor = dbZorlukTum(donemler);
   const satir = [d.bolumler?.length && ['Bölüm', esc(d.bolumler.join(', '))], d.onkosul && ['Önkoşul', kodlar(d.onkosul)], d.lab && ['Laboratuvar', `<a href="${dersHref(d.lab)}">${esc(d.lab)}</a> <span class="muted">(${esc(d.labKredi)} kredi, birlikte alınır)</span>`],
-    d.ana && ['Ders', `<a href="${dersHref(d.ana)}">${esc(d.ana)}</a> <span class="muted">(bu, laboratuvarı)</span>`], d.asil?.A.length && ['Asıl dönemi', d.asil.A.join(', ')], d.asil?.T.length && ['Tekrar dönemi', d.asil.T.join(', ')], zor && ['Zorluk', dbZorluk(zor)], sik.length && ['Sık veren', sik.map(([h, n]) => `${esc(h)} <span class="muted">(${n} dönem)</span>`).join(', ')]].filter(Boolean);
+    d.ana && ['Ders', `<a href="${dersHref(d.ana)}">${esc(d.ana)}</a> <span class="muted">(bu, laboratuvarı)</span>`], d.asil?.A.length && ['Asıl dönemi', d.asil.A.join(', ') + dbAsilY(d, 'A')], d.asil?.T.length && ['Tekrar dönemi', d.asil.T.join(', ') + dbAsilY(d, 'T')], zor && ['Zorluk', dbZorluk(zor)], sik.length && ['Sık veren', sik.map(([h, n]) => `${esc(h)} <span class="muted">(${n} dönem)</span>`).join(', ')]].filter(Boolean);
   return geri + header(`${d.kod}${d.ad ? ' · ' + d.ad : ''}`) +
     `<div class="db-ust">${d.lisansustu ? '<span class="pill info">Lisansüstü</span>' : ''}${dbKredi(d).map(x => `<span class="pill">${esc(x)}</span>`).join('')}${d.program.acik ? `<a class="pill ok" href="#/ekstra/acilan/ara/${encodeURIComponent(d.kod)}">Bu dönem açık ›</a>` : ''}
       ${d.arsiv ? `<a class="btn" href="#/arsiv/topluluk/${esc(d.arsiv.id)}">${icon('archive')}Topluluk Arşivi'nde aç</a>` : ''}<a class="btn" href="${gonder}">${icon('send')}Bilgi gönder</a></div>` +
@@ -2364,13 +2368,13 @@ const dgDolu = s => ['yil', 'm', 'h', 'ort', 'not', 'n', 's', 'A', 'T', 'K', 'a'
 const dgEkstra = s => dgV(s.K) || dgV(s.a) || dgV(s.p);                       // hocasız gönderilemeyenler (puansız harf gönderilmez)
 const dgHocaEksik = s => { const n = s.h.split(/[,;]/).filter(h => h.trim()).length; return dgEkstra(s) && n !== 1 ? `Harf sistemi, AA sınırı ya da puan için dersi aldığın ${n ? 'tek ' : ''}hocayı yaz.` : ''; };
 const dgVeri = s => ({ kod: s.kod.trim(), donem: s.yil && s.m ? s.yil + s.m : '', h: s.h, ort: s.ort, d: s.d, n: s.n, s: s.s, A: dgV(s.A), T: dgV(s.T), K: dgV(s.K), a: s.a, p: s.p, hf: dgV(s.p) ? s.hf : '', z: dgV(s.z), not: s.not });
-// Zorluk oyunun kodu: ders başına rastgele, bu cihazda kalır. Aynı kişinin oyu bir kez sayılır ama kod kişiye ya da öteki derslerine bağlanamaz.
+// Gönderenin kodu: ders başına rastgele, bu cihazda kalır. Aynı kişinin bildirdiği bir kez sayılır ama kod kişiye ya da öteki derslerine bağlanamaz.
 function dgOy(kod) {
   const l = stored('dg-oy', {}), k = courseKey(kod) ?? kod;
   if (!l[k]) { l[k] = [...crypto.getRandomValues(new Uint8Array(8))].map(b => 'abcdefghijklmnopqrstuvwxyz012345'[b % 32]).join(''); store('dg-oy', l); }
   return l[k];
 }
-const dgGovde = (l, onizle) => ({ onizle, satirlar: l.map(s => ({ ...dgVeri(s), o: !!s.o, ...(dgV(s.z) ? { oy: dgOy(s.kod) } : {}) })) });
+const dgGovde = (l, onizle) => ({ onizle, satirlar: l.map(s => ({ ...dgVeri(s), o: !!s.o, oy: dgOy(s.kod) })) });
 // Gönderilenlerin izi (ders ve dönem, içerik): aynı içerik ikinci kez gönderilmez, forma yeniden doldurulmaz
 const dgHash = t => { let h = 5381; for (const c of t) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
 const dgAd = s => dgHash((courseKey(s.kod) ?? s.kod) + s.yil + s.m), dgIz = s => dgAd(s) + '.' + dgHash(JSON.stringify({ ...dgVeri(s), kod: courseKey(s.kod) }));
@@ -2387,7 +2391,7 @@ function viewDersGonder(kod) {
   } else if (!dg.satirlar.length) Object.assign(dg, { satirlar: [dgBos()], acik: 0 });
   return `<p><a href="${kod ? dersHref(kod) : '#/arsiv/ders'}">← ${kod ? esc(kod) : 'Ders Bilgisi'}</a></p>` + header('Bilgi gönder') +
     `<div class="card dg-ust"><p><b>Okulumuzun ders bilgisini birlikte geliştirelim.</b> Bildiğin hoca, not ortalaması ya da zorluk, senden sonra o dersi alacaklara yol gösterir; birkaç alan bile yeter.</p>
-      <p>Gönderdiğin bilgi önce denetlenir, sonra herkese açık ders verisine eklenir. Adın hiçbir yere yazılmaz.</p></div>` +
+      <p>Gönderdiğin bilgi denetlenip herkese açık ders verisine eklenir. Elle yazılan bilgi, ikinci bir kişi aynısını gönderene kadar “doğrulanmadı” diye görünür. Adın hiçbir yere yazılmaz.</p></div>` +
     (hasAccount ? `<div class="card db-katki"><div><b>Hızlı doldur</b><p class="muted small">Ortam'daki derslerinin geçmiş dönemleri ve aldığın harf aşağıdaki forma yazılır. Hiçbir şey gönderilmez, önce görüp düzenlersin.</p></div>
       <button type="button" class="btn" data-dg-ortam${dg.doluyor ? ' disabled' : ''}>${icon('download')}Ortam'daki derslerimi forma doldur</button></div><div id="dg-ortam" aria-live="polite"></div>` : '') +
     `<div id="dg-form"><div id="dg-list">${dgListe()}</div>
@@ -2423,7 +2427,7 @@ function dgBlok(s, i, acik) {
         <div class="dg-f"><label for="dg-b${s.no}">AA sınırı <span class="muted">(tahmini, 100 üzerinden)</span></label><input id="dg-b${s.no}" data-dg-a="a" value="${esc(s.a)}" inputmode="decimal" placeholder="85" autocomplete="off" maxlength="6"></div>
         <div class="dg-f"><label for="dg-p${s.no}">Puanın <span class="muted">(100 üzerinden)</span></label><input id="dg-p${s.no}" data-dg-a="p" value="${esc(s.p)}" inputmode="decimal" placeholder="72,5" autocomplete="off" maxlength="6"></div>
         <div class="dg-f"><label for="dg-f${s.no}">Aldığın harf</label><select id="dg-f${s.no}" data-dg-a="hf">${sec(s.hf, [['', ''], ...DB_HARF.map(h => [h, h])])}</select></div>
-        <p class="muted small dg-tam">Puan yazmazsan harfin gönderilmez. Herkese açık veride yalnızca harflerin puan aralığı görünür.</p>
+        <p class="muted small dg-tam">Puan yazmazsan harfin gönderilmez. Puan ve harf şimdilik uygulamada gösterilmez, yeterince birikince kullanılacak; herkese açık veride yalnızca harflerin puan aralığı durur.</p>
         <div class="dg-f"><label for="dg-s${s.no}">Dersi alan öğrenci sayısı <span class="muted">(aralık da olur)</span></label><input id="dg-s${s.no}" data-dg-a="n" value="${esc(s.n)}" placeholder="45 ya da 40-60" autocomplete="off" maxlength="11"></div>
         <div class="dg-f"><label for="dg-u${s.no}">Şube sayısı</label><input id="dg-u${s.no}" data-dg-a="s" value="${esc(s.s)}" inputmode="numeric" placeholder="2" autocomplete="off" maxlength="2"></div></div></details>
       <div class="dg-f dg-tam"><label for="dg-n${s.no}">Eklemek istediğin bir şey</label><textarea id="dg-n${s.no}" data-dg-a="not" rows="2" maxlength="500">${esc(s.not)}</textarea></div>
@@ -4298,11 +4302,10 @@ const sitelerHtml = () => `<div class="hk-kart">${SITE_LINKS.map(([title, list])
 const sssHtml = () => `<div class="card faq-l">${SSS.map(([q, a]) =>
   `<details class="faq"><summary><span>${esc(q)}</span><span class="chev" aria-hidden="true">›</span></summary><p>${esc(a)}</p></details>`).join('')}</div>`;
 // Sorumluluk metni hem Hakkında sayfasında hem ilk açılıştaki onay ekranında aynıdır. Metin değişirse AGREE_VER'i artır (herkesten yeniden onay istenir).
-const AGREE_VER = 5;
+const AGREE_VER = 6;
 const SORUMLULUK = `<h3>Güvenlik</h3><ul class="sor-guven">
   <li><b>Şifrelerini toplamıyoruz.</b> Uygulamanın sunucusu yoktur. Şifrelerin yalnızca okulun ve Piazza'nın giriş sayfalarına gönderilir; geliştiriciye ya da başka bir yere gitmez.</li>
-  <li><b>Bilgilerin cihazında kalır.</b> Kayıtlı şifren cihazında şifreli saklanır. Hesap ve Ayarlar'dan istediğin an silebilirsin.</li>
-  <li><b>Reklam ve izleme yok.</b> Geliştiriciye yalnızca Geri Bildirim'den ya da ders bilgisi formundan kendin gönderdiğin mesaj, okul e-posta adresinle birlikte gider.</li>
+  <li><b>Bilgilerin cihazında kalır.</b> Kayıtlı şifren cihazında şifreli saklanır. Hesap ve Ayarlar'dan istediğin an silebilirsin. Geliştiriciye yalnızca Geri Bildirim'den ya da ders bilgisi formundan kendin gönderdiğin mesaj, okul e-posta adresinle birlikte gider.</li>
   <li><b>Kodu herkese açık.</b> Uygulamanın ne yaptığını isteyen herkes GitHub'da inceleyebilir.</li></ul>
 <h3>Bilmen gerekenler</h3><ul>
   <li><b>Resmî değildir.</b> Bu uygulama, TOBB Ekonomi ve Teknoloji Üniversitesi'nin resmî bir uygulaması değildir; üniversite tarafından geliştirilmemiş, onaylanmamış ve desteklenmemektedir. Okulun adları ve sistemleri yalnızca hangi siteye bağlanıldığını belirtmek için anılır.</li>

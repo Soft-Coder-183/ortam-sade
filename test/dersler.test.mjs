@@ -7,7 +7,7 @@ import { okul, pencere, EMAIL, PASSWORD } from './sahte-okul.mjs';
 const { handleApi } = await import('../server/api.mjs');
 const gecmis = await import('../server/ders-gecmisi.mjs');
 const { hazirla, coz, satir, zorlukOzet } = await import('../server/ders-katki.mjs');
-const { birlestir } = await import('../scripts/katki.mjs');
+const { birlestir, celisenler, sec } = await import('../scripts/katki.mjs');
 const dersler = await import('../server/dersler.mjs');
 const call = async (path, body) => {
   const r = await handleApi({ method: body ? 'POST' : 'GET', url: new URL('http://localhost/api/' + path), cookie: '', readBody: async () => Buffer.from(JSON.stringify(body ?? {})) });
@@ -215,7 +215,7 @@ test('eski e-postalardaki JSON da okunur', () => {
 });
 
 test('gelen bilgi: yinelenen atılır, çelişen ve yanlış olan bekletilir', () => {
-  const k = {}, al = (...l) => birlestir(k, l.map(x => satir(x))), d = [14, 4, 7, 8, 12, 6, 18, 30], b = { kod: 'BİL 211', donem: '2023B' };
+  const k = {}, havuz = {}, al = (...l) => birlestir(k, l.map(x => satir(x)), { havuz }), d = [14, 4, 7, 8, 12, 6, 18, 30], b = { kod: 'BİL 211', donem: '2023B' };
   assert.equal(al({ ...b, ort: 'CC', d, o: true }).bekleyen.length, 0);
   assert.deepEqual(k['BİL 211']['2023B'], { d, o: 1, ort: 'CC' });
   assert.deepEqual([al({ ...b, ort: 'CC', d }).eklenen.length, al({ ...b, ort: 'CC', d }).ayni], [0, 2]);
@@ -229,9 +229,37 @@ test('gelen bilgi: yinelenen atılır, çelişen ve yanlış olan bekletilir', (
   red({ kod: 'BİL 211', not: 'x' }, /elle bakılır/);
   const m = { kod: 'MAT 101', donem: '2022B' };
   al({ ...m, n: '40-60' }); al({ ...m, n: '50-80', s: '3' });
-  assert.deepEqual(k['MAT 101']['2022B'], { n: [50, 60], s: 3 });
+  assert.deepEqual(k['MAT 101']['2022B'], { n: [50, 60], s: 3, y: ['n', 's'] });
   assert.match(al({ ...m, n: '200' }).bekleyen.join(), /çelişiyor/);
   assert.equal(birlestir(k, [satir({ ...b, h: 'Yeni Hoca' })], { onayla: new Set(['BİL 211']) }).eklenen.length, 1);   // elle onay
+});
+
+test('çoğunlukla doğrulama: iki kişi kesinleştirir, çoğunluk kazanır, eşitlik sorulur, aynı kişi bir kez sayılır', () => {
+  const k = {}, havuz = {}, b = { kod: 'MAT 101', donem: '2022B' }, e = () => k['MAT 101']['2022B'], al = (oy, x) => birlestir(k, [satir({ ...b, ...x, oy })], { havuz });
+  al('aaaaaaaa', { ort: '2,5' }); al('aaaaaaaa', { ort: '2,5' });
+  assert.deepEqual(e(), { ort: 2.5, y: ['ort'] });                                                           // tek kişi, iki kez
+  al('', { ort: '2,5' }); assert.deepEqual(e(), { ort: 2.5 });                                               // ikinci kişi (eski sürüm, kodsuz)
+  assert.deepEqual(al('cccccccc', { ort: '2,1' }).bekleyen, []);                                             // azınlıkta: sorulmaz, birikir
+  assert.deepEqual(e(), { ort: 2.5 });
+  assert.match(al('dddddddd', { ort: '2,1' }).bekleyen.join(), /ortalama çelişiyor: gelen 2.1, bizde 2.5 \(2'er kişi\)/);
+  assert.equal(e().ort, 2.5);
+  assert.equal(al('eeeeeeee', { ort: '2,1' }).eklenen.length, 1);
+  assert.deepEqual(e(), { ort: 2.1 });                                                                       // çoğunluk
+  al('ffffffff', { s: '2' }); al('ffffffff', { s: '3' });
+  assert.deepEqual([e().s, e().y], [3, ['s']]);                                                              // kendi yazdığını düzeltti
+  assert.match(al('gggggggg', { s: '4' }).bekleyen.join(), /şube sayısı çelişiyor/);
+  assert.equal(celisenler(havuz).length, 2);
+  sec(k, havuz, 'MAT 101', '2022B', 's', 2);
+  assert.deepEqual([e().s, e().y], [4, undefined]);
+  const d = [14, 4, 7, 8, 12, 6, 18, 30], d2 = [15, 4, 7, 8, 12, 6, 18, 30], c = { kod: 'BİL 211', donem: '2022B' }, k2 = {}, h2 = {}, al2 = (oy, x) => birlestir(k2, [satir({ ...c, ...x, oy })], { havuz: h2 }), f = () => k2['BİL 211']['2022B'];
+  al2('aaaaaaaa', { d }); assert.deepEqual(f().y, ['d']);
+  al2('bbbbbbbb', { d: d2, o: true }); assert.deepEqual([f().d, f().o, f().y], [d2, 1, ['d']]);                // Ortam'dan gelen üstün, çelişki varken ikinci kişiyi bekler
+  al2('cccccccc', { d: d2, o: true }); assert.equal(f().y, undefined);
+  al2('dddddddd', { d: [20, 4, 7, 8, 12, 6, 18, 30], o: true }); assert.equal(f().d[0], 20);                   // sayfanın daha yeni kopyası
+  assert.equal(al2('eeeeeeee', { d, o: true }).bekleyen.length, 0); assert.equal(f().d[0], 20);                // eski kopya sayılmaz
+  assert.match(al2('aaaaaaaa', { h: 'Hiç Bilinmeyen' }).bekleyen.join(), /tanınmıyor/);
+  assert.ok(!JSON.stringify(h2).includes('Bilinmeyen'));                                                      // doğrulanmamış ad depoya açık yazılmaz
+  al2('bbbbbbbb', { h: 'Hiç Bilinmeyen' }); assert.deepEqual([f().h, f().y], [['Hiç Bilinmeyen'], undefined]);
 });
 
 test('harf sınırları: gidiş dönüş, aralık, çelişki', () => {
@@ -241,10 +269,10 @@ test('harf sınırları: gidiş dönüş, aralık, çelişki', () => {
   for (const [x, re] of [[{ a: '101' }, /AA sınırı 0 ile 100/], [{ p: '70' }, /harfi de seç/], [{ p: '70', hf: 'ZZ' }, /harf geçersiz/], [{ K: 'X' }, /harf sistemi/]]) assert.throws(() => hazirla([{ kod: 'BİL 211', donem: '2023B', h: 'Ada Örnek', ...x }]), re);
   for (const h of ['', 'Ada Örnek, Can Örnek']) assert.throws(() => hazirla([{ kod: 'BİL 211', donem: '2023B', h, K: 'C' }]), /harf bilgisi için dersi aldığın (tek )?hocayı yaz/);
   assert.equal(hazirla([{ kod: 'BİL 211', donem: '2023B', hf: 'BB' }]).satirlar[0].hf, '');                 // puansız harf atılır, hoca istemez
-  const k = { 'BİL 211': { '2023B': { h: ['Ada Örnek', 'Can Deneme'] } } }, al = x => birlestir(k, [satir({ kod: 'BİL 211', donem: '2023B', h: 'Dr. Ada ÖRNEK', ...x })]), e = () => k['BİL 211']['2023B'].S;
+  const k = { 'BİL 211': { '2023B': { h: ['Ada Örnek', 'Can Deneme'] } } }, havuz = {}, al = x => birlestir(k, [satir({ kod: 'BİL 211', donem: '2023B', h: 'Dr. Ada ÖRNEK', ...x })], { havuz }), e = () => k['BİL 211']['2023B'].S;
   al({ K: 'C', a: '85', p: '72', hf: 'BB' }); al({ a: '88', p: '78', hf: 'BB' }); al({ p: '90', hf: 'AA' }); al({ p: '0', hf: 'FF' });
   al({ h: 'Can Deneme', K: 'K', p: '75', hf: 'CB' });                                                     // başka hoca: çelişki sayılmaz
-  assert.deepEqual(e(), { 'Ada Örnek': { K: 'C', a: [85, 88], p: { AA: [90, 90], BB: [72, 78], FF: [0, 0] } }, 'Can Deneme': { K: 'K', p: { CB: [75, 75] } } });
+  assert.deepEqual(e(), { 'Ada Örnek': { K: 'C', y: ['K', 'a'], a: [85, 88], p: { AA: [90, 90], BB: [72, 78], FF: [0, 0] } }, 'Can Deneme': { K: 'K', y: ['K'], p: { CB: [75, 75] } } });
   const once = JSON.stringify(k);
   for (const [x, re] of [[{ K: 'K' }, /çan/], [{ a: '70' }, /çelişiyor/], [{ p: '75', hf: 'CB' }, /alınmış/], [{ p: '80', hf: 'AA' }, /AA sınırı/], [{ p: '89', hf: 'BA' }, /AA sınırı/]]) { assert.match(al(x).bekleyen.join(), re); assert.equal(JSON.stringify(k), once); }
   assert.equal(al({ p: '75', hf: 'BB' }).ayni, 2);

@@ -21,9 +21,10 @@ object Pdf {
                 if (started) return
                 started = true
                 Handler(Looper.getMainLooper()).postDelayed({
+                    // Çözünürlük 72 kalmalı: WebView kenar boşluğunu çözünürlük / 72 ile çarpıyor (300'de 14 mm, 58 mm oluyordu, yazı küçülüyordu)
                     val attrs = PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                        .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
-                        .setMinMargins(PrintAttributes.Margins(550, 630, 550, 630)).build()
+                        .setResolution(PrintAttributes.Resolution("pdf", "pdf", 72, 72))
+                        .setMinMargins(PrintAttributes.Margins(470, 470, 470, 470)).build()
                     val file = File.createTempFile("belge", ".pdf", context.cacheDir)
                     PdfPrint.print(view.createPrintDocumentAdapter("belge"), attrs, file) { error ->
                         val r = if (error == null) runCatching { file.readBytes() } else Result.failure(Exception(error))

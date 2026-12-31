@@ -426,18 +426,20 @@ export function transcript(html) {
 
 const gradeClass = g => (/^(AA|BA|BB)$/.test(g) ? 'g-a' : /^(FF|FD|DZ|U|NA)$/.test(g) ? 'g-f' : '');
 
-function transcriptHtml(tr) {
+// Bir iki sayfaya sığsın diye dönemler iki sütunda, dönem toplamı tek tabloda durur; notun açıklaması dersin adının yanındadır.
+export function transcriptHtml(tr) {
   const info = `<dl class="kv">${tr.info.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v || '—')}</dd></div>`).join('')}</dl>`;
   const head = `<div class="summary"><div><span>GANO</span><b>${esc(tr.gano || '—')}</b></div>${tr.totals ? `
     <div><span>Alınan kredi / AKTS</span><b>${esc(tr.totals.credit)} / ${esc(tr.totals.ects)}</b></div>
     <div><span>Tamamlanan kredi / AKTS</span><b>${esc(tr.totals.doneCredit)} / ${esc(tr.totals.doneEcts)}</b></div>` : ''}</div>`;
   const prep = tr.prep.length ? `<h2>Hazırlık</h2><table><thead><tr><th>Kod</th><th>Ders</th><th>Puan</th><th>Not</th><th>Durum</th></tr></thead><tbody>${
     tr.prep.map(p => `<tr><td>${esc(p.code)}</td><td>${esc(p.name)}</td><td>${esc(p.score)}</td><td>${esc(p.grade)}</td><td>${esc(p.status)}</td></tr>`).join('')}</tbody></table>` : '';
-  const terms = tr.terms.map(s => `<section class="term"><h2>${esc(s.name)}</h2><table><thead><tr><th>Kod</th><th>Ders</th><th class="n">Kredi</th><th class="n">AKTS</th><th>Not</th><th>Açıklama</th></tr></thead><tbody>${
-    s.courses.map(c => `<tr><td class="code">${esc(c.code)}</td><td>${esc(c.name)}</td><td class="n">${esc(c.credit)}</td><td class="n">${esc(c.ects)}</td><td><span class="grade ${gradeClass(c.grade)}">${esc(c.grade || '—')}</span></td><td class="muted">${esc(c.note)}</td></tr>`).join('')}</tbody></table>${
-    s.term ? `<table class="sum"><thead><tr><th></th><th class="n">Kredi</th><th class="n">AKTS</th><th class="n">Tam. kredi</th><th class="n">Tam. AKTS</th><th class="n">Puan</th><th class="n">YANO</th><th class="n">GANO</th></tr></thead><tbody>${
+  const terms = tr.terms.map(s => `<section class="term"><h2>${esc(s.name)}</h2><table><thead><tr><th>Kod</th><th>Ders</th><th class="n">Kredi</th><th class="n">AKTS</th><th>Not</th></tr></thead><tbody>${
+    s.courses.map(c => `<tr><td class="code">${esc(c.code)}</td><td>${esc(c.name)}${c.note ? ` <span class="muted">(${esc(c.note)})</span>` : ''}</td><td class="n">${esc(c.credit)}</td><td class="n">${esc(c.ects)}</td><td><span class="grade ${gradeClass(c.grade)}">${esc(c.grade || '—')}</span></td></tr>`).join('')}</tbody></table>${
+    s.term ? `<table class="sum"><thead><tr><th></th><th class="n">Kredi</th><th class="n">AKTS</th><th class="n">T. kredi</th><th class="n">T. AKTS</th><th class="n">Puan</th><th class="n">YANO</th><th class="n">GANO</th></tr></thead><tbody>${
       [['Yarıyıl', s.term], ['Birikimli', s.total]].filter(x => x[1]).map(([k, v]) => `<tr><th>${k}</th><td class="n">${esc(v.credit)}</td><td class="n">${esc(v.ects)}</td><td class="n">${esc(v.doneCredit)}</td><td class="n">${esc(v.doneEcts)}</td><td class="n">${esc(v.points)}</td><td class="n">${esc(v.yano)}</td><td class="n">${esc(v.gano)}</td></tr>`).join('')}</tbody></table>` : ''}</section>`).join('');
-  return `${tr.date ? `<p class="muted">Belge tarihi: ${esc(tr.date)}</p>` : ''}${info}${head}${prep}${terms}`;
+  const not = tr.terms.some(s => s.term) ? '<p class="muted u-kisa">T.: tamamlanan</p>' : '';
+  return `<div class="tr">${tr.date ? `<p class="muted">Belge tarihi: ${esc(tr.date)}</p>` : ''}${info}${head}<div class="iki">${prep ? `<section class="term">${prep}</section>` : ''}${terms}</div>${not}</div>`;
 }
 
 // Sayfa PDF'i: denetimler metne döner, düğmeler çıkar, sekmeler alt alta bölümler olur.

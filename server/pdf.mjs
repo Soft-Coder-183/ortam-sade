@@ -27,11 +27,11 @@ export async function htmlToPdf(title, html) {
     const date = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
     await page.setContent(pdfHtml(title, html), { waitUntil: 'load' });
     return await page.pdf({
-      format: 'A4', printBackground: true, margin: { top: '16mm', bottom: '16mm', left: '14mm', right: '14mm' },
+      format: 'A4', printBackground: true, margin: { top: '14mm', bottom: '13mm', left: '12mm', right: '12mm' },
       displayHeaderFooter: true,
-      headerTemplate: `<div style="font:7pt Segoe UI,Arial,sans-serif;color:#8a93a6;width:100%;padding:0 14mm;display:flex;justify-content:space-between">
+      headerTemplate: `<div style="font:7pt Segoe UI,Arial,sans-serif;color:#8a93a6;width:100%;padding:0 12mm;display:flex;justify-content:space-between">
         <span>${esc(title)}</span><span>${date}</span></div>`,
-      footerTemplate: `<div style="font:7pt Segoe UI,Arial,sans-serif;color:#8a93a6;width:100%;padding:0 14mm;display:flex;justify-content:space-between">
+      footerTemplate: `<div style="font:7pt Segoe UI,Arial,sans-serif;color:#8a93a6;width:100%;padding:0 12mm;display:flex;justify-content:space-between">
         <span>UBS'den alınmıştır · resmi belge değildir</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
     });
   } finally {

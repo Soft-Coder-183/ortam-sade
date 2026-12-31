@@ -33,6 +33,14 @@ const CSS = `
   table.sum th, table.sum td { font-size: 8.5pt; background: none !important; }
   table.sum { margin-top: 0; } table.sum tbody th { border-bottom: .5pt solid #dde3ee; color: #14213d; }
   .u-sec { margin: 6pt 0; } .u-note { color: #5a6478; }
+  /* Transkript: iki sütun, sıkı satırlar */
+  .tr dl.kv { gap: 0 14pt; margin: 2pt 0 5pt; } .tr dl.kv > div { padding: 1pt 0; } .tr dt { min-width: 78pt; }
+  .tr .summary { margin: 4pt 0; } .tr .summary > div { padding: 3pt 7pt; } .tr .summary b { font-size: 12pt; }
+  .tr .iki { columns: 2; column-gap: 14pt; margin-top: 6pt; }
+  .tr section.term { break-inside: avoid; padding-bottom: 7pt; }
+  .tr h2 { font-size: 10pt; margin: 0 0 1pt; padding-bottom: 1pt; border: 0; }
+  .tr table { margin: 0; font-size: 8.5pt; line-height: 1.25; } .tr th { font-size: 7.5pt; padding: 1pt 3pt; } .tr td { padding: 1.3pt 3pt; }
+  .tr table.sum th, .tr table.sum td { font-size: 7.5pt; padding: .8pt 3pt; } .tr .u-kisa { font-size: 7.5pt; margin: 0; }
   .u-check { display: inline-flex; gap: 4pt; margin-right: 10pt; }`;
 
 // html: önceden sadeleştirilmiş içerik (script yok).

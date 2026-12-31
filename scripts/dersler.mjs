@@ -7,8 +7,8 @@
 //   acildi:    { "BİL 331": { "2026G": [hocalar] } }          dönem anahtarı: öğretim yılının ilk yılı + G/B/Y (2025B = 2025-2026 Bahar)
 //   cizelge:   { "BİL 331": { G: 'T', B: 'A', kaynak: 0 } }   A: her yıl, T: tekrar olarak, O: gerek görülürse
 //   gecmis:    { "BİL 211": { "2025B": { ort, d: [AA…FF sayıları], n: [öğrenci en az, en çok], s: şube,
-//               S: { hoca: { K: harf sistemi (K katalog, D düzenlenmiş katalog, C çan), a: [AA'nın tahmini alt sınırı en az, en çok], p: { BB: [en düşük, en yüksek puan] } } }, z: [zorluk oyu sayısı, ortalama 1-5] } } }   data/ders-katki.json'dan (scripts/katki.mjs)
-//   asil:      { "BİL 211": { A: 'B', T: 'G' } }   kullanıcıların bildirdiği asıl ve tekrar dönemi
+//               S: { hoca: { K: harf sistemi (K katalog, D düzenlenmiş katalog, C çan), a: [AA'nın tahmini alt sınırı en az, en çok], y } }, z: [zorluk oyu sayısı, ortalama 1-5], y: [doğrulanmamış alanlar: ort, d, n, s, h:Hoca] } } }   data/ders-katki.json'dan (scripts/katki.mjs)
+//   asil:      { "BİL 211": { A: 'B', T: 'G', y: [doğrulanmamış olanlar] } }   kullanıcıların bildirdiği asıl ve tekrar dönemi
 //   bolumler:  [{ id, ad, on: ders kodu öneki, fakulte, surumler: [{ ad, donemler: [[yıl, G/B/Y, [[kod, ad, kredi, AKTS]]]], havuz: [{ tip, ad, dersler }] }], kurallar: [] }]
 import * as cheerio from 'cheerio';
 import fs from 'node:fs';
@@ -309,10 +309,12 @@ for (const [c, d] of Object.entries(dersler)) if (/^(ALM|ARP|CIN|FRA|İSP|ITA|JA
 
 // Kullanıcıların gönderdiği bilgiler (scripts/katki.mjs denetleyip ekler):
 // { "BİL 211": { "2025B": { h: [hocalar], ort: geçme ortalaması, d: [AA, BA, BB, CB, CC, DC, DD, FF sayıları] } } }
-const gecmis = {}, asil = {}, GECMIS = ['ort', 'd', 'n', 's', 'S', 'z'];
+const gecmis = {}, asil = {}, GECMIS = ['ort', 'd', 'n', 's', 'S', 'z', 'y'];
+// Puan ve harf aralıkları (S.p) ders-katki.json'da birikir ama dağıtılmaz (kullanıcı istedi, 1.28.0)
+const puansiz = S => { const l = Object.entries(S ?? {}).map(([h, { p, ...q }]) => [h, q]).filter(([, q]) => q.K || q.a); return l.length ? Object.fromEntries(l) : undefined; };
 for (const [c, dl] of Object.entries(oku('ders-katki.json'))) if (kod(c)) for (const [don, ham] of Object.entries(dl)) {
   if (don === '_') { asil[kod(c)] = ham; continue; }
-  const b = { ...ham, z: zorlukOzet(ham.Z) };                   // oy kodları (Z) burada kalır
+  const b = { ...ham, z: zorlukOzet(ham.Z), S: puansiz(ham.S) };                   // oy kodları (Z) burada kalır
   ac(kod(c), don, b.h ?? []);
   if (GECMIS.some(k => b[k])) (gecmis[kod(c)] ??= {})[don] = Object.fromEntries(GECMIS.filter(k => b[k]).map(k => [k, b[k]]));
 }

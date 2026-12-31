@@ -29,8 +29,8 @@ function copyTree(src, dst, filter) {
   } else fs.copyFileSync(src, dst);
 }
 const copy = (from, to = from, filter) => copyTree(path.join(ROOT, from), path.join(OUT, to), filter);
-// ders-katki.json veri setini üretirken kullanılır (zorluk oylarının kodları da oradadır); uygulama okumaz, pakete girmez
-for (const f of ['server', 'public', 'data', 'package.json', 'LICENSE', 'README.md', 'Ortam Sade.cmd']) copy(f, f, src => path.basename(src) !== 'ders-katki.json');
+// ders-katki.json ve ders-bekleyen.json veri setini üretirken kullanılır (gönderenlerin rastgele kodları da oradadır); uygulama okumaz, pakete girmez
+for (const f of ['server', 'public', 'data', 'package.json', 'LICENSE', 'README.md', 'Ortam Sade.cmd']) copy(f, f, src => !['ders-katki.json', 'ders-bekleyen.json'].includes(path.basename(src)));
 
 // Bağımlılıklar: tarayıcıda kullanılmayan pdf.js parçaları ve pdf.js'in Node'da çizim için istediği isteğe bağlı
 // @napi-rs/canvas pakete alınmaz (sunucu pdf.js'i yalnızca tarayıcıya dosya olarak verir).

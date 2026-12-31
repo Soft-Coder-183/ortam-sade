@@ -104,7 +104,7 @@ export function ders(s) {
   const k = kod(s);
   if (!k) return null;
   const d = veri(), y = yerler().get(k) ?? { zorunlu: [], secmeli: [] }, c = d.cizelge[k];
-  return { ...(ozet(k) ?? { kod: k, ad: '', kredi: null, akts: null, onkosul: '', durum: Object.fromEntries('GBY'.split('').map(m => [m, durum(k, m)])), hocalar: [] }), ...(d.dersler[k]?.l ? { lisansustu: true } : {}), ...(d.dersler[k]?.b ? { bolumler: d.dersler[k].b } : {}), icerik: d.dersler[k]?.i ?? '', asil: Object.fromEntries(Object.entries(asilTekrar(k)).map(([t, l]) => [t, l.map(m => MEVSIM[m])])), ...y,
+  return { ...(ozet(k) ?? { kod: k, ad: '', kredi: null, akts: null, onkosul: '', durum: Object.fromEntries('GBY'.split('').map(m => [m, durum(k, m)])), hocalar: [] }), ...(d.dersler[k]?.l ? { lisansustu: true } : {}), ...(d.dersler[k]?.b ? { bolumler: d.dersler[k].b } : {}), icerik: d.dersler[k]?.i ?? '', ...(d.asil?.[k]?.y && !asilTekrar(k, true).A.length + !asilTekrar(k, true).T.length ? { asilY: d.asil[k].y.filter(t => !asilTekrar(k, true)[t].length) } : {}), asil: Object.fromEntries(Object.entries(asilTekrar(k)).map(([t, l]) => [t, l.map(m => MEVSIM[m])])), ...y,
     donemler: Object.entries(d.acildi[k] ?? {}).sort(([a], [b]) => donemSirasi(b) - donemSirasi(a))
       .map(([x, hocalar]) => ({ donem: x, ad: donemAdi(x), hocalar, ...(d.gecmis[k]?.[x] ?? {}) })),
     kaynak: c ? d.kaynaklar[c.kaynak] : null, guncel: d.guncel };

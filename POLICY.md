@@ -16,7 +16,8 @@ The program runs entirely on the user's device; it has no server of its own and 
 - **The user's own school e-mail account**: optional notification summaries are sent from the user's address to the same address
   (can be turned off in settings); the feedback form and the course information form send a message to the developer only when the user clicks "Send". The course
   information form shows the full text first and contains course codes, terms, instructors and class averages. The user's own score and letter grade are included only if the user types them; the public data set then
-  shows only the score range of each letter, without names. These messages carry the user's school address but not their name, are used only to fix problems, reply and check course data,
+  holds only the score range of each letter, without names. Each course entry also carries a random code, different for every course, so that the same person is counted once; the public
+  data keeps this code but not the name or address. These messages carry the user's school address but not their name, are used only to fix problems, reply and check course data,
   are kept in the developer's Gmail account and computer and are deleted within 6 months; course information is checked with the help of Claude, an AI tool by
   Anthropic. To keep notifications read on all of the
   user's devices, the app keeps one unsent draft ("[ETÜ Ortam · Eşitleme]") in the user's own Drafts folder holding only

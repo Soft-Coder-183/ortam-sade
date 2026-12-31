@@ -71,7 +71,8 @@ uygulaması değildir. Kodun tamamı herkese açıktır: <a href="https://github
   <li>İstersen bildirim özetleri kendi okul e-posta adresinden yine kendine gönderilir. Ayarlardan kapatılabilir.</li>
   <li>Geri Bildirim ve ders bilgisi formları, yalnızca "Gönder"e basınca, kendi okul e-postandan geliştiriciye bir ileti gönderir. Ders bilgisi formu
     göndermeden önce metnin tamamını gösterir. Kendi puanın ve harfin yalnızca sen yazarsan eklenir; herkese açık veride adın olmaz, yalnızca
-    harflerin puan aralığı görünür.</li>
+    harflerin puan aralığı durur. Aynı kişi iki kez sayılmasın diye her derse özel rastgele bir kod da gider; herkese açık veride bu kod kalır, adın ve
+    adresin kalmaz.</li>
   <li>Bildirimlerin cihazların arasında okundu kalması için kendi Taslaklar klasöründe alıcısız, hiç gönderilmeyen tek bir taslak tutulur.
     İçinde yalnızca okunan bildirimlerin kısa özetleri ve zamanları vardır.</li>
 </ul>
@@ -146,7 +147,8 @@ app of TOBB ETÜ. The full source code is public: <a href="https://github.com/So
     sil" (e-mail address and password); uninstalling the app deletes everything. To have messages you sent to the developer deleted, write "delete my
     messages" in Geri Bildirim from the same address. School and Piazza accounts belong to those services and are not deleted here.</li>
   <li><b>Messages sent to the developer</b> (feedback and course information forms): contain the user's school e-mail address, the text and, optionally,
-    the app version and device type; the app does not add the user's name. They are used only to fix the reported problem, to reply and to check course
+    the app version and device type; the app does not add the user's name. Course entries also carry a random code, different for every course, so
+    that one person is counted once; the public data keeps the code, not the name or address. They are used only to fix the reported problem, to reply and to check course
     information, are kept in the developer's Gmail account and computer, and are deleted within 6 months. Course information messages are checked with
     the help of Claude, an AI tool by Anthropic. Users can ask for deletion by writing from the same address.</li>
   <li><b>Contact:</b> <a href="https://github.com/Soft-Coder-183/ortam-sade/issues">GitHub issues</a>.</li>
