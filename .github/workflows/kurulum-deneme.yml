@@ -11,9 +11,9 @@ jobs:
   kurulum:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '24.14.0'
 
@@ -49,7 +49,7 @@ jobs:
           if (Test-Path "$dir\server") { throw 'Kaldırma uygulama dosyalarını silmedi' }
           "Kurulum ve kaldırma denemesi geçti" | Out-File -Append $env:GITHUB_STEP_SUMMARY
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: kurulum
           path: dist/OrtamSade-*-kurulum.exe

@@ -17,7 +17,7 @@ Play sürümü GitHub APK'sıyla aynı koddan, aynı paket adıyla (`io.github.s
 1. **Geliştirici hesabı:** play.google.com/console, kişisel hesap, tek seferlik 25 dolar, kimlik doğrulaması. Web sitesi sorusuna
    `https://soft-coder-183.github.io/ortam-sade/`. Herkese görünen iletişim e-postası istenir: kişisel adres yerine ayrı bir adres önerilir.
 2. **Uygulama oluştur:** ad `ETÜ Cep'te`, varsayılan dil Türkçe, uygulama (oyun değil), ücretsiz.
-3. **Uygulama imzalama (önemli):** ilk AAB'yi yüklerken Play App Signing'de **"Java anahtar deposundan dışa aktar ve yükle"** seçilir,
+3. **Uygulama imzalama (yapıldı, 31.12.2026: Play'deki imza anahtarının SHA-256'sı GitHub APK'sınınkiyle aynı, `2F:E0:CD:4E…47:13:AE`; "Anahtarı değiştir"e basma):** ilk AAB'yi yüklerken Play App Signing'de **"Java anahtar deposundan dışa aktar ve yükle"** seçilir,
    Google'ın verdiği `pepk.jar` ile mevcut anahtar şifreli dışa aktarılır (Windows'ta, anahtar `mobile\android\imza\`te):
    ```
    java -jar pepk.jar --keystore=mobile\android\imza\etucep.keystore --alias=etucep --output=etucep-play.zip --include-cert --rsa-aes-encryption --encryption-key-path=encryption_public_key.pem
@@ -26,6 +26,8 @@ Play sürümü GitHub APK'sıyla aynı koddan, aynı paket adıyla (`io.github.s
    uygulama GitHub APK'sıyla aynı imzayı taşır: GitHub'dan kuranlar kaldırmadan Play'e geçebilir. Google'ın kendi anahtarını
    seçersen bu geçiş olmaz, sonradan da değiştirilemez. Play ayrı bir yükleme anahtarı önerebilir; şimdilik aynı anahtarla
    devam etmek en kolayı (yükleme anahtarı sonradan değiştirilebilir).
+   Sürüm ekranında "hiçbir uygulama paketi eklemiyor" ve "mevcut kullanıcıların… geçmelerine izin vermediği" hataları birlikte çıkarsa paket sürüme
+   eklenmemiştir: geri dön, yüklemenin bitmesini bekle ya da "Kitaplıktan ekle" ile seç. Aynı sürüm numarası ikinci kez yüklenemez.
 4. **Kapalı test (zorunlu):** 13 Kasım 2023'ten sonra açılan kişisel hesaplarda üretime çıkmadan önce **en az 12 test kullanıcısı,
    14 gün kesintisiz** kapalı testte kalmalı. Test > Kapalı test > yeni kanal, AAB'yi yükle, test kullanıcılarını e-posta listesi ya da
    Google Grubu olarak ekle, katılım bağlantısını paylaş. Katılanlar uygulamayı hemen Play Store'dan kurabilir. Çıkıp yeniden giren

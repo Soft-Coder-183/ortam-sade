@@ -21,9 +21,9 @@ jobs:
   paket:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '24.14.0'   # pakete giren Node.js (runtime/node.exe) bu sürüm
 
@@ -54,7 +54,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Java (Android derlemesi)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -77,7 +77,7 @@ jobs:
           rm -f "$RUNNER_TEMP/etucep.keystore"
 
       - name: Google Play paketi (AAB, iş akışı çıktısı)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: google-play-aab
           path: dist/play/*.aab
@@ -93,7 +93,7 @@ jobs:
           cp dist/EtuCep-*.apk dist/yayin/EtuCep.apk
 
       - name: Kaynak kanıtı (provenance)
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/yayin/OrtamSade-kurulum.exe
