@@ -18,8 +18,8 @@ The program runs entirely on the user's device; it has no server of its own and 
   information form shows the full text first and contains course codes, terms, instructors and class averages. The user's own score and letter grade are included only if the user types them; the public data set then
   holds only the score range of each letter, without names. Each course entry also carries a random code, different for every course, so that the same person is counted once; the public
   data keeps this code but not the name or address. These messages carry the user's school address but not their name, are used only to fix problems, reply and check course data,
-  are kept in the developer's Gmail account and computer and are deleted within 6 months; course information is checked with the help of Claude, an AI tool by
-  Anthropic. To keep notifications read on all of the
+  are kept in the developer's Gmail account and computer and are deleted within 6 months; only the course lines, with the e-mail address removed, are checked with the help of
+  Claude, an AI tool by Anthropic. To keep notifications read on all of the
   user's devices, the app keeps one unsent draft ("[ETÜ Ortam · Eşitleme]") in the user's own Drafts folder holding only
   short hashes of read notifications and their times; it has no recipient and is never sent.
 

@@ -23,6 +23,7 @@ Ayrıntılar `HANDOVER.md`'de; bir alana dokunmadan önce ilgili bölümünü ok
 - **Ders veri seti:** `node scripts/dersler.mjs` → `data/dersler.json` (bütün bölümlerin dersleri, müfredatları, açılma dönemleri; okulun açık sayfaları, ~1 dakika).
   Gelen kullanıcı e-postaları: kopyala, `node scripts/katki.mjs --pano` (denetler, `data/ders-katki.json`'a işler, kimin ne dediğini adsız `data/ders-bekleyen.json`'da biriktirir, veri setini yeniler; eşitlikte `--bekleyen`, `--sec`) (HANDOVER > Ders planı, Ders Bilgisi ve veri seti)
 - **Posta arşivi:** `.\posta-arsiv.ps1` (`-Deneme`, `-HerHafta`): geri bildirim ve ders bilgisi postalarını Gmail'den kullanıcının diskine kaydedip çöpe taşır. Kullanıcı kendi çalıştırır; kayıtların içeriği okunmaz (kullanıcı istedi, 29.12.2026).
+- **Gmail otomasyonu:** `scripts/gmail-otomasyon.gs` (Google Apps Script; kullanıcı gelen posta hesabında kurar): ders bilgisi postalarının adressiz özetini aynı hesaba yollar, süresi dolanı çöpe atar. Claude yalnızca `ders-ozet` etiketli özeti okur; kullanıcıların gönderdiği özgün postaları ve geri bildirimleri aramaz, açmaz (kullanıcı istedi, 1.01.2027).
 - **Lisanslar:** bağımlılık değişince `node scripts/lisanslar.mjs` → `public/lisanslar.txt` (test eksik kalanı yakalar)
 - **Tanıtım videosu:** `npm run tanitim` → `dist\tanitim\OrtamSade-tanitim.mp4` (sahte veri, 3100 portu; ffmpeg ve uv gerekir).
   Tek sahne: `node tanitim/yap.mjs kayit 04-dersler`, sonra `node tanitim/yap.mjs birlestir`
